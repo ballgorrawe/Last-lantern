@@ -1,0 +1,142 @@
+class_name UiKit
+## หน้าตาปุ่ม กรอบ และตัวหนังสือที่ใช้ร่วมกันทุกหน้า
+
+const INK := Color("1f1208")
+const CREAM := Color("ffeccb")
+const GOLD := Color("ffbe4a")
+
+const TITLE_SIZE := 20   # ตั้งแต่ขนาดนี้ใช้ฟอนต์หัวเรื่อง
+
+static func font() -> Font:
+	return _with_fallback(preload("res://fonts/Taviraj-SemiBold.ttf"))
+
+static func title_font() -> Font:
+	return _with_fallback(preload("res://fonts/Charm-Bold.ttf"))
+
+## ตัวอักษรที่ฟอนต์ธีมไม่มี ใช้ Noto แทน
+static func _with_fallback(base: Font) -> Font:
+	var f := FontVariation.new()
+	f.base_font = base
+	f.fallbacks = [preload("res://fonts/NotoSansThai.ttf")]
+	return f
+
+static func theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = font()
+	t.default_font_size = 15
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		t.set_stylebox(state, "Button", box("bar", 4, 16))
+	t.set_stylebox("hover", "Button", box("bar", 4, 16, Color("ffe2a8")))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		t.set_color(c, "Button", INK)
+	return t
+
+static func box(name: String, margin: int, slice: int, tint := Color.WHITE) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load("res://assets/ui/%s.png" % name)
+	s.set_texture_margin_all(slice)
+	s.set_content_margin_all(margin)
+	s.modulate_color = tint
+	return s
+
+## ปุ่มสีทอง ใช้กับปุ่มหลักหรือปุ่มที่กำลังเลือก
+static func set_gold(b: Button, on: bool) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		if on:
+			b.add_theme_stylebox_override(state, box("bar", 4, 16, GOLD))
+		else:
+			b.remove_theme_stylebox_override(state)
+
+static func label(parent: Node, size: int, text := "", color := INK) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	if size >= TITLE_SIZE:
+		l.add_theme_font_override("font", title_font())
+	l.add_theme_color_override("font_color", color)
+	parent.add_child(l)
+	return l
+
+static func button(parent: Node, text: String, action: Callable, min_size := Vector2.ZERO) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+static func image(parent: Node, path: String, size: Vector2) -> TextureRect:
+	var t := TextureRect.new()
+	if path != "":
+		t.texture = load(path)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = size
+	parent.add_child(t)
+	return t
+
+const ICONS := {
+	"refugee": "characters/refugee", "dwarf": "characters/dwarf", "bandit": "characters/bandit", "cursed": "characters/cursed",
+	"farm": "buildings/farm", "sawmill": "buildings/mill", "trees": "buildings/trees", "tent": "buildings/tent",
+	"goblin": "characters/goblin", "fire": "buildings/fire", "knight": "characters/knight", "grass": "tiles/grass", "fog": "tiles/fog1",
+}
+
+# เก็บรูปไว้ ถ้าไม่เก็บ รูปที่ใช้แค่ใน _draw จะถูกทิ้งก่อนแสดงผลและขึ้นเป็นกล่องขาว
+static var pictures := {}
+
+static func icon(name: String) -> Texture2D:
+	if not pictures.has(name):
+		pictures[name] = load("res://assets/%s.png" % ICONS.get(name, "icons/" + name))
+	return pictures[name]
+
+## เรียงรูปกับข้อความในแถวเดียว: ["farm", 38] คือรูป, "2" คือข้อความ
+static func picture_row(parent: Node, parts: Array, size := 16, color := INK) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(row)
+	for part in parts:
+		if part is Array:
+			var t := TextureRect.new()
+			t.texture = trimmed(part[0])
+			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			t.custom_minimum_size = Vector2(part[1], part[1])
+			t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(t)
+		else:
+			label(row, size, part, color)
+	return row
+
+## รูปที่ตัดขอบว่างออก จะได้เต็มช่องและอยู่กลางปุ่ม
+static func trimmed(name: String) -> Texture2D:
+	var key := name + "#"
+	if not pictures.has(key):
+		var whole := icon(name)
+		var cut := AtlasTexture.new()
+		cut.atlas = whole
+		cut.region = Rect2(whole.get_image().get_used_rect())
+		pictures[key] = cut
+	return pictures[key]
+
+## แปลง "-2{bread}" เป็นรายการสำหรับ picture_row
+static func parts(s: String, size: int) -> Array:
+	var out := []
+	for piece in s.split("{"):
+		var pair := piece.split("}")
+		if pair.size() == 2:
+			out.append([pair[0], size])
+			piece = pair[1]
+		if piece != "":
+			out.append(piece)
+	return out
+
+## เปลี่ยนหน้าปุ่มเป็นรูป
+static func fill(b: Button, parts: Array, color := INK) -> void:
+	for old in b.get_children():
+		b.remove_child(old)
+		old.queue_free()
+	picture_row(b, parts, 16, color).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
