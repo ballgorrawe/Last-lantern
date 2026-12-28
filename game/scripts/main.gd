@@ -1,212 +1,610 @@
 extends Node2D
 ## หน้าเล่น: ต่อกติกา (Game) เข้ากับภาพ (BoardView) และปุ่ม
 
-enum Mode { EXPLORE, FLAG, FARM, SAWMILL }
+enum Mode { EXPLORE, FLAG, FARM, SAWMILL, RAID, LANTERN }
 const BUILD_KIND := {
 	Mode.FARM: CellData.Building.FARM,
 	Mode.SAWMILL: CellData.Building.SAWMILL,
 }
 
+const MODE_NAMES := {
+	Mode.EXPLORE: "สำรวจ", Mode.FLAG: "ปักธง", Mode.FARM: "ฟาร์ม", Mode.SAWMILL: "โรงเลื่อย",
+	Mode.RAID: "บุกรัง", Mode.LANTERN: "ส่องตะเกียง",
+}
+const MIN_ZOOM := 8.0 / Board.SIZE   # เห็นทั้งแมป
+const MAX_ZOOM := 2.0
+const BASE := Vector2(844, 390)   # ขนาดที่ใช้ออกแบบ จอจริงยืดออกจากนี้
+const GOOD := Color("b8f28a")
+const BAD := Color("ff9c8a")
+
 var game := Game.new()
+var guide := Guide.new()
 var view := BoardView.new()
-var font: Font = preload("res://fonts/NotoSansThai.ttf")
+var menu := Menu.new()
+var ui := Control.new()
 var mode := Mode.EXPLORE
 var title: Label
-var info: Label
 var food_label: Label
 var wood_label: Label
 var day_label: Label
-var points_label: Label
-var seed_box: LineEdit
+var soldier_label: Label
+var raid_label: Label
+var hire_button: Button
+var points: Array[Panel] = []
+var progress: ProgressBar
+var speech: Label
+var advice: Array[Control] = []   # กล่องคำแนะนำของอัศวิน ซ่อนระหว่างบทสอน
+var spotlight := Spotlight.new()
+var goal_panel: Control
+var flash: ColorRect
+var busy := false   # กำลังเล่นแอนิเมชันก่อนขึ้นหน้าสรุป
+var run := 0        # เปลี่ยนทุกครั้งที่เริ่มรอบ ใช้ยกเลิกหน้าที่รอขึ้นของรอบก่อน
 var mode_buttons := {}
 var scavenge_button: Button
 var end_button: Button
+var zoom := 1.0
+var focus := Vector2.ZERO   # จุดบนกระดานที่อยู่กลางจอ
+var gear: TextureButton
+var raid_box: Control
 
 func _ready() -> void:
-	var bg := TextureRect.new()
-	bg.texture = load("res://assets/backgrounds/board.jpg")
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.size = Vector2(844, 390)
+	var back := CanvasLayer.new()
+	back.layer = -1
+	add_child(back)
+	var bg := UiKit.image(back, "res://assets/backgrounds/board.jpg", Vector2.ZERO)
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
 
 	view.board = game.board
-	view.font = font
+	view.font = UiKit.font()
 	view.tapped.connect(_on_tapped)
 	view.flag_requested.connect(_on_flag)
+	view.hovered.connect(func(_p: Vector2i): _update_hint())
+	view.panned.connect(_pan)
+	view.zoomed.connect(_zoom_at)
 	add_child(view)
 
-	var ui := CanvasLayer.new()
-	add_child(ui)
-	var theme := Theme.new()
-	theme.default_font = font
-	theme.default_font_size = 13
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	ui.theme = UiKit.theme()
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ui)
+	_build_ui()
 
-	_build_top_bar(ui, theme)
+	menu.game = game
+	guide.game = game
+	menu.seed_chosen.connect(_start)
+	menu.tutorial.connect(func():
+		Menu.save_setting("tutorial", "done", false)
+		_start(Guide.SEED)
+		menu.intro())
+	menu.day_started.connect(_refresh)
+	menu.new_game.connect(func():
+		_start(randi() % 100000 if Menu.setting("tutorial", "done", false) else Guide.SEED)
+		menu.intro())
+	menu.replay.connect(func(): _start(game.board.seed_value))
+	add_child(menu)
 
-	var left := _panel(ui, theme, Rect2(8, 52, 170, 100))
-	title = _label(left, 15)
-	info = _label(left, 11)
+	get_viewport().size_changed.connect(_fit_board)
+	_fit_board()
+	menu.home()
 
-	var seed_panel := _panel(ui, theme, Rect2(8, 254, 150, 84))
-	_label(seed_panel, 11).text = "เลขกระดาน (Seed)"
-	seed_box = LineEdit.new()
-	seed_box.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	seed_box.text_submitted.connect(func(t: String): _start(t.to_int()))
-	seed_panel.add_child(seed_box)
-	_button(ui, theme, "เล่นซ้ำ", Rect2(8, 342, 73, 40)).pressed.connect(
-		func(): _start(seed_box.text.to_int()))
-	_button(ui, theme, "สุ่มใหม่", Rect2(85, 342, 73, 40)).pressed.connect(
-		func(): _start(randi() % 100000))
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if menu.visible:
+			menu.back()
+		else:
+			menu.pause()
 
-	_mode_button(ui, theme, Mode.FARM, Rect2(694, 52, 142, 42))
-	_mode_button(ui, theme, Mode.SAWMILL, Rect2(694, 98, 142, 42))
-	_mode_button(ui, theme, Mode.EXPLORE, Rect2(694, 250, 69, 42))
-	_mode_button(ui, theme, Mode.FLAG, Rect2(767, 250, 69, 42))
-	scavenge_button = _button(ui, theme, "เก็บของป่า", Rect2(694, 296, 142, 42))
-	scavenge_button.pressed.connect(func():
-		game.scavenge()
+func _build_ui() -> void:
+	_build_top_bar()
+
+	var left := _panel(Rect2(8, 52, 158, 56))
+	goal_panel = left.get_parent()
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	title = UiKit.label(left, 15)
+	progress = ProgressBar.new()
+	progress.show_percentage = false
+	progress.custom_minimum_size.y = 12
+	progress.max_value = Board.NEST_COUNT
+	progress.add_theme_stylebox_override("background", _flat(Color("3a2a1c"), 5))
+	progress.add_theme_stylebox_override("fill", _flat(Color("e0a030"), 5))
+	left.add_child(progress)
+
+	var talk := _panel(Rect2(8, 292, 186, 90))
+	speech = UiKit.label(talk, 15)
+	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	speech.add_theme_constant_override("line_spacing", -4)
+	var knight := UiKit.image(ui, "res://assets/characters/knight.png", Vector2(60, 60))
+	_place(knight, Rect2(8, 236, 60, 60))
+	advice = [knight, talk.get_parent()]
+
+	flash = ColorRect.new()
+	flash.color = Color(0.8, 0.1, 0.05)
+	flash.modulate.a = 0.0
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(flash)
+
+	_mode_button(Mode.FARM, Rect2(694, 52, 142, 42))
+	_mode_button(Mode.SAWMILL, Rect2(694, 98, 142, 42))
+	hire_button = _button("", Rect2(694, 144, 142, 42), func():
+		if busy:
+			return
+		if game.hire():
+			view.say(Board.CAMP, "+1{helmet}", GOOD)
+			_taught()
+		else:
+			view.say(Board.CAMP, game.message, BAD)
 		_refresh())
-	end_button = _button(ui, theme, "จบวัน", Rect2(694, 342, 142, 42))
-	end_button.pressed.connect(func():
-		game.end_day()
+	hire_button.tooltip_text = "จ้างทหาร"
+	_mode_button(Mode.EXPLORE, Rect2(694, 250, 69, 42))
+	_mode_button(Mode.FLAG, Rect2(767, 250, 69, 42))
+	_mode_button(Mode.RAID, Rect2(694, 296, 69, 42))
+	_mode_button(Mode.LANTERN, Rect2(767, 296, 69, 42))
+	scavenge_button = _button("", Rect2(720, 190, 116, 42), func():
+		if not busy:
+			game.scavenge()
+			_day_over(0.0))
+	scavenge_button.tooltip_text = "เก็บของป่า แล้วจบวัน"
+	UiKit.fill(scavenge_button, [["trees", 32], ">", ["bread", 22], ["logs", 22]])
+	end_button = _button("", Rect2(694, 342, 142, 42), func():
+		if not busy and not game.over():
+			game.end_day()
+			_day_over(0.0))
+	end_button.tooltip_text = "จบวัน"
+	UiKit.fill(end_button, [["tent", 34], "จบวัน"])
+
+	_button("+", Rect2(198, 298, 40, 40), func(): _zoom_at(1.3, _screen_middle())).tooltip_text = "ซูมเข้า"
+	_button("−", Rect2(198, 342, 40, 40), func(): _zoom_at(1 / 1.3, _screen_middle())).tooltip_text = "ซูมออก"
+
+	spotlight.visible = false
+	ui.add_child(spotlight)
+	spotlight.allow = gear
+	spotlight.tapped_anywhere.connect(func():
+		_taught()
+		_refresh())
+	spotlight.skipped.connect(func():
+		guide.stop()
+		Menu.save_setting("tutorial", "done", true)
 		_refresh())
 
-	randomize()
-	_start(randi() % 100000)
+func _fit_board() -> void:
+	_place_board()
+	_show_lesson.call_deferred()
 
-func _build_top_bar(ui: CanvasLayer, theme: Theme) -> void:
+## วางกระดานให้จุด focus อยู่กลางจอ ไม่ให้เลื่อนหลุดขอบแมป
+func _place_board() -> void:
+	var s := get_viewport_rect().size
+	var k := _board_scale()
+	var middle := BoardView.ORIGIN + Vector2(0, BoardView.HALF_H * Board.SIZE)
+	var room := Vector2(BoardView.HALF_W, BoardView.HALF_H) * Board.SIZE - (s * 0.5 - Vector2(190, 70)) / k
+	room = room.max(Vector2.ZERO)
+	focus = focus.clamp(middle - room, middle + room)
+	view.scale = Vector2(k, k)
+	view.position = _screen_middle() - focus * k
+
+func _screen_middle() -> Vector2:
+	return get_viewport_rect().size / 2 + Vector2(0, 22)
+
+func _board_scale() -> float:
+	var s := get_viewport_rect().size
+	return minf(s.x / 700.0, (s.y - 48.0) / (BASE.y - 48.0)) * zoom
+
+func _pan(by: Vector2) -> void:
+	if not guide.teaching():
+		focus -= by / _board_scale()
+		_place_board()
+
+## ซูมโดยให้จุดใต้เมาส์หรือนิ้วอยู่ที่เดิม
+func _zoom_at(factor: float, at: Vector2) -> void:
+	if guide.teaching():
+		return
+	var under := focus + (at - _screen_middle()) / _board_scale()
+	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	focus = under - (at - _screen_middle()) / _board_scale()
+	_place_board()
+
+func _center_of(p: Vector2i) -> Vector2:
+	return view.top_of(p) + Vector2(0, BoardView.HALF_H)
+
+## ยึดกับมุมจอที่ใกล้ที่สุด ปุ่มจึงอยู่ขอบจอทุกสัดส่วน
+func _place(c: Control, rect: Rect2) -> void:
+	var corner := Vector2(float(rect.position.x > BASE.x / 2), float(rect.position.y > BASE.y / 2))
+	c.anchor_left = corner.x
+	c.anchor_right = corner.x
+	c.anchor_top = corner.y
+	c.anchor_bottom = corner.y
+	c.offset_left = rect.position.x - corner.x * BASE.x
+	c.offset_right = rect.end.x - corner.x * BASE.x
+	c.offset_top = rect.position.y - corner.y * BASE.y
+	c.offset_bottom = rect.end.y - corner.y * BASE.y
+
+func _build_top_bar() -> void:
 	var p := PanelContainer.new()
-	p.theme = theme
-	p.position = Vector2(8, 4)
-	p.size = Vector2(828, 40)
-	p.add_theme_stylebox_override("panel", _box("bar", 8, 16))
+	p.add_theme_stylebox_override("panel", UiKit.box("bar", 5, 16))
 	ui.add_child(p)
+	p.anchor_right = 1.0
+	p.offset_left = 8
+	p.offset_right = -8
+	p.offset_top = 4
+	p.offset_bottom = 44
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 36)
+	row.add_theme_constant_override("separation", 10)
 	p.add_child(row)
 	food_label = _resource(row, "bread")
 	wood_label = _resource(row, "logs")
-	points_label = _resource(row, "")
-	day_label = _resource(row, "")
+	soldier_label = _resource(row, "helmet")
+	var today := _plaque(row, "เพชรคือแต้มของวันนี้ สำรวจ สร้าง บุก ใช้อย่างละ 1")
+	day_label = UiKit.label(today, 16, "", UiKit.CREAM)
+	for i in Game.POINTS_PER_DAY:
+		var spot := Control.new()
+		spot.custom_minimum_size = Vector2(17, 17)
+		spot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		today.add_child(spot)
+		var gem := Panel.new()
+		gem.position = Vector2(3, 3)
+		gem.size = Vector2(11, 11)
+		gem.pivot_offset = gem.size / 2
+		gem.rotation = PI / 4
+		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spot.add_child(gem)
+		points.append(gem)
+	raid_label = _resource(row, "goblin")
+	raid_box = _box_of(raid_label)
+	gear = TextureButton.new()
+	gear.texture_normal = load("res://assets/ui/gear.png")
+	gear.ignore_texture_size = true
+	gear.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	gear.focus_mode = Control.FOCUS_NONE
+	gear.tooltip_text = "พักเกม"
+	gear.pressed.connect(menu.pause)
+	ui.add_child(gear)
+	_place(gear, Rect2(794, 7, 34, 34))
 
 func _resource(row: HBoxContainer, icon: String) -> Label:
-	var box := HBoxContainer.new()
-	row.add_child(box)
-	if icon != "":
-		var t := TextureRect.new()
-		t.texture = load("res://assets/icons/%s.png" % icon)
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		t.custom_minimum_size = Vector2(24, 24)
-		box.add_child(t)
-	var l := _label(box, 13)
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	return l
+	return UiKit.picture_row(_plaque(row), [[icon, 25], ""], 17, UiKit.CREAM).get_child(1)
 
-func _panel(ui: CanvasLayer, theme: Theme, rect: Rect2) -> VBoxContainer:
+## ป้ายไม้เข้มบนแถบบน
+func _plaque(row: HBoxContainer, tip := "") -> HBoxContainer:
 	var p := PanelContainer.new()
-	p.theme = theme
-	p.position = rect.position
-	p.size = rect.size
-	p.add_theme_stylebox_override("panel", _box("panel", 12, 24))
+	var s := _flat(Color("2e1c10"), 7)
+	s.border_color = Color("a8783a")
+	s.set_border_width_all(1)
+	s.content_margin_left = 10
+	s.content_margin_right = 12
+	p.add_theme_stylebox_override("panel", s)
+	p.tooltip_text = tip
+	row.add_child(p)
+	var inside := HBoxContainer.new()
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(inside)
+	return inside
+
+func _box_of(l: Label) -> Control:
+	return l.get_parent().get_parent().get_parent()
+
+func _flat(color: Color, radius: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(radius)
+	return s
+
+func _panel(rect: Rect2) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.box("panel", 14, 24))
 	ui.add_child(p)
+	_place(p, rect)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	p.add_child(v)
 	return v
 
-func _label(parent: Control, size: int) -> Label:
-	var l := Label.new()
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color("2e1e10"))
-	parent.add_child(l)
-	return l
-
-func _box(name: String, margin: int, slice: int) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new()
-	s.texture = load("res://assets/ui/%s.png" % name)
-	s.set_texture_margin_all(slice)
-	s.set_content_margin_all(margin)
-	return s
-
-func _button(ui: CanvasLayer, theme: Theme, text: String, rect: Rect2) -> Button:
-	var b := Button.new()
-	b.theme = theme
-	b.text = text
-	b.position = rect.position
-	b.size = rect.size
-	b.focus_mode = Control.FOCUS_NONE
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(state, _box("gold", 4, 16))
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-		b.add_theme_color_override(c, Color("2e1e10"))
-	ui.add_child(b)
-	b.set_deferred("size", rect.size)
+func _button(text: String, rect: Rect2, action: Callable) -> Button:
+	var b := UiKit.button(ui, text, action)
+	_place(b, rect)
 	return b
 
-func _mode_button(ui: CanvasLayer, theme: Theme, m: Mode, rect: Rect2) -> void:
-	var b := _button(ui, theme, "", rect)
-	b.add_theme_font_size_override("font_size", 12)
-	b.pressed.connect(func():
+func _mode_button(m: Mode, rect: Rect2) -> void:
+	mode_buttons[m] = _button("", rect, func():
 		mode = m
+		_taught()
 		_refresh())
-	mode_buttons[m] = b
+	mode_buttons[m].tooltip_text = MODE_NAMES[m]
 
 func _start(new_seed: int) -> void:
 	game.start(new_seed)
+	run += 1
+	busy = false
 	mode = Mode.EXPLORE
-	view.reveal.clear()
-	seed_box.text = str(new_seed)
+	zoom = 1.0
+	focus = _center_of(Board.CAMP)
+	_place_board()
+	view.clear_effects()
+	guide.stop()
+	if new_seed == Guide.SEED and not Menu.setting("tutorial", "done", false):
+		guide.begin()
+	menu.in_run = true
+	menu.close()
 	_refresh()
 
 func _on_tapped(p: Vector2i) -> void:
-	match mode:
-		Mode.FLAG:
-			game.board.toggle_flag(p)
-		Mode.EXPLORE:
-			view.animate(game.explore(p))
-		_:
-			if game.build(p, BUILD_KIND[mode]):
-				mode = Mode.EXPLORE
+	if busy or game.over() or (guide.teaching() and p != guide.cell):
+		return
+	if mode == Mode.FLAG:
+		_on_flag(p)
+		return
+	if mode == Mode.LANTERN:
+		_light(p)
+		return
+	var was_raid := mode == Mode.RAID
+	var was_explore := mode == Mode.EXPLORE
+	var day := game.day
+	var points_left := game.points
+	var nests := game.board.nests_left()
+	var done := false
+	if mode == Mode.EXPLORE or mode == Mode.RAID:
+		view.animate(game.explore(p) if mode == Mode.EXPLORE else game.raid(p), p)
+		done = game.points != points_left or game.day != day
+	else:
+		done = game.build(p, BUILD_KIND[mode])
+		if done:
+			view.pop_building(p)
+			mode = Mode.EXPLORE
+	if not done:
+		view.say(p, game.message, BAD)
+		_refresh()
+		return
+	_taught()
+	if game.hurt:
+		_shake()
+	if game.board.nests_left() < nests:
+		view.fight(p)
+	if game.board.won:
+		view.say(p, "ปราบรังครบแล้ว!", GOOD)
+	elif game.board.nests_left() < nests:
+		view.say(p, "ยึดรังสำเร็จ! " + Game.icons(Game.LOOT, "+"), GOOD)
+	elif was_raid:
+		view.say(p, "ไม่มีรัง! -1{helmet}", BAD)
+	elif was_explore and game.board.at(p).nest:
+		view.say(p, "โดนรัง! -1{helmet}", BAD)
+	elif was_explore and game.board.at(p).terrain == CellData.Terrain.HILL:
+		view.say(p, "เจอหีบ! " + Game.icons(Game.CHEST, "+"), GOOD)
+	elif was_explore:
+		view.say(p, Game.icons(Game.OPEN_COST[game.board.at(p).terrain], "-"), GOOD)
+	else:
+		var c := game.board.at(p)
+		view.say(p, "%s ทุกวัน" % Game.icons(Game.OUTPUT[c.building] * Game.multiplier(c.number), "+"), GOOD)
+	if game.event:
+		_meet(day)
+		return
+	if game.day != day:
+		_day_over(1.0)
+		return
+	if game.over():
+		_finish()
 	_refresh()
 
-func _on_flag(p: Vector2i) -> void:
-	game.board.toggle_flag(p)
+## เจอเหตุการณ์หลังเปิดช่อง ถ้าแต้มหมดพอดี หน้าสรุปวันขึ้นหลังเลือกแล้ว
+func _meet(day: int) -> void:
+	busy = true
 	_refresh()
+	var now := run
+	await get_tree().create_timer(0.7).timeout
+	if now != run:
+		return
+	menu.meet(game.event, func(choice: Dictionary):
+		busy = false
+		var nest := game.choose(choice)
+		if nest.x >= 0:
+			focus = _center_of(nest)
+			_place_board()
+		if choice:
+			view.say(nest if nest.x >= 0 else Board.CAMP, Game.choice_text(choice), GOOD)
+		if game.day != day:
+			_day_over(1.2)
+		_refresh())
+
+func _light(p: Vector2i) -> void:
+	if game.use_lantern(p):
+		view.say(p, "{lantern}", GOOD)
+		_taught()
+		mode = Mode.EXPLORE
+	else:
+		view.say(p, game.message, BAD)
+	_refresh()
+
+func _shake() -> void:
+	flash.modulate.a = 0.55
+	create_tween().tween_property(flash, "modulate:a", 0.0, 0.7)
+	_fit_board()
+	var home := view.position
+	var shake := create_tween()
+	for i in 7:
+		shake.tween_property(view, "position", home + Vector2(randf_range(-8, 8), randf_range(-6, 6)), 0.05)
+	shake.tween_callback(_fit_board)
+
+## ขึ้นหน้าสรุปวัน เว้นจังหวะให้เห็นผลการกดครั้งสุดท้ายก่อน
+func _day_over(delay: float) -> void:
+	busy = true
+	mode = Mode.EXPLORE
+	_refresh()
+	var now := run
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+	if now != run:
+		return
+	busy = false
+	if game.over():
+		menu.in_run = false
+	if game.report.raid > 0:
+		menu.raid_night(guide.night_line())
+	elif game.over():
+		menu.finished()
+	else:
+		menu.day_end(guide.night_line())
+
+## เว้นจังหวะให้เห็นกระดานก่อนขึ้นหน้าจบรอบ
+func _finish() -> void:
+	menu.in_run = false
+	var now := run
+	await get_tree().create_timer(1.6).timeout
+	if now == run and not menu.visible:
+		menu.finished()
+
+func _on_flag(p: Vector2i) -> void:
+	if busy or game.over() or game.board.at(p).opened:
+		return
+	if guide.teaching() and (p != guide.cell or mode != Mode.FLAG):
+		return
+	game.board.toggle_flag(p)
+	if game.board.at(p).scouted:
+		view.say(p, "รู้อยู่แล้วว่า" + ("มีรัง" if game.board.at(p).nest else "ปลอดภัย"), UiKit.CREAM)
+	else:
+		view.say(p, "{pennant}" if game.board.at(p).flagged else "เอาธงออก", UiKit.CREAM)
+	_taught()
+	_refresh()
+
+## บอกล่วงหน้าว่าแตะช่องนี้แล้วจะเกิดอะไร
+func _update_hint() -> void:
+	view.hint = ""
+	if game.board.cells.is_empty() or not game.board.inside(view.hover) or view.hover == Board.CAMP:
+		return
+	var c := game.board.at(view.hover)
+	if mode == Mode.EXPLORE and not c.opened:
+		view.hint = "{goblin} กด {swords}" if c.scouted and c.nest else "มีธงอยู่" if c.flagged else Game.icons(Game.OPEN_COST[c.terrain], "-")
+	elif mode == Mode.FLAG and not c.opened:
+		view.hint = "เอาธงออก" if c.flagged else "{pennant}"
+	elif mode == Mode.RAID and game.can_raid(view.hover):
+		view.hint = "{swords} " + Game.icons(Game.RAID_COST, "-")
+	elif mode == Mode.LANTERN:
+		view.hint = "{lantern}"
+	elif c.damaged:
+		view.hint = "เสียหาย ซ่อมเสร็จเมื่อจบวัน"
+	elif BUILD_KIND.has(mode) and game.can_build(view.hover, BUILD_KIND[mode]):
+		var gain: Vector2i = Game.OUTPUT[BUILD_KIND[mode]] * Game.multiplier(c.number)
+		view.hint = "%s ทุกวัน" % Game.icons(gain, "+")
+	elif c.building != CellData.Building.NONE:
+		view.hint = "%s ทุกวัน" % Game.icons(Game.OUTPUT[c.building] * Game.multiplier(c.number), "+")
+	elif c.opened and c.number > 0:
+		view.hint = "%d{goblin} รอบช่องนี้" % c.number
+
+## ปุ่มที่มีราคา: รูปของที่ได้ กับรูปของที่ต้องจ่าย (แดง = ของไม่พอ)
+func _price(b: Button, picture: String, cost: Vector2i) -> void:
+	var parts := [[picture, 34], " "]
+	if cost == Vector2i.ZERO:
+		parts.append("ฟรี")
+	if cost.x > 0:
+		parts.append_array([" %d" % cost.x, ["bread", 24]])
+	if cost.y > 0:
+		parts.append_array([" %d" % cost.y, ["logs", 24]])
+	var enough := game.stock.x >= cost.x and game.stock.y >= cost.y
+	UiKit.fill(b, parts, UiKit.INK if enough else Color("b02a1a"))
+
+## ผู้เล่นทำขั้นของบทสอนสำเร็จ
+func _taught() -> void:
+	if guide.teaching():
+		guide.next()
+		if not guide.teaching():
+			Menu.save_setting("tutorial", "done", true)
+
+func _show_lesson() -> void:
+	spotlight.visible = guide.teaching() and not busy and not game.over()
+	if not spotlight.visible:
+		return
+	var lesson: Array = Guide.LESSON[guide.at]
+	if guide.cell != Guide.NOWHERE:
+		var s := get_viewport_rect().size
+		if not Rect2(200, 100, s.x - 400, s.y - 200).encloses(_cell_rect(guide.cell)):
+			focus = _center_of(guide.cell)
+			_place_board()
+	spotlight.point_at(_lesson_rect(lesson[1]), lesson[2],
+		"%d/%d" % [guide.at + 1, Guide.LESSON.size()], lesson[0] == "look")
+
+func _lesson_rect(what: String) -> Rect2:
+	match what:
+		"farm":
+			return mode_buttons[Mode.FARM].get_global_rect()
+		"sawmill":
+			return mode_buttons[Mode.SAWMILL].get_global_rect()
+		"flag":
+			return mode_buttons[Mode.FLAG].get_global_rect()
+		"raid":
+			return mode_buttons[Mode.RAID].get_global_rect()
+		"lantern":
+			return mode_buttons[Mode.LANTERN].get_global_rect()
+		"hire":
+			return hire_button.get_global_rect()
+		"raid_day":
+			return raid_box.get_global_rect()
+		"goal":
+			return goal_panel.get_global_rect()
+		"clue":
+			return _cell_rect(guide.clue).merge(_cell_rect(guide.clue_nest))
+	return _cell_rect(guide.cell)
+
+func _cell_rect(p: Vector2i) -> Rect2:
+	var top := view.top_of(p)
+	var from := view.to_global(top - Vector2(BoardView.HALF_W, 24))   # เผื่อธงที่สูงกว่าช่อง
+	return Rect2(from, view.to_global(top + Vector2(BoardView.HALF_W, BoardView.HALF_H * 2)) - from)
+
+func _set_stock(l: Label, text: String) -> void:
+	if l.text != text:
+		l.text = text
+		l.modulate = Color(1.0, 0.45, 0.1)
+		create_tween().tween_property(l, "modulate", Color.WHITE, 0.6)
 
 func _refresh() -> void:
 	var board := game.board
 	var got := game.income()
-	food_label.text = "อาหาร %d (+%d)" % [game.stock.x, got.x]
-	wood_label.text = "ไม้ %d (+%d)" % [game.stock.y, got.y]
-	points_label.text = "แต้มลงมือ %d/%d" % [game.points, Game.POINTS_PER_DAY]
+	view.target = guide.cell
+	_set_stock(food_label, str(game.stock.x))
+	_set_stock(wood_label, str(game.stock.y))
+	_box_of(food_label).tooltip_text = "อาหาร ได้วันละ %d ทหารกิน %d" % [got.x, game.upkeep()]
+	_box_of(wood_label).tooltip_text = "ไม้ ได้วันละ %d" % got.y
+	_box_of(soldier_label).tooltip_text = "ทหาร ถ้าหมดคือแพ้"
+	raid_box.tooltip_text = "แรงบุกของมอนสเตอร์ กับวันที่จะบุก"
+	_set_stock(soldier_label, "%d" % game.soldiers)
+	var nights := game.days_to_raid()
+	raid_label.text = "%d  %s" % [game.raid_force(), "บุกคืนนี้!" if nights == 0 else "อีก %d วัน" % nights]
+	raid_label.add_theme_color_override("font_color",
+		Color("ff8f78") if nights <= 2 or game.raid_force() > game.soldiers else UiKit.CREAM)
+	for i in points.size():
+		points[i].add_theme_stylebox_override("panel",
+			_flat(Color("f0a020") if i < game.points else Color("5a4230"), 2))
+	view.modulate = Color(1.0, 0.72, 0.68) if nights == 0 and not game.over() else Color.WHITE   # คืนบุก แมปแดงเตือน
 	day_label.text = "วันที่ %d" % game.day
+	progress.value = progress.max_value - board.nests_left()
+	title.text = "ปราบรัง  %d / %d" % [progress.value, progress.max_value]
 	if board.lost:
-		title.text = "โดนรังมอนสเตอร์!"
-		info.text = "กดเล่นซ้ำหรือสุ่มใหม่เพื่อลองอีกครั้ง"
+		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
-		title.text = "ชนะแล้ว!"
-		info.text = "เปิดพื้นที่ปลอดภัยครบใน %d วัน" % game.day
+		speech.text = "ปราบรังครบแล้ว เราทำได้!"
 	else:
-		title.text = "เหลือ %d ช่อง · ธง %d/%d" % [board.safe_left(), board.flag_count(), Board.NEST_COUNT]
-		info.text = game.message
-	mode_buttons[Mode.EXPLORE].text = "สำรวจ"
-	mode_buttons[Mode.FLAG].text = "ปักธง"
-	mode_buttons[Mode.FARM].text = "ฟาร์ม · " + Game.cost_text(game.build_cost(CellData.Building.FARM))
-	mode_buttons[Mode.SAWMILL].text = "โรงเลื่อย · " + Game.cost_text(game.build_cost(CellData.Building.SAWMILL))
+		speech.text = guide.speech(BUILD_KIND.get(mode, CellData.Building.NONE), mode == Mode.FLAG, mode == Mode.RAID, mode == Mode.LANTERN)
+	for c in advice:
+		c.visible = not guide.teaching()
+	UiKit.fill(mode_buttons[Mode.EXPLORE], [["spyglass", 32]])
+	UiKit.fill(mode_buttons[Mode.FLAG], [["pennant", 32]])
+	UiKit.fill(mode_buttons[Mode.RAID], [["swords", 32]])
+	UiKit.fill(mode_buttons[Mode.LANTERN], [["lantern", 30], str(game.lanterns)])
+	_price(mode_buttons[Mode.FARM], "farm", game.build_cost(CellData.Building.FARM))
+	_price(mode_buttons[Mode.SAWMILL], "sawmill", game.build_cost(CellData.Building.SAWMILL))
+	_price(hire_button, "knight", Game.HIRE_COST)
+	hire_button.disabled = game.over()
 	for m in mode_buttons:
-		for state in ["normal", "hover", "pressed"]:
-			mode_buttons[m].add_theme_stylebox_override(state, _box("gold" if m == mode else "bar", 4, 16))
-	scavenge_button.disabled = not game.can_scavenge()
-	scavenge_button.modulate.a = 0.45 if scavenge_button.disabled else 1.0
+		UiKit.set_gold(mode_buttons[m], m == mode)
+	scavenge_button.visible = game.can_scavenge()
 	end_button.disabled = game.over()
 	view.highlight.clear()
-	if BUILD_KIND.has(mode):
-		for y in Board.SIZE:
-			for x in Board.SIZE:
-				if game.can_build(Vector2i(x, y), BUILD_KIND[mode]):
-					view.highlight.append(Vector2i(x, y))
-	view.queue_redraw()
+	for y in Board.SIZE:
+		for x in Board.SIZE:
+			var p := Vector2i(x, y)
+			if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode])) or (mode == Mode.RAID and game.can_raid(p)):
+				view.highlight.append(p)
+	_update_hint()
+	_show_lesson()

@@ -2,9 +2,9 @@ class_name Board
 extends RefCounted
 ## กติกากระดาน (ไม่มีภาพในไฟล์นี้)
 
-const SIZE := 8
-const NEST_COUNT := 9
-const CAMP := Vector2i(3, 3)   # x = หลัก, y = แถว
+const SIZE := 12
+const NEST_COUNT := 24
+const CAMP := Vector2i(5, 5)   # x = หลัก, y = แถว
 
 var seed_value := 0
 var cells: Array[CellData] = []
@@ -15,29 +15,39 @@ func setup(new_seed: int) -> void:
 	seed_value = new_seed
 	lost = false
 	won = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	# สุ่มใหม่จนได้กระดานที่เริ่มแค่แคมป์ 3x3 และมีช่องให้คิดออกโดยไม่ต้องเดา
+	while true:
+		var nests := _pick_nests(rng)
+		if not neighbors(CAMP).all(func(p: Vector2i): return neighbors(p).any(func(n: Vector2i): return nests.has(n))):
+			continue
+		_place_nests(nests)
+		open(CAMP)
+		if not deduce().safe.is_empty():
+			break
+	_place_terrain(rng)
+	for c in cells:
+		if c.nest:
+			c.monsters = rng.randi_range(0, 2)
+
+func _pick_nests(rng: RandomNumberGenerator) -> Dictionary:
+	var nests := {}
+	while nests.size() < NEST_COUNT:
+		var p := Vector2i(rng.randi_range(0, SIZE - 1), rng.randi_range(0, SIZE - 1))
+		# รอบกองไฟ 3x3 ปลอดภัยเสมอ
+		if absi(p.x - CAMP.x) > 1 or absi(p.y - CAMP.y) > 1:
+			nests[p] = true
+	return nests
+
+func _place_nests(nests: Dictionary) -> void:
 	cells.clear()
 	for i in SIZE * SIZE:
 		cells.append(CellData.new())
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var spots: Array[Vector2i] = []
-	for y in SIZE:
-		for x in SIZE:
-			# รอบกองไฟ 3x3 ปลอดภัยเสมอ
-			if absi(x - CAMP.x) > 1 or absi(y - CAMP.y) > 1:
-				spots.append(Vector2i(x, y))
-	for i in NEST_COUNT:
-		var k := rng.randi_range(0, spots.size() - 1)
-		at(spots[k]).nest = true
-		spots.remove_at(k)
-	for y in SIZE:
-		for x in SIZE:
-			var p := Vector2i(x, y)
-			for n in neighbors(p):
-				if at(n).nest:
-					at(p).number += 1
-	_place_terrain(rng)
-	open(CAMP)
+	for p in nests:
+		at(p).nest = true
+		for n in neighbors(p):
+			at(n).number += 1
 
 ## สุ่มภูมิประเทศโดยไม่ดูตำแหน่งรัง เงาในหมอกจึงไม่ใบ้ว่ามีรัง
 func _place_terrain(rng: RandomNumberGenerator) -> void:
@@ -68,7 +78,7 @@ func neighbors(p: Vector2i) -> Array[Vector2i]:
 				out.append(n)
 	return out
 
-## เปิดช่อง คืนรายการช่องที่เพิ่งเปิด
+## เปิดช่อง คืนรายการช่องที่เพิ่งเปิด ถ้าโดนรัง รังนั้นถูกเปิดเผยแทน
 func open(p: Vector2i) -> Array[Vector2i]:
 	var newly: Array[Vector2i] = []
 	if lost or won or not inside(p) or at(p).opened or at(p).flagged:
@@ -79,19 +89,116 @@ func open(p: Vector2i) -> Array[Vector2i]:
 		var c := at(q)
 		if c.opened or c.flagged:
 			continue
+		if c.nest:
+			reveal_nest(q)
+			continue
 		c.opened = true
 		newly.append(q)
-		if c.nest:
-			lost = true
-		elif c.number == 0:
+		if c.number == 0:
 			queue.append_array(neighbors(q))
-	if not lost:
-		won = safe_left() == 0
 	return newly
 
+func reveal_nest(p: Vector2i) -> void:
+	at(p).scouted = true
+	at(p).flagged = true
+
+## ยึดรัง: ตัวเลขรอบ ๆ ลดลง และเปิดช่องที่กลายเป็นปลอดภัยแน่ให้ฟรี
+func clear_nest(p: Vector2i) -> Array[Vector2i]:
+	var c := at(p)
+	c.nest = false
+	c.flagged = false
+	c.monsters = 0
+	for n in neighbors(p):
+		at(n).number -= 1
+	var newly := open(p)
+	for n in neighbors(p):
+		if at(n).opened and at(n).number == 0:
+			for m in neighbors(n):
+				newly.append_array(open(m))
+	won = nests_left() == 0
+	return newly
+
+func nests_left() -> int:
+	var n := 0
+	for c in cells:
+		if c.nest:
+			n += 1
+	return n
+
+## ตะเกียงส่อง 3x3: รู้แน่ว่าช่องไหนมีรัง
+func scout(p: Vector2i) -> void:
+	for q in neighbors(p) + [p]:
+		if at(q).nest:
+			reveal_nest(q)
+		elif not at(q).opened:
+			at(q).scouted = true
+			at(q).flagged = false
+
 func toggle_flag(p: Vector2i) -> void:
-	if not lost and not won and inside(p) and not at(p).opened:
+	if not lost and not won and inside(p) and not at(p).opened and not at(p).scouted:
 		at(p).flagged = not at(p).flagged
+
+## คิดจากสิ่งที่ผู้เล่นเห็นเท่านั้น: ช่องไหนมีรังแน่ และช่องไหนปลอดภัยแน่
+func deduce() -> Dictionary:
+	var nests: Array[Vector2i] = []
+	var safe: Array[Vector2i] = []
+	var known := {}   # ช่อง -> true ถ้ามีรัง
+	var numbers: Array[Vector2i] = []
+	for i in cells.size():
+		var p := Vector2i(i % SIZE, i / SIZE)
+		if cells[i].opened:
+			if neighbors(p).any(func(n: Vector2i): return not at(n).opened):
+				numbers.append(p)
+		elif cells[i].scouted:
+			known[p] = cells[i].nest
+	var before := -1
+	while before != known.size():
+		before = known.size()
+		# หมอกที่ยังไม่รู้รอบตัวเลข เก็บเป็นบิตในตาราง 7x7 ที่มีตัวเลขอยู่กลาง
+		var clues := {}
+		for p in numbers:
+			var fog := 0
+			var left := at(p).number
+			for n in neighbors(p):
+				if known.has(n):
+					left -= int(known[n])
+				elif not at(n).opened:
+					fog |= 1 << ((n.y - p.y + 3) * 7 + n.x - p.x + 3)
+			if fog != 0:
+				clues[p] = [fog, left]
+		for p in clues:
+			var fog: int = clues[p][0]
+			var left: int = clues[p][1]
+			if left == 0:
+				_learn(known, p, fog, false)
+			elif left == _bits(fog):
+				_learn(known, p, fog, true)
+			# เทียบกับตัวเลขใกล้กัน: ถ้าต่างกันเท่าจำนวนช่องที่มีแต่ฝั่งนี้ ช่องพวกนั้นเป็นรังหมด อีกฝั่งปลอดภัยหมด
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					var other: Array = clues.get(p + Vector2i(dx, dy), [])
+					if other.is_empty() or (dx == 0 and dy == 0):
+						continue
+					var shift: int = dy * 7 + dx
+					var theirs: int = other[0] << shift if shift > 0 else other[0] >> -shift
+					if fog & theirs != 0 and left - other[1] == _bits(fog & ~theirs):
+						_learn(known, p, fog & ~theirs, true)
+						_learn(known, p, theirs & ~fog, false)
+	for p in known:
+		(nests if known[p] else safe).append(p)
+	return {"nests": nests, "safe": safe}
+
+func _learn(known: Dictionary, middle: Vector2i, mask: int, nest: bool) -> void:
+	for i in 49:
+		if mask & (1 << i) != 0:
+			known[middle + Vector2i(i % 7 - 3, i / 7 - 3)] = nest
+
+func _bits(mask: int) -> int:
+	var n := 0
+	while mask != 0:
+		mask &= mask - 1
+		n += 1
+	return n
 
 func safe_left() -> int:
 	var n := 0

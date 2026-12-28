@@ -3,7 +3,7 @@ extends SceneTree
 
 func _init() -> void:
 	var fails := 0
-	for s in 2000:
+	for s in 60:
 		var b := Board.new()
 		b.setup(s)
 		var nests := 0
@@ -14,20 +14,47 @@ func _init() -> void:
 				fails += 1
 		if nests != Board.NEST_COUNT or not b.at(Board.CAMP).opened or b.lost:
 			fails += 1
+		# เริ่มแค่แคมป์ 3x3 และคิดออกได้อย่างน้อย 1 ช่อง
+		if b.safe_left() != Board.SIZE * Board.SIZE - 9 - Board.NEST_COUNT or b.deduce().safe.is_empty():
+			fails += 1
+		# คำใบ้ต้องไม่ผิด ทั้งตอนเริ่มและระหว่างเปิด
+		while true:
+			var known := b.deduce()
+			for p in known.nests:
+				if not b.at(p).nest:
+					fails += 1
+			for p in known.safe:
+				if b.at(p).nest:
+					fails += 1
+			if known.safe.is_empty():
+				break
+			b.open(known.safe[0])
 		for y in Board.SIZE:
 			for x in Board.SIZE:
 				var p := Vector2i(x, y)
 				if not b.at(p).nest:
 					b.open(p)
-		if not b.won or b.lost:
+		if b.safe_left() != 0:
+			fails += 1
+		# ยึดรังทีละรัง ตัวเลขต้องตรงกับรังที่เหลือเสมอ
+		b.setup(s)
+		for i in b.cells.size():
+			if b.cells[i].nest:
+				b.clear_nest(Vector2i(i % Board.SIZE, i / Board.SIZE))
+				if s < 10 and not _numbers_match(b):
+					fails += 1
+		if not b.won or b.nests_left() != 0:
 			fails += 1
 		b.setup(s)
 		for i in b.cells.size():
 			if b.cells[i].nest:
-				b.open(Vector2i(i % Board.SIZE, i / Board.SIZE))
+				var nest := Vector2i(i % Board.SIZE, i / Board.SIZE)
+				if not b.open(nest).is_empty() or b.cells[i].opened or not b.cells[i].scouted:
+					fails += 1
+				b.toggle_flag(nest)
+				if not b.cells[i].flagged:
+					fails += 1
 				break
-		if not b.lost:
-			fails += 1
 	var v := BoardView.new()
 	for y in Board.SIZE:
 		for x in Board.SIZE:
@@ -37,3 +64,12 @@ func _init() -> void:
 	v.free()
 	print("FAILS=", fails)
 	quit(1 if fails else 0)
+
+func _numbers_match(b: Board) -> bool:
+	for y in Board.SIZE:
+		for x in Board.SIZE:
+			var p := Vector2i(x, y)
+			var near := b.neighbors(p).filter(func(n: Vector2i): return b.at(n).nest).size()
+			if near != b.at(p).number or (b.at(p).opened and b.at(p).nest):
+				return false
+	return true

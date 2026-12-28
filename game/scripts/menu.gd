@@ -1,0 +1,312 @@
+class_name Menu
+extends CanvasLayer
+## หน้าแรก วิธีเล่น ตั้งค่า พักเกม และจบรอบ
+
+signal new_game
+signal replay
+signal seed_chosen(seed: int)
+signal tutorial
+signal day_started
+
+const RESOLUTIONS: Array[Vector2i] = [
+	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+const FULLSCREEN := Vector2i.ZERO
+const SETTINGS := "user://settings.cfg"
+const RED := Color("a3301e")
+const WIDE := Vector2(300, 44)
+const HELP := [
+	[["spyglass", 34], ">", ["grass", 44]], "แตะหมอก สำรวจ",
+	["2", "=", ["goblin", 38], ["goblin", 38]], "เลข = รังรอบช่อง",
+	[["goblin", 38], ">", ["pennant", 36]], "ปักธงที่รัง",
+	[["pennant", 34], ["swords", 34], ">", ["logs", 34]], "บุกธง ยึดรัง",
+	[["farm", 44], ">", ["bread", 34]], "ฟาร์มให้อาหาร",
+	[["sawmill", 44], ">", ["logs", 34]], "โรงเลื่อยให้ไม้",
+	[["lantern", 36], ">", ["goblin", 38]], "ตะเกียงส่องหารัง",
+	[["helmet", 36], ">", ["goblin", 38]], "ทหารกันวันบุก",
+]
+
+var game: Game
+var in_run := false   # มีรอบที่เล่นค้างอยู่
+var page: Control
+var back_action := Callable()
+var root := Control.new()
+var backdrop: TextureRect
+var is_desktop := not (OS.has_feature("web") or OS.has_feature("mobile"))
+
+func _ready() -> void:
+	layer = 10
+	root.theme = UiKit.theme()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.06, 0.04, 0.1, 0.72)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	backdrop = UiKit.image(root, "res://assets/backgrounds/menu.jpg", Vector2.ZERO)
+	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if is_desktop:
+		var saved: Vector2i = setting("window", "size", Vector2i(-1, -1))
+		if saved in _sizes():
+			_apply_size(saved)
+
+func close() -> void:
+	visible = false
+
+## ปุ่ม Esc
+func back() -> void:
+	if back_action.is_valid():
+		back_action.call()
+
+func _open(full_backdrop: bool, on_back: Callable) -> VBoxContainer:
+	if page:
+		page.queue_free()
+	visible = true
+	backdrop.visible = full_backdrop
+	back_action = on_back
+	page = CenterContainer.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(page)
+	page.modulate.a = 0.0
+	create_tween().tween_property(page, "modulate:a", 1.0, 0.2)
+	return _column(page, 3)
+
+func _column(parent: Node, gap: int) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", gap)
+	parent.add_child(v)
+	return v
+
+func _heading(parent: Node, text: String, size := 28, color := UiKit.CREAM) -> void:
+	var l := UiKit.label(parent, size + 4, text, color)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_outline_color", Color("2a1b10"))
+	l.add_theme_constant_override("outline_size", 6)
+
+func home() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 70)
+	_open(true, Callable()).add_child(row)
+	var left := _column(row, 0)
+	UiKit.image(left, "res://assets/ui/emblem.png", Vector2(300, 180))
+	_heading(left, "Last Lantern", 40)
+	_heading(left, "สำรวจหมอก สร้างเมือง และเอาชีวิตรอด", 14, Color("d9c9a4"))
+	var right := _column(row, 8)
+	if in_run:
+		UiKit.set_gold(UiKit.button(right, "เล่นต่อ · วันที่ %d" % game.day, close, WIDE), true)
+	var start := UiKit.button(right, "เริ่มเกมใหม่", new_game.emit, WIDE)
+	UiKit.set_gold(start, not in_run)
+	UiKit.button(right, "วิธีเล่น", help.bind(home), WIDE)
+	if is_desktop:
+		UiKit.button(right, "ตั้งค่า", settings.bind(home), WIDE)
+		UiKit.button(right, "ออกจากเกม", func(): get_tree().quit(), WIDE)
+
+## เปิดเรื่องและบอกเป้าหมายก่อนเริ่มรอบ
+func intro() -> void:
+	var v := _open(true, close)
+	_heading(v, "แสงสุดท้ายในหมอก", 26, UiKit.GOLD)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	v.add_child(row)
+	UiKit.image(row, "res://assets/characters/knight.png", Vector2(150, 190))
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 28, 28))
+	row.add_child(frame)
+	var text := _column(frame, 4)
+	UiKit.label(text, 14, "มังกรเผาเมืองหลวง หมอกคำสาปกลืนทั้งแผ่นดิน\nท่านคืออัศวินฝึกหัดคนสุดท้าย กับกองไฟกองเดียว")
+	for goal in [["icons/swords", "ชนะเมื่อ หาและปราบรังมอนสเตอร์ครบ %d รัง" % Board.NEST_COUNT],
+			["icons/helmet", "แพ้เมื่อ ทหารหมดค่าย"],
+			["icons/pennant", "มอนสเตอร์บุกทุก %d วัน เตรียมทหารให้พอ" % Game.RAID_EVERY]]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		text.add_child(line)
+		UiKit.image(line, "res://assets/%s.png" % goal[0], Vector2(28, 28))
+		UiKit.label(line, 14, goal[1])
+	UiKit.set_gold(UiKit.button(v, "จุดตะเกียง แล้วออกเดินทาง", close, WIDE), true)
+
+func pause() -> void:
+	var v := _open(false, close)
+	_heading(v, "พักเกม")
+	UiKit.set_gold(UiKit.button(v, "เล่นต่อ", close, WIDE), true)
+	UiKit.button(v, "วิธีเล่น", help.bind(pause), WIDE)
+	if is_desktop:
+		UiKit.button(v, "ตั้งค่า", settings.bind(pause), WIDE)
+	UiKit.button(v, "เริ่มกระดานนี้ใหม่", replay.emit, WIDE)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	var seed_box := LineEdit.new()
+	seed_box.text = str(game.board.seed_value)
+	seed_box.tooltip_text = "เลขกระดาน (Seed)"
+	seed_box.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(seed_box)
+	UiKit.button(row, "เล่นเลขกระดานนี้", func(): seed_chosen.emit(seed_box.text.to_int()), Vector2(150, 40))
+	UiKit.button(v, "กลับหน้าแรก", home, WIDE)
+
+func help(from: Callable) -> void:
+	var v := _open(backdrop.visible, from)
+	_heading(v, "วิธีเล่น", 22)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	v.add_child(grid)
+	for i in range(0, HELP.size(), 2):
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(190, 108)
+		card.add_theme_stylebox_override("panel", UiKit.box("panel", 14, 24))
+		grid.add_child(card)
+		var box := _column(card, 2)
+		UiKit.picture_row(box, HELP[i], 22)
+		UiKit.label(box, 14, HELP[i + 1]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(buttons)
+	UiKit.button(buttons, "กลับ", from, Vector2(160, 40))
+	UiKit.set_gold(UiKit.button(buttons, "เล่นบทสอน", tutorial.emit, Vector2(160, 40)), true)
+
+func settings(from: Callable) -> void:
+	var v := _open(backdrop.visible, from)
+	_heading(v, "ขนาดหน้าจอ")
+	var full := get_window().mode == Window.MODE_FULLSCREEN
+	for size in _sizes():
+		var text := "เต็มจอ" if size == FULLSCREEN else "%d × %d" % [size.x, size.y]
+		var b := UiKit.button(v, text, func():
+			_apply_size(size)
+			save_setting("window", "size", size)
+			settings(from), Vector2(300, 40))
+		UiKit.set_gold(b, full if size == FULLSCREEN else (not full and get_window().size == size))
+	UiKit.button(v, "กลับ", from, Vector2(160, 40)).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+## คืนที่มอนสเตอร์บุก: เทียบกำลังสองฝ่ายแล้วบอกผล
+func raid_night(line: String) -> void:
+	var next := finished if game.over() else day_end.bind(line)
+	var battle := Battle.new(game.report)
+	var go := func():
+		if battle.over:
+			next.call()
+		else:
+			battle.skip()
+	var v := _open(false, go)
+	var report := game.report
+	_heading(v, "มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], 26, Color("ff9c8a"))
+	v.add_child(battle)
+	var words := UiKit.label(v, 17, "ทหาร 1 คน รับมอนสเตอร์ได้ 1 ตัว", UiKit.CREAM)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var button := UiKit.button(v, "ข้าม", go, WIDE)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	battle.finished.connect(func():
+		var held: bool = report.lost == 0
+		words.text = "ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนสเตอร์เกินมา %d ตัว เสียทหาร %d คน" % [report.raid - report.soldiers, report.lost]
+		words.add_theme_color_override("font_color", Color("b8f28a") if held else Color("ff9c8a"))
+		button.text = "ต่อไป"
+		UiKit.set_gold(button, true))
+
+## เหตุการณ์ที่เจอตอนเปิดช่อง ต้องเลือกก่อน จึงไม่มีทางย้อนกลับ
+func meet(event: Dictionary, chosen: Callable) -> void:
+	var v := _open(false, Callable())
+	_heading(v, event.text, 26, UiKit.GOLD)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	UiKit.picture_row(row, [[event.picture, 140]])
+	for choice in event.choices:
+		var pick := func():
+			close()
+			chosen.call(choice)
+		var b := UiKit.button(v, "", pick, WIDE)
+		UiKit.fill(b, UiKit.parts(Game.choice_text(choice), 30) if choice else ["ไม่เอา"])
+		b.disabled = not game.can_choose(choice)
+		b.modulate.a = 0.5 if b.disabled else 1.0
+
+## สรุปผลเมื่อจบวัน
+func day_end(line: String) -> void:
+	var start_day := func():
+		close()
+		day_started.emit()
+	var v := _open(false, start_day)
+	_heading(v, "จบวันที่ %d" % (game.day - 1), 28, UiKit.GOLD)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size.x = 440
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 24, 28))
+	v.add_child(frame)
+	var rows := _column(frame, -4)
+	var report := game.report
+	var got: Vector2i = report.got
+	var found: Vector2i = report.found
+	var farms := game.count(CellData.Building.FARM)
+	var mills := game.count(CellData.Building.SAWMILL)
+	if farms > 0:
+		_result(rows, "icons/bread", "ฟาร์ม %d แห่งส่งผลผลิต" % farms, "อาหาร +%d" % got.x)
+	if mills > 0:
+		_result(rows, "icons/logs", "โรงเลื่อย %d แห่งส่งผลผลิต" % mills, "ไม้ +%d" % got.y)
+	if found != Vector2i.ZERO:
+		_result(rows, "tiles/forest", "เก็บของป่า", Game.gain_text(found))
+	if report.eaten > 0:
+		_result(rows, "icons/helmet", "ทหารกินเสบียง", "อาหาร -%d" % report.eaten, RED)
+	if report.damaged > 0:
+		_result(rows, "characters/goblin", "มอนสเตอร์ตีตึกเสียหาย", "%d หลัง" % report.damaged, RED)
+	if farms + mills == 0:
+		_result(rows, "icons/house", "ยังไม่มีสิ่งก่อสร้าง จึงไม่ได้ผลผลิต", "")
+	_result(rows, "icons/lantern", "ของที่มีตอนนี้", "อาหาร %d · ไม้ %d" % [game.stock.x, game.stock.y], UiKit.INK)
+	_talk(v, line)
+	UiKit.set_gold(UiKit.button(v, "เริ่มวันที่ %d" % game.day, start_day, WIDE), true)
+
+func _talk(parent: Node, line: String) -> void:
+	var talk := HBoxContainer.new()
+	talk.alignment = BoxContainer.ALIGNMENT_CENTER
+	parent.add_child(talk)
+	UiKit.image(talk, "res://assets/characters/knight.png", Vector2(46, 46))
+	UiKit.label(talk, 14, line, UiKit.CREAM)
+
+func _result(parent: Node, icon: String, text: String, value: String, color := Color("2f6b1f")) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	UiKit.image(row, "res://assets/%s.png" % icon, Vector2(26, 26))
+	UiKit.label(row, 14, text).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.label(row, 16, value, color)
+
+func finished() -> void:
+	in_run = false
+	var won := game.board.won
+	var v := _open(false, close)
+	_heading(v, "ชนะแล้ว!" if won else "ค่ายแตกแล้ว", 32, UiKit.GOLD if won else Color("ff9c8a"))
+	_heading(v, "ปราบรังมอนสเตอร์ครบ แสงกลับมาแล้ว" if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiKit.box("panel", 18, 24))
+	v.add_child(frame)
+	var stats := _column(frame, 2)
+	var built := game.count(CellData.Building.FARM) + game.count(CellData.Building.SAWMILL)
+	for line in ["เล่นถึงวันที่ %d" % game.day, "สร้างเมือง %d หลัง" % built,
+			"ปราบรัง %d / %d" % [Board.NEST_COUNT - game.board.nests_left(), Board.NEST_COUNT]]:
+		UiKit.label(stats, 15, line).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.set_gold(UiKit.button(v, "กระดานใหม่", new_game.emit, WIDE), true)
+	UiKit.button(v, "เล่นกระดานเดิม", replay.emit, WIDE)
+	UiKit.button(v, "กลับหน้าแรก", home, WIDE)
+
+func _sizes() -> Array[Vector2i]:
+	var usable := DisplayServer.screen_get_usable_rect(get_window().current_screen).size
+	var out: Array[Vector2i] = RESOLUTIONS.filter(
+		func(r: Vector2i): return r.x <= usable.x and r.y <= usable.y)
+	out.append(FULLSCREEN)
+	return out
+
+static func setting(section: String, key: String, default: Variant) -> Variant:
+	var config := ConfigFile.new()
+	config.load(SETTINGS)
+	return config.get_value(section, key, default)
+
+static func save_setting(section: String, key: String, value: Variant) -> void:
+	var config := ConfigFile.new()
+	config.load(SETTINGS)
+	config.set_value(section, key, value)
+	config.save(SETTINGS)
+
+func _apply_size(size: Vector2i) -> void:
+	var w := get_window()
+	if size == FULLSCREEN:
+		w.mode = Window.MODE_FULLSCREEN
+		return
+	w.mode = Window.MODE_WINDOWED
+	w.size = size
+	w.move_to_center()

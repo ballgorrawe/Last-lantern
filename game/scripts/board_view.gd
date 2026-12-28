@@ -4,6 +4,9 @@ extends Node2D
 
 signal tapped(cell: Vector2i)
 signal flag_requested(cell: Vector2i)
+signal hovered(cell: Vector2i)
+signal panned(by: Vector2)
+signal zoomed(factor: float, at: Vector2)
 
 const HALF_W := 36.0
 const HALF_H := 18.0
@@ -18,27 +21,69 @@ var font: Font
 var highlight: Array[Vector2i] = []   # ช่องที่สร้างได้ในโหมดสร้าง
 var reveal := {}   # ช่อง -> เวลาที่เหลือของหมอกที่กำลังลอยหายไป
 
+var pop := {}      # ช่อง -> เวลาที่เหลือของตึกที่กำลังเด้งขึ้น
+var floats: Array[Dictionary] = []   # ข้อความที่ลอยขึ้นจากช่อง
+var target := Vector2i(-1, -1)       # ช่องที่บทสอนชี้
+var hover := Vector2i(-1, -1)
+var hint := ""                       # ข้อความเหนือช่องที่เมาส์ชี้
+var clock := 0.0
+var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
+var held := false       # กดเมาส์ซ้ายค้างอยู่บนกระดาน
+var dragged := false
+var press_at := Vector2.ZERO
+var touches := {}       # นิ้วที่แตะจออยู่ -> ตำแหน่ง
+
 var tex := {}
 
 func _ready() -> void:
 	for n in ["grass", "flower", "path", "fog1", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	tex["flag"] = load("res://assets/buildings/flag.png")
+	for n in ["goblin", "knight"]:
+		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 
-func animate(cells: Array[Vector2i]) -> void:
+const FADE := 0.35
+const POP := 0.4
+const FLOAT := 1.5
+const CLASH := 1.0
+const DRAG_START := 10.0   # ขยับเกินนี้ถือว่าลาก ไม่ใช่แตะ
+
+func clear_effects() -> void:
+	reveal.clear()
+	pop.clear()
+	clash.clear()
+	floats.clear()
+
+## หมอกจางเป็นวงออกจากช่องที่แตะ
+func animate(cells: Array[Vector2i], from: Vector2i) -> void:
 	for p in cells:
-		reveal[p] = 0.45
-	queue_redraw()
+		reveal[p] = FADE + 0.07 * Vector2(p - from).length()
+
+func pop_building(p: Vector2i) -> void:
+	pop[p] = POP
+
+## ทหารพุ่งเข้าฟันมอนสเตอร์ในรังกระเด็น
+func fight(p: Vector2i) -> void:
+	clash[p] = CLASH
+
+func say(p: Vector2i, text: String, color: Color) -> void:
+	floats.clear()   # ทีละข้อความ จะได้ไม่ทับกัน
+	var top := top_of(p)
+	top.y = maxf(top.y, ORIGIN.y + 30)
+	floats.append({"at": top, "text": text, "color": color, "left": FLOAT})
 
 func _process(delta: float) -> void:
-	if reveal.is_empty():
-		return
-	for p in reveal.keys():
-		reveal[p] -= delta
-		if reveal[p] <= 0.0:
-			reveal.erase(p)
+	clock += delta
+	for timers in [reveal, pop, clash]:
+		for p in timers.keys():
+			timers[p] -= delta
+			if timers[p] <= 0.0:
+				timers.erase(p)
+	for f in floats:
+		f.left -= delta
+	floats = floats.filter(func(f: Dictionary): return f.left > 0.0)
 	queue_redraw()
 
 ## จุดบนสุดของช่อง
@@ -65,11 +110,11 @@ func _fog(c: CellData, top: Vector2, lift := 0.0, alpha := 1.0) -> void:
 		var shape := "forest" if c.terrain == CellData.Terrain.FOREST else "hill"
 		_tile(shape, top, lift, Color(SHADOW, alpha))
 
-func _sprite(name: String, top: Vector2, size: float, dy := 0.0) -> void:
-	draw_texture_rect(tex[name], Rect2(top.x - size / 2, top.y + 27 - size + dy, size, size), false)
+func _sprite(name: String, top: Vector2, size: float, dy := 0.0, color := Color.WHITE) -> void:
+	draw_texture_rect(tex[name], Rect2(top.x - size / 2, top.y + 27 - size + dy, size, size), false, color)
 
 func _draw() -> void:
-	if board == null:
+	if board == null or board.cells.is_empty():
 		return
 	# วาดจากหลังมาหน้า
 	for s in Board.SIZE * 2 - 1:
@@ -77,11 +122,94 @@ func _draw() -> void:
 			var p := Vector2i(x, s - x)
 			if board.inside(p):
 				_draw_cell(p)
+	# ป้ายต้องวาดหลังช่องทั้งหมด ไม่งั้นช่องข้าง ๆ ทับ
+	for y in Board.SIZE:
+		for x in Board.SIZE:
+			_draw_mark(Vector2i(x, y))
+	if board.inside(target):
+		var glow := 0.5 + 0.5 * sin(clock * 6.0)
+		_outline(target, Color(1.0, 0.85, 0.3, 0.35 + 0.65 * glow), 4.0)
+	if board.inside(hover) and not board.lost and not board.won:
+		_outline(hover, Color.WHITE, 2.0)
+		if hint != "":
+			_bubble(top_of(hover) + Vector2(0, -16), hint)
+	for p in clash:
+		var t: float = 1.0 - clash[p] / CLASH
+		var rush := minf(1.0, t / 0.35)
+		var fly := maxf(0.0, (t - 0.35) / 0.65)
+		_sprite("goblin", top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
+		_sprite("knight", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
+		if fly > 0.0 and fly < 0.3:
+			draw_arc(top_of(p) + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - fly * 3), 6.0)
+	for f in floats:
+		var gone: float = 1.0 - f.left / FLOAT
+		var at_pos: Vector2 = f.at + Vector2(0, 4 - 34 * gone)
+		_caption(at_pos, f.text, 20, Color(f.color, minf(1.0, f.left / 0.5)))
+
+func _draw_mark(p: Vector2i) -> void:
+	var c := board.at(p)
+	if c.opened and c.number > 0 and reveal.get(p, 0.0) <= FADE:
+		var color: Color = NUMBER_COLORS[mini(c.number, 4) - 1]
+		if c.building != CellData.Building.NONE:
+			_badge(top_of(p) + Vector2(0, HALF_H * 2 - 5), str(c.number), 10.5, 18, color)
+		elif highlight.has(p):
+			_badge(top_of(p) + Vector2(0, HALF_H), str(c.number), 13, 23, color)
+		else:
+			_text(str(c.number), top_of(p), 21, color)
+	if c.damaged:
+		_caption(top_of(p) + Vector2(0, 6), "เสียหาย", 12, Color("ff9c8a"))
+	if c.opened or not c.scouted or board.lost:
+		return
+	if c.nest:
+		_caption(top_of(p) + Vector2(0, 34), "%d/%d" % [c.monsters, Game.NEST_FULL], 12, Color("ffb09a"))
+	else:
+		_outline(p, Color("9be36a"), 1.5)
+
+## ตัวเลขบนวงกลมเข้ม อ่านออกแม้มีตึกหรือกรอบอยู่ข้างหลัง
+func _badge(center: Vector2, s: String, radius: float, size: int, color: Color) -> void:
+	draw_circle(center, radius + 1.5, Color("e0b050"))
+	draw_circle(center, radius, Color("2a1b10"))
+	_rich(center + Vector2(0, size * 0.36), s, size, color, 0)
+
+func _outline(p: Vector2i, color: Color, width: float) -> void:
+	var top := top_of(p)
+	draw_polyline([top, top + Vector2(HALF_W, HALF_H), top + Vector2(0, HALF_H * 2),
+		top + Vector2(-HALF_W, HALF_H), top], color, width, true)
+
+func _caption(center: Vector2, s: String, size: int, color: Color) -> void:
+	_rich(center, s, size, color, 7)
+
+func _bubble(center: Vector2, s: String) -> void:
+	var w := _rich_width(s, 14) + 16
+	draw_rect(Rect2(center.x - w / 2, center.y - 15, w, 27), Color(0.12, 0.07, 0.03, 0.88))
+	_rich(center + Vector2(0, 4), s, 14, Color("ffeccb"), 0)
+
+func _rich_width(s: String, size: int) -> float:
+	var w := 0.0
+	for part in UiKit.parts(s, size):
+		w += size * 1.6 if part is Array else font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return w
+
+func _rich(center: Vector2, s: String, size: int, color: Color, outline: int) -> void:
+	var x := center.x - _rich_width(s, size) / 2
+	for part in UiKit.parts(s, size):
+		if part is Array:
+			var box := size * 1.6
+			draw_texture_rect(UiKit.icon(part[0]), Rect2(x, center.y - size * 1.2, box, box), false, Color(1, 1, 1, color.a))
+			x += box
+		else:
+			if outline > 0:
+				draw_string_outline(font, Vector2(x, center.y), part, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0.12, 0.07, 0.03, color.a))
+			draw_string(font, Vector2(x, center.y), part, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+			x += font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 func _draw_cell(p: Vector2i) -> void:
 	var c := board.at(p)
 	var top := top_of(p)
 	var show_nest := c.nest and (c.opened or board.lost)
+	if reveal.get(p, 0.0) > FADE:
+		_fog(c, top)   # ยังไม่ถึงคิวจาง
+		return
 	if c.opened or show_nest:
 		if show_nest:
 			_tile("nest", top)
@@ -99,21 +227,23 @@ func _draw_cell(p: Vector2i) -> void:
 			if p == Board.CAMP:
 				_sprite("tent", top, 68, 4)
 			elif c.building != CellData.Building.NONE:
-				_sprite("farm" if c.building == CellData.Building.FARM else "mill", top, 60, 4)
-				if c.number > 0:
-					_text(str(c.number), top + Vector2(20, 6), 14, NUMBER_COLORS[mini(c.number, 4) - 1])
-			elif c.number > 0:
-				_text(str(c.number), top, 21, NUMBER_COLORS[mini(c.number, 4) - 1])
+				var size := 60.0
+				if pop.has(p):
+					var t: float = 1.0 - pop[p] / POP
+					size *= t * (1.0 + 0.9 * sin(t * PI))
+				_sprite("farm" if c.building == CellData.Building.FARM else "mill", top, size, 4,
+					Color(0.45, 0.35, 0.35) if c.damaged else Color.WHITE)
 		if reveal.has(p):
-			var k: float = reveal[p] / 0.45
+			var k: float = reveal[p] / FADE
 			_fog(c, top, (1.0 - k) * 30.0, k)
 	else:
 		_fog(c, top)
-		if c.flagged:
+		if c.scouted and c.nest:
+			_sprite("goblin", top, 46, 0)
+		elif c.flagged:
 			_sprite("flag", top, 42, -2)
 	if highlight.has(p):
-		draw_polyline([top, top + Vector2(HALF_W, HALF_H), top + Vector2(0, HALF_H * 2),
-			top + Vector2(-HALF_W, HALF_H), top], Color("ffe27a"), 2.0, true)
+		_outline(p, Color("ffe27a"), 2.0)
 
 func _text(s: String, top: Vector2, size: int, color: Color) -> void:
 	var pos := Vector2(top.x - HALF_W, top.y + HALF_H + size * 0.36)
@@ -121,11 +251,48 @@ func _text(s: String, top: Vector2, size: int, color: Color) -> void:
 	draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_CENTER, HALF_W * 2, size, color)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		var p := cell_at(to_local(get_canvas_transform().affine_inverse() * event.position))
-		if board == null or not board.inside(p):
-			return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			touches[event.index] = event.position
+			dragged = dragged or touches.size() > 1
+		else:
+			touches.erase(event.index)
+	elif event is InputEventScreenDrag and touches.has(event.index):
+		if touches.size() == 2:
+			var other: Vector2 = touches[touches.keys().filter(func(i: int): return i != event.index)[0]]
+			var was: float = maxf(1.0, other.distance_to(touches[event.index]))
+			zoomed.emit(other.distance_to(event.position) / was, (other + event.position) / 2)
+		touches[event.index] = event.position
+	elif event is InputEventMouseMotion:
+		var over := _cell_under(event)
+		if over != hover:
+			hover = over
+			hovered.emit(over)
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT == 0:
+			held = false
+		if held and touches.size() < 2:
+			if dragged or event.position.distance_to(press_at) > DRAG_START:
+				dragged = true
+				panned.emit(event.relative)
+	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			tapped.emit(p)
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			flag_requested.emit(p)
+			if event.pressed:
+				held = true
+				dragged = touches.size() > 1
+				press_at = event.position
+			else:
+				# แตะ = กดแล้วปล่อยที่เดิม ถ้าลากคือเลื่อนแมป
+				if held and not dragged and board.inside(_cell_under(event)):
+					tapped.emit(_cell_under(event))
+				held = false
+		elif not event.pressed:
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT and board.inside(_cell_under(event)):
+			flag_requested.emit(_cell_under(event))
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoomed.emit(1.15, event.position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoomed.emit(1 / 1.15, event.position)
+
+func _cell_under(event: InputEventMouse) -> Vector2i:
+	return cell_at(to_local(get_canvas_transform().affine_inverse() * event.position))
