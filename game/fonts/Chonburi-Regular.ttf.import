@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://csh44hhu8370"
-path="res://.godot/imported/Charm-Bold.ttf-bd1fdb3f4e0d9752775780d2515ec6b7.fontdata"
+uid="uid://b5hjoo42bucsv"
+path="res://.godot/imported/Chonburi-Regular.ttf-66d54d458d57efb1bee03b268f5f04bb.fontdata"
 
 [deps]
 
-source_file="res://fonts/Charm-Bold.ttf"
-dest_files=["res://.godot/imported/Charm-Bold.ttf-bd1fdb3f4e0d9752775780d2515ec6b7.fontdata"]
+source_file="res://fonts/Chonburi-Regular.ttf"
+dest_files=["res://.godot/imported/Chonburi-Regular.ttf-66d54d458d57efb1bee03b268f5f04bb.fontdata"]
 
 [params]
 

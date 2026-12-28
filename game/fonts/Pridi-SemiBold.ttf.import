@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://i0nj24ecsog5"
-path="res://.godot/imported/Taviraj-SemiBold.ttf-e1cb3224e0d515fa9db0f91f227b78ce.fontdata"
+uid="uid://cmxv27fx60x4y"
+path="res://.godot/imported/Pridi-SemiBold.ttf-2c7958c2abf7b226cf22c48ff35e47b5.fontdata"
 
 [deps]
 
-source_file="res://fonts/Taviraj-SemiBold.ttf"
-dest_files=["res://.godot/imported/Taviraj-SemiBold.ttf-e1cb3224e0d515fa9db0f91f227b78ce.fontdata"]
+source_file="res://fonts/Pridi-SemiBold.ttf"
+dest_files=["res://.godot/imported/Pridi-SemiBold.ttf-2c7958c2abf7b226cf22c48ff35e47b5.fontdata"]
 
 [params]
 

@@ -8,10 +8,10 @@ const GOLD := Color("ffbe4a")
 const TITLE_SIZE := 20   # ตั้งแต่ขนาดนี้ใช้ฟอนต์หัวเรื่อง
 
 static func font() -> Font:
-	return _with_fallback(preload("res://fonts/Taviraj-SemiBold.ttf"))
+	return _with_fallback(preload("res://fonts/Pridi-SemiBold.ttf"))
 
 static func title_font() -> Font:
-	return _with_fallback(preload("res://fonts/Charm-Bold.ttf"))
+	return _with_fallback(preload("res://fonts/Chonburi-Regular.ttf"))
 
 ## ตัวอักษรที่ฟอนต์ธีมไม่มี ใช้ Noto แทน
 static func _with_fallback(base: Font) -> Font:

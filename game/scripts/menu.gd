@@ -79,7 +79,7 @@ func _column(parent: Node, gap: int) -> VBoxContainer:
 	return v
 
 func _heading(parent: Node, text: String, size := 28, color := UiKit.CREAM) -> void:
-	var l := UiKit.label(parent, size + 4, text, color)
+	var l := UiKit.label(parent, size, text, color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_outline_color", Color("2a1b10"))
 	l.add_theme_constant_override("outline_size", 6)
