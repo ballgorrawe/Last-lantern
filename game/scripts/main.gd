@@ -594,7 +594,7 @@ func _refresh() -> void:
 	UiKit.fill(mode_buttons[Mode.LANTERN], [["lantern", 30], str(game.lanterns)])
 	_price(mode_buttons[Mode.FARM], "farm", game.build_cost(CellData.Building.FARM))
 	_price(mode_buttons[Mode.SAWMILL], "sawmill", game.build_cost(CellData.Building.SAWMILL))
-	_price(hire_button, "knight", Game.HIRE_COST)
+	_price(hire_button, "soldier", Game.HIRE_COST)
 	hire_button.disabled = game.over()
 	for m in mode_buttons:
 		UiKit.set_gold(mode_buttons[m], m == mode)

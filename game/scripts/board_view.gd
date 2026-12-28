@@ -39,7 +39,7 @@ func _ready() -> void:
 	for n in ["grass", "flower", "path", "fog1", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	tex["flag"] = load("res://assets/buildings/flag.png")
-	for n in ["goblin", "knight"]:
+	for n in ["goblin", "soldier_attack"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
@@ -138,7 +138,7 @@ func _draw() -> void:
 		var rush := minf(1.0, t / 0.35)
 		var fly := maxf(0.0, (t - 0.35) / 0.65)
 		_sprite("goblin", top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
-		_sprite("knight", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
+		_sprite("soldier_attack", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
 		if fly > 0.0 and fly < 0.3:
 			draw_arc(top_of(p) + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - fly * 3), 6.0)
 	for f in floats:

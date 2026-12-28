@@ -54,7 +54,7 @@ func _draw() -> void:
 	draw_set_transform(shake)
 	draw_texture_rect(UiKit.icon("tent"), Rect2(0, 56, 120, 120), false)
 	if lost > 0 and clock > _strike(monsters - 1):
-		draw_texture_rect(UiKit.icon("fire"), Rect2(62, 88, 64, 64 + 6 * sin(clock * 14.0)), false)
+		draw_texture_rect(UiKit.icon("fire"), Rect2(46, 76 - 5 * sin(clock * 14.0), 92, 92 + 5 * sin(clock * 14.0)), false)
 	# แถวหลังวาดก่อน
 	for row in 4:
 		for i in range(row, mini(soldiers, 12), 4):
@@ -81,7 +81,8 @@ func _draw_soldier(i: int, shake: Vector2) -> void:
 		at.y -= absf(sin(clock * 5.0 + i)) * 3
 	var fallen := clock - _strike(soldiers + i) if i < lost else -1.0
 	var k := clampf(fallen / FALL, 0.0, 1.0)
-	_fighter("knight", at + Vector2(-26, 8) * k, -1.5 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
+	var pose := "soldier_attack" if i < monsters and _lunge(i) > 0.0 else "soldier"
+	_fighter(pose, at + Vector2(-26, 8) * k, -1.5 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
 
 func _draw_monster(i: int, shake: Vector2) -> void:
 	var run := clampf((clock - (i % 4) * 0.08) / RUN, 0.0, 1.0)
@@ -92,13 +93,14 @@ func _draw_monster(i: int, shake: Vector2) -> void:
 		at = at.lerp(_meeting(i) + Vector2(24, 0), _lunge(i))
 		var k := clampf((clock - _strike(i)) / FALL, 0.0, 1.0)
 		if k < 1.0:
-			_fighter("goblin", at + Vector2(150 * k, -110 * sin(k * PI * 0.8)), 7.0 * k, Color(1, 1, 1, 1 - k), shake)
+			var pose := "goblin_attack" if run < 1.0 or _lunge(i) > 0.0 else "goblin"
+			_fighter(pose, at + Vector2(150 * k, -110 * sin(k * PI * 0.8)), 7.0 * k, Color(1, 1, 1, 1 - k), shake)
 	else:
 		var go := clampf((clock - (_strike(i) - HIT)) / HIT, 0.0, 1.0)
 		at = at.lerp(_meeting(i) + Vector2(16, 0), go * go)
 		if go >= 1.0:
 			at.y -= absf(sin(clock * 9.0)) * 8
-		_fighter("goblin", at, 0.0, Color.WHITE, shake)
+		_fighter("goblin_attack" if run < 1.0 or go > 0.0 else "goblin", at, 0.0, Color.WHITE, shake)
 
 ## 0 = อยู่ที่เดิม, 1 = ถึงจุดปะทะ แล้วถอยกลับ
 func _lunge(i: int) -> float:
@@ -109,7 +111,9 @@ func _lunge(i: int) -> float:
 
 func _fighter(picture: String, at: Vector2, turn: float, color: Color, shake: Vector2) -> void:
 	draw_set_transform(at + shake, turn)
-	draw_texture_rect(UiKit.icon(picture), Rect2(-FIGHTER / 2, -FIGHTER / 2, FIGHTER, FIGHTER), false, color)
+	# รูปชุดใหม่มีขอบว่างมากกว่า ขยายให้ตัวเท่ากัน โดยเท้าอยู่ที่เดิม
+	var size := FIGHTER if picture == "goblin" else FIGHTER * 1.3
+	draw_texture_rect(UiKit.icon(picture), Rect2(-size / 2, FIGHTER / 2 - size, size, size), false, color)
 
 func _slash(at: Vector2, t: float) -> void:
 	for turn in 8:

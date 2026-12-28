@@ -79,7 +79,8 @@ static func image(parent: Node, path: String, size: Vector2) -> TextureRect:
 const ICONS := {
 	"refugee": "characters/refugee", "dwarf": "characters/dwarf", "bandit": "characters/bandit", "cursed": "characters/cursed",
 	"farm": "buildings/farm", "sawmill": "buildings/mill", "trees": "buildings/trees", "tent": "buildings/tent",
-	"goblin": "characters/goblin", "fire": "buildings/fire", "knight": "characters/knight", "grass": "tiles/grass", "fog": "tiles/fog1",
+	"goblin": "characters/goblin", "fire": "buildings/fire", "knight": "characters/knight",
+	"soldier": "characters/soldier", "soldier_attack": "characters/soldier_attack", "goblin_attack": "characters/goblin_attack", "grass": "tiles/grass", "fog": "tiles/fog1",
 }
 
 # เก็บรูปไว้ ถ้าไม่เก็บ รูปที่ใช้แค่ใน _draw จะถูกทิ้งก่อนแสดงผลและขึ้นเป็นกล่องขาว
