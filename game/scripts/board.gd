@@ -36,7 +36,22 @@ func setup(new_seed: int) -> void:
 			for n in neighbors(p):
 				if at(n).nest:
 					at(p).number += 1
+	_place_terrain(rng)
 	open(CAMP)
+
+## สุ่มภูมิประเทศโดยไม่ดูตำแหน่งรัง เงาในหมอกจึงไม่ใบ้ว่ามีรัง
+func _place_terrain(rng: RandomNumberGenerator) -> void:
+	for y in SIZE:
+		for x in SIZE:
+			if absi(x - CAMP.x) > 1 or absi(y - CAMP.y) > 1:
+				var roll := rng.randf()
+				if roll < 0.25:
+					at(Vector2i(x, y)).terrain = CellData.Terrain.FOREST
+				elif roll < 0.37:
+					at(Vector2i(x, y)).terrain = CellData.Terrain.HILL
+	# มีป่าข้างกองไฟ 1 ช่องเสมอ จะได้สร้างโรงเลื่อยได้ทุกกระดาน
+	var ring := neighbors(CAMP)
+	at(ring[rng.randi_range(0, ring.size() - 1)]).terrain = CellData.Terrain.FOREST
 
 func at(p: Vector2i) -> CellData:
 	return cells[p.y * SIZE + p.x]

@@ -10,19 +10,22 @@ const HALF_H := 18.0
 const ORIGIN := Vector2(422, 66)   # มุมบนสุดของกระดาน
 const TILE_W := 73.0
 const DEPTH := 13.0
+const SHADOW := Color("6f86a8")   # สีเงาภูมิประเทศในหมอก
 const NUMBER_COLORS := [Color("fff1c4"), Color("ffc857"), Color("ff8367"), Color("e7a6ff")]
 
 var board: Board
 var font: Font
+var highlight: Array[Vector2i] = []   # ช่องที่สร้างได้ในโหมดสร้าง
 var reveal := {}   # ช่อง -> เวลาที่เหลือของหมอกที่กำลังลอยหายไป
 
 var tex := {}
 
 func _ready() -> void:
-	for n in ["grass", "flower", "path", "fog1", "fog2", "fog3", "nest"]:
+	for n in ["grass", "flower", "path", "fog1", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	tex["flag"] = load("res://assets/buildings/flag.png")
-	tex["tent"] = load("res://assets/buildings/tent.png")
+	for n in ["tent", "farm", "mill"]:
+		tex[n] = load("res://assets/buildings/%s.png" % n)
 
 func animate(cells: Array[Vector2i]) -> void:
 	for p in cells:
@@ -48,16 +51,19 @@ func cell_at(pos: Vector2) -> Vector2i:
 	var v := d.y / HALF_H
 	return Vector2i(floori((v + u) / 2.0), floori((v - u) / 2.0))
 
-func _tile(name: String, top: Vector2, lift := 0.0, alpha := 1.0) -> void:
+func _tile(name: String, top: Vector2, lift := 0.0, color := Color.WHITE) -> void:
 	var t: Texture2D = tex[name]
 	var h := t.get_height() * TILE_W / t.get_width()
 	var bottom := top.y + HALF_H * 2 + DEPTH - lift
-	draw_texture_rect(t, Rect2(top.x - TILE_W / 2, bottom - h, TILE_W, h), false, Color(1, 1, 1, alpha))
+	draw_texture_rect(t, Rect2(top.x - TILE_W / 2, bottom - h, TILE_W, h), false, color)
 
-func _fog_name(p: Vector2i) -> String:
-	# เลือกจากตำแหน่งเท่านั้น จะได้ไม่ใบ้ว่ามีรัง
-	var v := (p.y * 7 + p.x * 3) % 11
-	return "fog2" if v == 3 else ("fog3" if v == 8 else "fog1")
+## หมอกกับเงาภูมิประเทศ ให้รู้ค่าเปิดก่อนจ่าย
+func _fog(c: CellData, top: Vector2, lift := 0.0, alpha := 1.0) -> void:
+	if c.terrain == CellData.Terrain.GRASS:
+		_tile("fog1", top, lift, Color(1, 1, 1, alpha))
+	else:
+		var shape := "forest" if c.terrain == CellData.Terrain.FOREST else "hill"
+		_tile(shape, top, lift, Color(SHADOW, alpha))
 
 func _sprite(name: String, top: Vector2, size: float, dy := 0.0) -> void:
 	draw_texture_rect(tex[name], Rect2(top.x - size / 2, top.y + 27 - size + dy, size, size), false)
@@ -82,18 +88,32 @@ func _draw_cell(p: Vector2i) -> void:
 			_text("!", top, 26, Color("ffe1b0"))
 		else:
 			var v := (p.y * 7 + p.x * 3) % 11
-			_tile("path" if p == Board.CAMP else ("flower" if v == 2 or v == 7 else "grass"), top)
+			var ground := "flower" if v == 2 or v == 7 else "grass"
+			if p == Board.CAMP:
+				ground = "path"
+			elif c.terrain == CellData.Terrain.HILL:
+				ground = "hill"
+			elif c.terrain == CellData.Terrain.FOREST and c.building == CellData.Building.NONE:
+				ground = "forest"
+			_tile(ground, top)
 			if p == Board.CAMP:
 				_sprite("tent", top, 68, 4)
+			elif c.building != CellData.Building.NONE:
+				_sprite("farm" if c.building == CellData.Building.FARM else "mill", top, 60, 4)
+				if c.number > 0:
+					_text(str(c.number), top + Vector2(20, 6), 14, NUMBER_COLORS[mini(c.number, 4) - 1])
 			elif c.number > 0:
 				_text(str(c.number), top, 21, NUMBER_COLORS[mini(c.number, 4) - 1])
 		if reveal.has(p):
 			var k: float = reveal[p] / 0.45
-			_tile(_fog_name(p), top, (1.0 - k) * 30.0, k)
+			_fog(c, top, (1.0 - k) * 30.0, k)
 	else:
-		_tile(_fog_name(p), top)
+		_fog(c, top)
 		if c.flagged:
 			_sprite("flag", top, 42, -2)
+	if highlight.has(p):
+		draw_polyline([top, top + Vector2(HALF_W, HALF_H), top + Vector2(0, HALF_H * 2),
+			top + Vector2(-HALF_W, HALF_H), top], Color("ffe27a"), 2.0, true)
 
 func _text(s: String, top: Vector2, size: int, color: Color) -> void:
 	var pos := Vector2(top.x - HALF_W, top.y + HALF_H + size * 0.36)

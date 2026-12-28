@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="ตะเกียงแห่งอัศวินคนสุดท้าย"
+config/name="Last Lantern"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
