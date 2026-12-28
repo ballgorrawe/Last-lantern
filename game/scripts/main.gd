@@ -101,18 +101,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _build_ui() -> void:
 	_build_top_bar()
 
-	var left := _panel(Rect2(8, 52, 158, 56))
-	goal_panel = left.get_parent()
-	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	title = UiKit.label(left, 15)
-	progress = ProgressBar.new()
-	progress.show_percentage = false
-	progress.custom_minimum_size.y = 12
-	progress.max_value = Board.NEST_COUNT
-	progress.add_theme_stylebox_override("background", _flat(Color("3a2a1c"), 5))
-	progress.add_theme_stylebox_override("fill", _flat(Color("e0a030"), 5))
-	left.add_child(progress)
-
 	var talk := _panel(Rect2(8, 292, 186, 90))
 	speech = UiKit.label(talk, 15)
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -256,6 +244,18 @@ func _build_top_bar() -> void:
 		points.append(gem)
 	raid_label = _resource(row, "goblin")
 	raid_box = _box_of(raid_label)
+	var goal := _plaque(row, "ปราบรังให้หมดคือชนะ")
+	goal_panel = goal.get_parent()
+	title = UiKit.picture_row(goal, [["swords", 25], ""], 17, UiKit.CREAM).get_child(1)
+	progress = ProgressBar.new()
+	progress.show_percentage = false
+	progress.custom_minimum_size = Vector2(56, 10)
+	progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progress.max_value = Board.NEST_COUNT
+	progress.add_theme_stylebox_override("background", _flat(Color("5a4230"), 5))
+	progress.add_theme_stylebox_override("fill", _flat(Color("e0a030"), 5))
+	goal.add_child(progress)
 	gear = TextureButton.new()
 	gear.texture_normal = load("res://assets/ui/gear.png")
 	gear.ignore_texture_size = true
@@ -579,7 +579,7 @@ func _refresh() -> void:
 	view.modulate = Color(1.0, 0.72, 0.68) if nights == 0 and not game.over() else Color.WHITE   # คืนบุก แมปแดงเตือน
 	day_label.text = "วันที่ %d" % game.day
 	progress.value = progress.max_value - board.nests_left()
-	title.text = "ปราบรัง  %d / %d" % [progress.value, progress.max_value]
+	title.text = "%d/%d" % [progress.value, progress.max_value]
 	if board.lost:
 		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
