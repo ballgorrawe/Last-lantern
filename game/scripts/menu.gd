@@ -28,24 +28,6 @@ const HELP := [
 # เปิดด่าน 2 ขึ้นไป: เนื้อเรื่องหนึ่งบรรทัด กับของใหม่สี่อย่าง
 const STORY := ["", "", "ช่างตีเหล็กคนแคระขอเข้าร่วมกับเรา", "หมู่บ้านข้างหน้าถูกโจรยึดไว้",
 	"พระราชาเคยทำสัญญากับมังกร เพื่อชุบชีวิตเจ้าหญิง", "ยกทัพบุกรังมังกร จบเรื่องนี้ด้วยมือเรา"]
-# บทพูดก่อนเริ่มด่าน 2 ขึ้นไป: รูป ชื่อ คำพูด (ขึ้นบรรทัดเอง เว็บตัดคำไทยไม่ได้)
-const TALES := [[], [], [
-	["girl", "เด็กหญิง", "ข้าเห็นแสงไฟ เลยเดินตามมา\nขออยู่ด้วยได้ไหม"],
-	["knight", "อัศวินเฝ้าตะเกียง", "เด็กคนเดียวกลางหมอก?\nแล้วตราที่เจ้าถือ... นั่นตราราชวงศ์"],
-	["dwarf", "ช่างตีเหล็กคนแคระ", "มีไฟ มีคน ก็ต้องมีค้อน!\nหาเหล็กมา ข้าจะช่วยรบเอง"],
-], [
-	["refugee", "ชาวบ้าน", "โจรยึดหมู่บ้านของเราไว้\nช่วยพวกเราด้วย!"],
-	["girl", "เด็กหญิง", "ท่านอัศวิน ทำไมหมอก\nถึงไม่เคยทำร้ายข้าเลย"],
-	["knight", "อัศวินเฝ้าตะเกียง", "ข้าก็สงสัยเหมือนกัน...\nอยู่ใกล้แสงตะเกียงไว้นะ"],
-], [
-	["cursed", "อัศวินต้องสาป", "ข้าเคยเป็นองครักษ์ของพระราชา\nก่อนที่หมอกจะมา"],
-	["cursed", "อัศวินต้องสาป", "เมื่อเจ้าหญิงสิ้นใจ พระราชาทำสัญญา\nกับมังกร แลกชีวิตนางคืนมา"],
-	["girl", "เด็กหญิง", "เจ้าหญิงองค์นั้น...\nถือตราแบบเดียวกับข้าหรือเปล่า"],
-], [
-	["girl", "เจ้าหญิง", "ข้าจำได้แล้ว\nหมอกนี้คือลมหายใจของข้าเอง"],
-	["knight", "อัศวินเฝ้าตะเกียง", "ถ้ามังกรล้ม ชะตาของหมอก\nจะอยู่ในมือพวกเรา"],
-	["girl", "เจ้าหญิง", "ไปกันเถอะ\nมีท่านอยู่ ข้าไม่กลัวแล้ว"],
-]]
 const NEW_THINGS := [[], [], [
 	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
 	[["barracks", 52], "=", "2×2"], "ค่ายทหารกินที่ 4 ช่อง",
@@ -74,6 +56,7 @@ var page: Control
 var back_action := Callable()
 var root := Control.new()
 var backdrop: TextureRect
+var curtain := CanvasLayer.new()   # อยู่เหนือทุกอย่าง และยังเห็นหลังเมนูปิด
 var is_desktop := not (OS.has_feature("web") or OS.has_feature("mobile"))
 
 func _ready() -> void:
@@ -81,6 +64,8 @@ func _ready() -> void:
 	root.theme = UiKit.theme()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
+	curtain.layer = layer + 1
+	add_child(curtain)
 	var dim := ColorRect.new()
 	dim.color = Color(0.06, 0.04, 0.1, 0.72)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -95,6 +80,11 @@ func _ready() -> void:
 
 func close() -> void:
 	visible = false
+	Sound.hush()
+
+func _set_out() -> void:
+	close()
+	mist(Color.WHITE)
 
 ## ปุ่ม Esc
 func back() -> void:
@@ -104,6 +94,7 @@ func back() -> void:
 func _open(full_backdrop: bool, on_back: Callable) -> VBoxContainer:
 	if page:
 		page.queue_free()
+	Sound.hush()
 	visible = true
 	backdrop.visible = full_backdrop
 	back_action = on_back
@@ -159,11 +150,11 @@ func sound(from: Callable) -> void:
 	frame.add_theme_stylebox_override("panel", UiKit.box("window", 28, 28))
 	v.add_child(frame)
 	var rows := _column(frame, 10)
-	for what in ["music", "effects"]:
+	for what in ["music", "voice", "effects"]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		rows.add_child(row)
-		UiKit.label(row, 17, "เพลง" if what == "music" else "เสียงในเกม").custom_minimum_size.x = 100
+		UiKit.label(row, 17, {"music": "เพลง", "voice": "เสียงพากย์", "effects": "เสียงในเกม"}[what]).custom_minimum_size.x = 100
 		var bar := UiKit.slider(row, Sound.it.volume[what])
 		var shown := UiKit.label(row, 17, "%d" % roundi(bar.value))
 		shown.custom_minimum_size.x = 40
@@ -173,7 +164,9 @@ func sound(from: Callable) -> void:
 		bar.drag_ended.connect(func(_changed: bool):
 			save_setting("sound", what, bar.value / 100.0)
 			if what == "effects":   # ลองฟังความดังใหม่
-				Sound.play("sword"))
+				Sound.play("sword")
+			elif what == "voice":
+				Sound.speak("won"))
 	UiKit.button(v, "กลับ", from, Vector2(160, 44)).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 ## เริ่มรอบใหม่ทับรอบที่ค้างอยู่ ต้องถามก่อน
@@ -190,41 +183,41 @@ func _new_run(start: Callable) -> void:
 
 ## บทพูดก่อนเริ่มด่าน ทีละคน จบแล้วบอกของใหม่
 func intro() -> void:
-	_tale(0)
+	_story("t%d" % game.stage, _briefing)
 
-func _tale(at: int) -> void:
-	var lines: Array = TALES[game.stage]
-	if at >= lines.size():
-		_briefing()
-		return
-	var go := _tale.bind(at + 1)
-	var v := _open(true, go)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	v.add_child(row)
-	UiKit.image(row, "", Vector2(170, 210)).texture = UiKit.trimmed(lines[at][0])
-	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(400, 150)
-	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	frame.add_theme_stylebox_override("panel", UiKit.box("window", 28, 28))
-	row.add_child(frame)
-	var words := _column(frame, 4)
-	UiKit.label(words, 20, lines[at][1], RED)
-	UiKit.label(words, 18, lines[at][2])
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(buttons)
-	UiKit.button(buttons, "ข้ามเรื่อง", _briefing, Vector2(140, 44))
-	UiKit.set_gold(UiKit.button(buttons, "ต่อไป", go, Vector2(240, 44)), true)
+func _story(scene: String, next: Callable) -> void:
+	_open(true, Callable())
+	var s := Story.new(scene)
+	page.add_sibling(s)
+	page.queue_free()
+	page = s
+	back_action = s.advance
+	s.finished.connect(next)
+	mist(Color.WHITE)
+
+## หมอกปิดจอแล้วแหวกออก ใช้คั่นตอนเปลี่ยนฉาก
+func mist(color: Color) -> void:
+	for side in [-1, 1]:
+		var fog := UiKit.image(curtain, "res://assets/backgrounds/fog.png", Vector2.ZERO)
+		fog.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fog.pivot_offset = root.size / 2
+		fog.scale = Vector2.ONE * 1.6
+		fog.modulate = color
+		var t := fog.create_tween().set_parallel().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		t.tween_property(fog, "position:x", side * root.size.x * 1.3, 1.1)
+		t.tween_property(fog, "modulate:a", 0.0, 1.1)
+		t.chain().tween_callback(fog.queue_free)
 
 ## บอกเป้าหมายและของใหม่ก่อนเริ่มรอบ
 func _briefing() -> void:
-	var v := _open(true, close)
+	var v := _open(true, _set_out)
 	if game.stage > 1:
 		_heading(v, _stage_name(game.stage), 26, UiKit.GOLD)
 		_heading(v, STORY[game.stage], 14)
 		_cards(v, NEW_THINGS[game.stage], 2, Vector2(230, 100))
-		UiKit.set_gold(UiKit.button(v, "ออกเดินทาง", close, WIDE), true)
+		UiKit.set_gold(UiKit.button(v, "ออกเดินทาง", _set_out, WIDE), true)
 		return
 	_heading(v, "แสงสุดท้ายในหมอก", 26, UiKit.GOLD)
 	var row := HBoxContainer.new()
@@ -244,7 +237,7 @@ func _briefing() -> void:
 		text.add_child(line)
 		UiKit.image(line, "res://assets/%s.png" % goal[0], Vector2(28, 28))
 		UiKit.label(line, 14, goal[1])
-	UiKit.set_gold(UiKit.button(v, "จุดตะเกียง แล้วออกเดินทาง", close, WIDE), true)
+	UiKit.set_gold(UiKit.button(v, "จุดตะเกียง แล้วออกเดินทาง", _set_out, WIDE), true)
 
 func _stage_name(n: int) -> String:
 	return "ด่าน %d · %s" % [n, Game.STAGES[n].name]
@@ -319,6 +312,7 @@ func raid_night(line: String) -> void:
 	_battle_page("มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "มอนทุก %d ตัวล้มทหาร 1 คน ทหารที่เกินมอนช่วยเพื่อนได้" % Game.KILLS_PER,
 		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนทะลวงค่าย! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
 		held, finished if game.over() else day_end.bind(line))
+	Sound.speak("raid", 0.7)
 
 func dragon_fight(next: Callable) -> void:
 	var duel := game.duel
@@ -367,8 +361,10 @@ func meet(event: Dictionary, chosen: Callable) -> void:
 func day_end(line: String) -> void:
 	var start_day := func():
 		close()
+		mist(Color("ffdca0"))   # แสงเช้า
 		day_started.emit()
 	var v := _open(false, start_day)
+	mist(Color("4a4a90"))   # หมอกกลางคืน
 	_heading(v, "จบวันที่ %d" % (game.day - 1), 28, UiKit.GOLD)
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size.x = 440
@@ -422,15 +418,18 @@ func _result(parent: Node, icon: String, text: String, value: String, color := C
 ## ฉากจบ: ผู้เล่นเลือกชะตาของหมอก
 func ending() -> void:
 	in_run = false
+	_story("end", _choose_fate)
+
+func _choose_fate() -> void:
 	var v := _open(true, Callable())
-	_heading(v, "มังกรล้มแล้ว", 28, UiKit.GOLD)
+	_heading(v, "ชะตาของหมอก", 28, UiKit.GOLD)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
 	UiKit.picture_row(row, [["girl", 130]])
 	_heading(v, "เด็กหญิงคือเจ้าหญิงที่พระราชาชุบชีวิตไว้ด้วยหมอก\nถ้าหมอกหายไป นางจะหายไปด้วย", 15)
-	UiKit.button(v, "สลายหมอก คืนแสงให้แผ่นดิน", finished.bind("หมอกจางหาย เจ้าหญิงยิ้มลาในแสงเช้า"), WIDE)
-	UiKit.button(v, "เก็บหมอกไว้ เพื่อเจ้าหญิง", finished.bind("หมอกยังอยู่ แต่ตะเกียงดวงนี้จะไม่มีวันดับ"), WIDE)
+	UiKit.button(v, "สลายหมอก คืนแสงให้แผ่นดิน", _story.bind("free", finished.bind("หมอกจางหาย เจ้าหญิงยิ้มลาในแสงเช้า")), WIDE)
+	UiKit.button(v, "เก็บหมอกไว้ เพื่อเจ้าหญิง", _story.bind("keep", finished.bind("หมอกยังอยู่ แต่ตะเกียงดวงนี้จะไม่มีวันดับ")), WIDE)
 
 func finished(epilogue := "") -> void:
 	in_run = false
@@ -438,6 +437,9 @@ func finished(epilogue := "") -> void:
 	if not epilogue:   # ฉากจบเล่นเสียงไปแล้ว
 		Sound.play("win" if won else "lose")
 	var v := _open(false, close)
+	mist(Color.WHITE if won else Color("5a3040"))
+	if not epilogue:
+		Sound.speak("won" if won else "lost", 1.6)
 	_heading(v, "จบบริบูรณ์" if epilogue else "ชนะแล้ว!" if won else "ค่ายแตกแล้ว", 32, UiKit.GOLD if won else Color("ff9c8a"))
 	_heading(v, epilogue if epilogue else "ปราบรังมอนสเตอร์ครบ แสงกลับมาแล้ว" if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)
 	var frame := PanelContainer.new()
