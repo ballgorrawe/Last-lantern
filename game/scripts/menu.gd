@@ -636,7 +636,7 @@ const PATHS := {"นักรบ": Color("a3301e"), "ช่างเมือง
 func pick_card(chosen: Callable) -> void:
 	var v := _open(false, Callable())
 	_heading(v, "เลือกการ์ด 1 ใบ", 26, UiKit.GOLD)
-	_heading(v, "ตีฐานแตกครบ %d แห่ง ใช้ได้จนจบด่าน" % Game.CARD_AT[game.cards.size()], 14)
+	_heading(v, "ตีฐานแตกครบ %d แห่ง ใช้ได้จนจบด่าน" % Game.CARD_AT[game.picked()], 14)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)

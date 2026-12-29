@@ -150,7 +150,7 @@ function save(file, data) {
 
 const lines = { ...SHOUTS }
 let scene = '', n = 0
-for (const row of fs.readFileSync(path.join(__dirname, '..', 'scripts', 'story.gd'), 'utf8').split('const MOOD')[0].split(/\r?\n/)) {
+for (const row of fs.readFileSync(path.join(__dirname, '..', 'scripts', 'story.gd'), 'utf8').split('const CHOICES')[0].split(/\r?\n/)) {
   const name = row.match(/^\t"(\w+)": \[/)
   if (name) { scene = name[1]; n = 0 }
   const said = row.match(/\["(\w+)", "[^"]+", "([^"]+)"\]/)

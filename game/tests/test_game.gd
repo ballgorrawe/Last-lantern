@@ -543,6 +543,7 @@ func _simulate(careful: bool) -> Dictionary:
 		var g := Game.new()
 		g.logging = true
 		g.start(s, stage)
+		g.receive(s % 2)
 		var last_nests := g.board.nests_left()
 		while not g.over() and g.day < 120:
 			var raids_before := g.raids_today
@@ -664,6 +665,19 @@ func _cards() -> void:
 	check(not first in g.offer and g.pick_card(g.offer[1]) and g.offer.size() == 3 and g.pick_card(g.offer[2]), "late picks are not lost and never repeat")
 	g._deal()
 	check(g.cards.size() == 3 and g.offer.is_empty(), "three cards at most")
+	g.start(3, 2)
+	g.receive(1)
+	check(g.cards == ["plow"] and g.picked() == 0, "the gift lasts the stage and is not one of the three")
+	for i in 3:
+		g.board.clear_nest(nests(g)[0])
+	g._deal()
+	check(g.offer.size() == 3 and not "plow" in g.offer, "the first pick still comes after three nests")
+	g.cards = ["plow", "axe", "wall"]
+	g.offer = []
+	for i in 6:
+		g.board.clear_nest(nests(g)[0])
+	g._deal()
+	check(g.offer.size() == 2, "a finished path deals no card")
 	var take := func(id: String):
 		g.start(3)
 		g.offer = [id]

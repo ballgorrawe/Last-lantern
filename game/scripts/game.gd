@@ -56,13 +56,8 @@ const STAGES := [
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
-# ของติดตัวไปด่านนั้น ตามที่เลือกหลังล้มบอสด่านก่อน: [ไว้ชีวิต, เอาประโยชน์] ใจดีได้น้อยกว่าแต่นับไปเปิดตอนจบ
-const SPOILS := {
-	2: [{"gain": Vector3i(2, 0, 0)}, {"gain": Vector3i(3, 3, 0)}],
-	3: [{"gain": Vector3i(2, 0, 0)}, {"gain": Vector3i(0, 0, 3)}],
-	4: [{"gain": Vector3i(0, 2, 0)}, {"gain": Vector3i(2, 4, 0)}],
-	5: [{"gain": Vector3i(0, 0, 1)}, {"soldiers": 1}],
-}
+# การ์ดที่ติดตัวไปทั้งด่านนั้น ตามที่เลือกหลังล้มบอสด่านก่อน: [ไว้ชีวิต, เอาประโยชน์] ไว้ชีวิตนับไปเปิดตอนจบด้วย
+const SPOILS := {2: ["wall", "plow"], 3: ["shield", "axe"], 4: ["step", "spoils"], 5: ["holy", "levy"]}
 # บอสประจำด่าน ล้มได้คือชนะ power = พลังตอนเริ่ม ลดลง MIGHT ต่อรังที่ปราบ (มังกรลดด้วยการสู้แทน)
 # kind = แพ้ทางเหมือนศัตรูชนิดไหน
 const LAIR_LOCK := 12                 # ต้องปราบรังเท่านี้ ประตูถ้ำบอสจึงเปิด กันรีบล้มบอสโดยข้ามทั้งแมป
@@ -144,6 +139,7 @@ const SHIELD_RISK := 0.2
 var board := Board.new()
 var cards := []        # การ์ดที่เลือกแล้วในรอบนี้
 var offer := []        # การ์ดที่รอให้เลือก
+var gift := ""         # การ์ดที่ติดมาจากด่านก่อน อยู่ใน cards ด้วยแต่ไม่นับเป็นใบที่เลือกในด่าน
 var event := {}        # เหตุการณ์ที่รอผู้เล่นเลือก
 var event_chance := EVENT_CHANCE
 var luck := RandomNumberGenerator.new()
@@ -183,6 +179,7 @@ func start(new_seed: int, new_stage := 1) -> void:
 	fire_at = _next_fire() if board.boss else Vector2i(-1, -1)
 	event = {}
 	cards = []
+	gift = ""
 	offer = []
 	event_chance = EVENT_CHANCE
 	stock = STAGES[stage].stock
@@ -199,23 +196,24 @@ func start(new_seed: int, new_stage := 1) -> void:
 	seconds = 0.0
 	_last_note = Time.get_ticks_msec() if logging else 0
 
-## รับของที่ติดมาจากด่านก่อน pick = ทางที่เลือก (-1 = ไม่เคยเลือก)
+## รับการ์ดที่ติดมาจากด่านก่อน pick = ทางที่เลือก (-1 = ไม่เคยเลือก)
 func receive(pick: int) -> void:
 	if pick < 0 or not SPOILS.has(stage):
 		return
-	var got: Dictionary = SPOILS[stage][pick]
-	stock += got.get("gain", Vector3i.ZERO)
-	soldiers += got.get("soldiers", 0)
-	_note("spoils", {"pick": pick})
+	gift = SPOILS[stage][pick]
+	_take(gift)
+	_note("spoils", {"pick": pick, "soldiers": 2 if gift == "levy" else 0})
 
-static func spoils_text(to_stage: int, pick: int) -> String:
-	var got: Dictionary = SPOILS[to_stage][pick]
-	var gain: Vector3i = got.get("gain", Vector3i.ZERO)
-	var out := ""
-	for part: Array in [[gain.x, "bread"], [gain.y, "logs"], [gain.z, "iron"], [got.get("soldiers", 0), "helmet"]]:
-		if part[0]:
-			out += "+%d{%s}" % part
-	return out
+func _take(id: String) -> void:
+	cards.append(id)
+	if id == "levy":
+		soldiers += 2
+	elif id == "oil":
+		lanterns += 2
+
+## เลือกการ์ดในด่านนี้ไปแล้วกี่ใบ
+func picked() -> int:
+	return cards.size() - int(gift != "")
 
 func _note(what: String, more := {}) -> void:
 	if not logging:
@@ -240,7 +238,7 @@ func _knew(p: Vector2i) -> String:
 ## บันทึกรอบที่เล่นค้าง ใช้ค่าสุ่มต่อจากเดิม ปิดแล้วเปิดใหม่จึงเปลี่ยนโชคไม่ได้
 const SAVE := "user://run.save"
 const SAVE_VERSION := 2   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
-const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds", "cards", "offer"]
+const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds", "cards", "offer", "gift"]
 const KEPT_BOARD := ["seed_value", "boss"]
 const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
 	"scouted", "monsters", "damaged", "number", "rich"]
@@ -340,21 +338,18 @@ func open_cost(terrain: int) -> Vector3i:
 
 ## แจกการ์ดสายละใบ ไม่ซ้ำกับที่มีแล้ว
 func _deal() -> void:
-	if over() or offer or cards.size() >= CARD_AT.size() or cleared() < CARD_AT[cards.size()]:
+	if over() or offer or picked() >= CARD_AT.size() or cleared() < CARD_AT[picked()]:
 		return
 	for path in ["นักรบ", "ช่างเมือง", "ผู้ถือตะเกียง"]:
 		var left := CARDS.keys().filter(func(id: String): return CARDS[id].path == path and not id in cards)
-		offer.append(left[luck.randi_range(0, left.size() - 1)])
+		if left:   # การ์ดติดตัวบวกสองใบสายเดียวกัน สายนั้นหมดได้
+			offer.append(left[luck.randi_range(0, left.size() - 1)])
 
 func pick_card(id: String) -> bool:
 	if not id in offer:
 		return false
 	offer = []
-	cards.append(id)
-	if id == "levy":
-		soldiers += 2
-	elif id == "oil":
-		lanterns += 2
+	_take(id)
 	_note("card", {"id": id, "soldiers": 2 if id == "levy" else 0})
 	_deal()
 	return true
