@@ -190,13 +190,14 @@ func _build_ui() -> void:
 	scavenge_button = _button("", Rect2(694, 204, 142, 42), func():
 		if not busy:
 			game.scavenge()
-			_day_over(0.0))
+			_day_over())
 	scavenge_button.tooltip_text = "เก็บของป่า แล้วจบวัน"
 	UiKit.fill(scavenge_button, [["trees", 32], ">", ["bread", 22], ["logs", 22]])
 	end_button = _button("", Rect2(694, 342, 142, 42), func():
 		if not busy and not game.over():
 			game.end_day()
-			_day_over(0.0))
+			_taught()
+			_day_over())
 	end_button.tooltip_text = "จบวัน"
 	UiKit.fill(end_button, [["tent", 34], "จบวัน"])
 
@@ -301,7 +302,7 @@ func _build_top_bar() -> void:
 	food_label = _resource(row, "bread")
 	wood_label = _resource(row, "logs")
 	iron_label = _resource(row, "iron")
-	var today := _plaque(row, "สายฟ้าคือแรงของวันนี้ สำรวจ สร้าง บุก ใช้อย่างละ 1 หมดแล้วจบวัน")
+	var today := _plaque(row, "สายฟ้าคือแรงของวันนี้ สำรวจ สร้าง บุก ใช้อย่างละ 1 หมดแล้วกดจบวัน")
 	day_label = UiKit.label(today, 16, "", UiKit.CREAM)
 	for i in Game.POINTS_PER_DAY:
 		var bolt := UiKit.picture_row(today, [["bolt", 27]]).get_child(0)
@@ -440,22 +441,18 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 		menu.ask_boss(_fight_boss)
 		return
 	if game.board.at(p).damaged and (mode == Mode.EXPLORE or mode == Mode.RAID):
-		var today := game.day
 		if game.repair(p):
 			Sound.play("build")
 			view.pop_building(game.board.at(p).front)
 			view.say(p, "ซ่อมแล้ว " + Game.icons(Game.REPAIR_COST, "-") + " -1{bolt}", GOOD)
 		else:
 			view.say(p, game.message, BAD)
-		if game.day != today:   # ซ่อมใช้แรงสุดท้ายของวัน
-			_day_over(1.0)
-		else:
-			_refresh()
+		_refresh()
 		return
 	if _explains(p):
 		_update_hint()
 		return
-	if mode == Mode.RAID and party == Vector2i.ZERO and game.can_raid(p) and not guide.teaching():
+	if mode == Mode.RAID and party == Vector2i.ZERO and game.can_raid(p) and game.points > 0 and not guide.teaching():
 		Sound.play("tap")
 		menu.ask_raid(p, func(chosen: Vector2i):
 			menu.close()
@@ -463,7 +460,6 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 		return
 	var was_raid := mode == Mode.RAID
 	var was_explore := mode == Mode.EXPLORE
-	var day := game.day
 	var points_left := game.points
 	var nests := game.board.nests_left()
 	var kind := game.board.at(p).kind
@@ -471,7 +467,7 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	var done := false
 	if mode == Mode.EXPLORE or mode == Mode.RAID:
 		view.animate(game.explore(p) if mode == Mode.EXPLORE else game.raid(p, party), p)
-		done = game.points != points_left or game.day != day
+		done = game.points != points_left
 	else:
 		var kind_held: int = BUILD_KIND[mode]
 		if game.can_build(asked, kind_held) and game.footprint(asked, kind_held).has(p):
@@ -526,17 +522,14 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	else:
 		view.say(p, _yield_text(game.board.at(p).building, game.board.at(p).rich, game.bonus(game.board.at(p))), GOOD)
 	if game.event:
-		_meet(day, BoardView.MARCH + 0.5 if marched else 0.0)
-		return
-	if game.day != day:
-		_day_over(1.0 + (BoardView.MARCH if marched else 0.0))
+		_meet(BoardView.MARCH + 0.5 if marched else 0.0)
 		return
 	if game.over():
 		_finish()
 	_refresh()
 
-## เจอเหตุการณ์หลังเปิดช่อง ถ้าแต้มหมดพอดี หน้าสรุปวันขึ้นหลังเลือกแล้ว
-func _meet(day: int, delay := 0.0) -> void:
+## เจอเหตุการณ์หลังเปิดช่อง
+func _meet(delay := 0.0) -> void:
 	busy = true
 	_refresh()
 	Sound.play("chime")
@@ -552,8 +545,6 @@ func _meet(day: int, delay := 0.0) -> void:
 			_place_board()
 		if choice:
 			view.say(nest if nest.x >= 0 else Board.CAMP, Game.choice_text(choice) + (" คลังเต็ม!" if game.spilled else ""), GOOD)
-		if game.day != day:
-			_day_over(1.2)
 		_refresh())
 
 ## ของที่เข้าคลังจริง และบอกถ้าล้น
@@ -563,7 +554,6 @@ func _got(all: Vector3i) -> String:
 func _fight_boss(party: Vector2i) -> void:
 	if busy:
 		return
-	var day := game.day
 	if not game.slay(party):
 		menu.close()
 		view.say(Board.CAMP, game.message, BAD)
@@ -574,9 +564,7 @@ func _fight_boss(party: Vector2i) -> void:
 	Sound.play("roar")
 	menu.boss_fight(func():
 		busy = false
-		if game.day != day:
-			_day_over(0.0)
-		elif game.board.won:
+		if game.board.won:
 			if game.board.boss:
 				Sound.play("win")
 				menu.ending()
@@ -608,17 +596,11 @@ func _shake() -> void:
 		shake.tween_property(view, "position", home + Vector2(randf_range(-8, 8), randf_range(-6, 6)), 0.05)
 	shake.tween_callback(_fit_board)
 
-## ขึ้นหน้าสรุปวัน เว้นจังหวะให้เห็นผลการกดครั้งสุดท้ายก่อน
-func _day_over(delay: float) -> void:
-	busy = true
+## ขึ้นหน้าสรุปวัน
+func _day_over() -> void:
 	mode = Mode.EXPLORE
 	_refresh()
-	var now := run
-	if delay > 0.0:
-		await get_tree().create_timer(delay).timeout
-	if now != run:
-		return
-	busy = false
+	spotlight.hide()   # ไม่ให้ซ้อนหน้าสรุปวัน เริ่มวันใหม่แล้วกลับมาเอง
 	_keep()
 	if game.over():
 		menu.in_run = false
@@ -817,6 +799,8 @@ func _lesson_rect(what: String) -> Rect2:
 			return shop.cards[what].get_global_rect()
 		"explore":
 			return mode_buttons[Mode.EXPLORE].get_global_rect()
+		"end":
+			return end_button.get_global_rect()
 		"flag":
 			return mode_buttons[Mode.FLAG].get_global_rect()
 		"raid":
@@ -981,6 +965,7 @@ func _refresh() -> void:
 		UiKit.set_gold(mode_buttons[m], m == mode)
 	scavenge_button.visible = game.can_scavenge() and not placing
 	end_button.disabled = game.over()
+	UiKit.set_gold(end_button, game.points == 0)
 	view.highlight.clear()
 	view.warn.clear()
 	for y in Board.SIZE:

@@ -98,6 +98,7 @@ func _init() -> void:
 	quit(1 if fails else 0)
 
 func _economy() -> void:
+	_tired()
 	var g := Game.new()
 	g.start(1)
 	check(not g.can_scavenge(), "scavenge needs an empty stock")
@@ -131,6 +132,22 @@ func _economy() -> void:
 		check(g.stock == Game.CHEST, "hill costs 2 food 3 wood and gives a chest")
 		return
 	check(false, "no hill found")
+
+## แรงหมดแล้ววันยังไม่จบ จ้างคนได้ แต่งานที่ใช้แรงทำไม่ได้และไม่เสียของ
+func _tired() -> void:
+	var g := Game.new()
+	g.start(1)
+	g.stock = Vector3i(12, 9, 0)
+	g.points = 1
+	g.hurt = true
+	g.repelled = true
+	check(g.build(plots(g, FARM)[0], FARM) and not g.hurt and not g.repelled, "building forgets the last fight")
+	check(g.points == 0 and g.day == 1, "the day waits when energy runs out")
+	var stock := g.stock
+	check(g.explore(closed_safe(g)[0]).is_empty() and not g.build(plots(g, FARM)[0], FARM) and g.stock == stock and g.points == 0, "no energy, no work, no cost")
+	check(g.hire() and g.day == 1, "hiring still works without energy")
+	g.end_day()
+	check(g.day == 2 and g.points == Game.POINTS_PER_DAY, "ending the day brings the energy back")
 
 func _soldiers() -> void:
 	var g := Game.new()
@@ -203,6 +220,8 @@ func _soldiers() -> void:
 			g.board.toggle_flag(p)
 		g.stock.x = 99
 		g.soldiers = 99
+		g.points = 3
+		g.raids_today = 0
 		g.raid(p)
 	check(not g.over() and g.foe() == Game.BOSSES[1].power - Board.NEST_COUNT * 10 + 10, "clearing every other nest leaves a weak boss")
 
@@ -504,6 +523,9 @@ func _lesson() -> void:
 					ok = not g.raid(p).is_empty()
 				elif ok:
 					g.board.toggle_flag(p)
+			"end":
+				ok = g.points == 0
+				g.end_day()
 			"dark":
 				ok = p != Guide.NOWHERE and g.use_lantern(p)
 			"hire":
@@ -527,7 +549,7 @@ func _simulate(careful: bool) -> Dictionary:
 		while not g.over() and g.day < 120:
 			var raids_before := g.raids_today
 			_turn(g, rng, careful)
-			sweeps += int(raids_before == 2 and g.day > 1 and g.points == 3 and g.board.nests_left() < last_nests)
+			sweeps += int(raids_before == 2 and g.raids_today == 3 and g.board.nests_left() < last_nests)
 			last_nests = g.board.nests_left()
 			check(g.stock.x >= 0 and g.stock.y >= 0 and g.stock.z >= 0, "stock never negative")
 		if g.board.won:
@@ -852,6 +874,9 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 			pass
 	if careful and g.soldiers < 2:
 		g.hire()
+	if g.points == 0:   # แรงหมด จ้างคนเสร็จแล้วจบวันเอง
+		g.end_day()
+		return
 	# บอส: คนระวังรอจนแรงพอ มือใหม่ใจร้อนขาดอีกนิดก็สู้
 	# หน้าบอสบอกแรงสองฝั่ง ใกล้ประตูเปิดทุกคนจึงเริ่มสะสมทหาร
 	if not g.board.boss and g.lair_locks() <= 2:

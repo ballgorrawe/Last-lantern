@@ -81,6 +81,8 @@ func cost(id: String) -> Vector3i:
 ## เหตุผลที่ยังซื้อไม่ได้ ว่าง = ซื้อได้
 func problem(id: String) -> String:
 	if GOODS[id].has("kind"):
+		if game.points == 0:
+			return "แรงหมดแล้ว"
 		var kind: int = GOODS[id].kind
 		if not range(game.board.cells.size()).any(func(i: int): return game.can_build(Vector2i(i % Board.SIZE, i / Board.SIZE), kind)):
 			return GOODS[id].no_room

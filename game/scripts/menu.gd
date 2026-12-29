@@ -34,7 +34,7 @@ const PRIMER := [
 	["ตัวเลขบอกที่ตั้งฐานศัตรู", [],
 		"เลขบนพื้น คือจำนวนฐานศัตรูใน 8 ช่องรอบตัวมัน\nในภาพเป็นเลข 2 จึงมีฐานศัตรูติดอยู่ 2 แห่ง\nใช้เลขหลาย ๆ ช่องช่วยกันคิด จะรู้ว่าหมอกช่องไหนปลอดภัย\nถ้าเปิดเจอฐานศัตรู จะเสียทหาร 1 คน"],
 	["หนึ่งวันทำได้ 3 อย่าง", [["bolt", 40], ["bolt", 40], ["bolt", 40], "  ", ["spyglass", 52], ["farm", 72], ["swords", 52]],
-		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก ตีฐาน ใช้ครั้งละ 1\nใช้หมดแล้วจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
+		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก ตีฐาน ใช้ครั้งละ 1\nใช้หมดแล้วกดจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
 	["ชนะและแพ้ยังไง", [["soldier", 60], ["swords", 44], ["goblin_king", 88], "     ", ["goblin", 56], ["goblin", 56], ">", ["tent", 76]],
 		"ชนะ เมื่อล้มราชาก็อบลิน ต้องตีฐานให้แตก %d แห่งก่อน ประตูถ้ำของมันจึงเปิด\n" % Game.LAIR_LOCK
 			+ "ศัตรูจะมาตีค่ายทุก %d วัน และมากขึ้นทุกครั้ง มีกล่องเตือนล่วงหน้าเสมอ\nแพ้ เมื่อทหารหมด" % Game.RAID_EVERY],
@@ -526,10 +526,12 @@ func ask_boss(fight: Callable, party := Vector2i.ZERO) -> void:
 		notes.append("แผลของมังกรไม่หาย สู้หลายรอบได้")
 	elif not game.reached(game.board.lair()):
 		outcome = "ต้องเปิดหมอกทำทางไปให้ถึงถ้ำก่อน จึงสู้ได้"
+	if game.can_slay() and game.points == 0:
+		outcome = "แรงหมดแล้ว กดจบวัน แล้วพรุ่งนี้ค่อยสู้"
 	if not game.board.boss:
 		notes.append("ตีฐานแตก 1 แห่ง พลังบอสลด %d ถ้าสู้ไม่ชนะ บอสจะหายดี" % Game.MIGHT)
-	_muster(boss.name, [[boss.picture, 74]], boss.kind, party, game.power(party), game.foe(), outcome, loss == 0 and game.can_slay(), notes,
-		game.slay_cost(party), game.can_slay(), fight, func(chosen: Vector2i): ask_boss(fight, chosen))
+	_muster(boss.name, [[boss.picture, 74]], boss.kind, party, game.power(party), game.foe(), outcome, loss == 0 and game.can_slay() and game.points > 0, notes,
+		game.slay_cost(party), game.can_slay() and game.points > 0, fight, func(chosen: Vector2i): ask_boss(fight, chosen))
 
 ## หน้าจัดทัพ again(party) = วาดใหม่เมื่อเปลี่ยนจำนวนคน
 func _muster(heading: String, who: Array, kind: int, party: Vector2i, ours: int, force: int, outcome: String, good: bool,

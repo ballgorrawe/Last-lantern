@@ -466,14 +466,14 @@ func _one_night(inside: Dictionary, date: int) -> Vector2i:
 	return NOWHERE
 
 func repair(p: Vector2i) -> bool:
-	if over() or not board.at(p).damaged or not _pay(REPAIR_COST):
+	if over() or not board.at(p).damaged or not _pay_work(REPAIR_COST):
 		return false
 	var front := board.at(p).front
 	for c in board.cells:
 		if c.building != CellData.Building.NONE and c.front == front:
 			c.damaged = false
 	_note("repair", {"kind": board.at(p).building})
-	_use_point()
+	points -= 1
 	return true
 
 ## สำรวจช่อง คืนรายการช่องที่เพิ่งเปิด
@@ -493,7 +493,7 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 		message = "ศัตรูในฐาน %d ตัว ครบ %d จะออกตีตึก" % [c.monsters, NEST_FULL] if c.scouted else "ช่องนี้ปักธงอยู่ เอาธงออกก่อน"
 		return none
 	var knew := _knew(p)
-	if not _pay(open_cost(c.terrain)):
+	if not _pay_work(open_cost(c.terrain)):
 		return none
 	var newly := board.open(p)
 	if c.nest:
@@ -505,7 +505,7 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 		c.looted = true
 		_gain(chest())
 	_note("open", {"at": [p.x, p.y], "knew": knew, "lost": int(c.nest), "kind": c.kind if c.nest else -1, "stolen": _list(stolen)})
-	_use_point()
+	points -= 1
 	if c.opened and c.terrain != CellData.Terrain.HILL and not over() and luck.randf() < event_chance:
 		_start_event()
 	return newly
@@ -652,7 +652,7 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 	var kind := board.at(p).kind if board.at(p).nest else -1
 	var force := camp_force(p)
 	var ours := might(party, kind)
-	if not _pay(raid_cost(party)):
+	if not _pay_work(raid_cost(party)):
 		return newly
 	raids_today += 1
 	if kind >= 0 and ours < force:
@@ -673,7 +673,7 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 		newly = board.open(p)   # ไม่มีใครให้สู้ เสียแค่เสบียงกับแรง
 	_note("raid", {"at": [p.x, p.y], "knew": knew, "kind": kind, "sent": [party.x, party.y], "might": ours, "force": force,
 		"got": "back" if repelled else "clear" if kind >= 0 else "empty", "lost": fell})
-	_use_point()
+	points -= 1
 	_deal()
 	return newly
 
@@ -764,12 +764,14 @@ func _is_plot(p: Vector2i, kind: int) -> bool:
 	return c.opened and c.building == CellData.Building.NONE and ground
 
 func build(p: Vector2i, kind: int) -> bool:
+	hurt = false   # ผลของการกดครั้งก่อน ไม่ล้างแล้วจอสั่นตอนวางตึก
+	repelled = false
 	if over():
 		return false
 	if not can_build(p, kind):
 		message = WHERE[kind]
 		return false
-	if not _pay(build_cost(kind)):
+	if not _pay_work(build_cost(kind)):
 		return false
 	var spots := footprint(p, kind)
 	for q in spots:
@@ -780,7 +782,7 @@ func build(p: Vector2i, kind: int) -> bool:
 	if kind == CellData.Building.MAGE:
 		lanterns += 1
 	_note("build", {"at": [p.x, p.y], "kind": kind, "number": board.at(p).number})
-	_use_point()
+	points -= 1
 	return true
 
 func can_scavenge() -> bool:
@@ -892,7 +894,7 @@ func slay_loss(party: Vector2i) -> int:
 func slay(party := Vector2i.ZERO) -> bool:
 	if party == Vector2i.ZERO:
 		party = boss_crew()
-	if not can_slay() or not _fits(party) or not _pay(slay_cost(party)):
+	if not can_slay() or not _fits(party) or not _pay_work(slay_cost(party)):
 		return false
 	duel = {"boss": BOSSES[stage], "before": foe(), "power": power(party), "soldiers": party.x + party.y, "dwarves": party.y, "raid": 0, "lost": slay_loss(party)}
 	if board.boss:
@@ -902,7 +904,7 @@ func slay(party := Vector2i.ZERO) -> bool:
 	else:
 		_fall(duel.lost, party)
 	_note("boss", {"foe": duel.before, "power": duel.power, "sent": [party.x, party.y], "lost": duel.lost})
-	_use_point()
+	points -= 1
 	return true
 
 ## รังที่โตเต็มออกมาตีตึกที่ติดกัน คืนละรัง และเผยตำแหน่งตัวเอง
@@ -952,10 +954,12 @@ func _damage(p: Vector2i) -> void:
 		if c.building != CellData.Building.NONE and c.front == board.at(p).front:
 			c.damaged = true
 
-func _use_point() -> void:
-	points -= 1
-	if points == 0 and not over():
-		_finish_day()
+## จ่ายของสำหรับงานที่ใช้แรง แรงหมดแล้ววันยังไม่จบ ผู้เล่นจ้างคนต่อได้จนกดจบวันเอง
+func _pay_work(cost: Vector3i) -> bool:
+	if points <= 0:
+		message = "แรงหมดแล้ว กดจบวันเพื่อพัก"
+		return false
+	return _pay(cost)
 
 func can_pay(cost: Vector3i) -> bool:
 	return stock.x >= cost.x and stock.y >= cost.y and stock.z >= cost.z
