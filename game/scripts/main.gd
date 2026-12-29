@@ -338,6 +338,10 @@ func _build_top_bar() -> void:
 	gear.pressed.connect(menu.pause)
 	ui.add_child(gear)
 	_place(gear, Rect2(794, 7, 34, 34))
+	var book := UiKit.button(ui, "", func(): menu.handbook())
+	book.tooltip_text = "คู่มือ: ของแต่ละอย่างทำอะไร"
+	UiKit.picture_row(book, [["journal", 24], "คู่มือ"], 15).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_place(book, Rect2(72, 264, 104, 38))
 
 func _resource(row: HBoxContainer, icon: String) -> Label:
 	# จำนวน/เต็ม แล้วพระจันทร์บอกว่าอีกกี่คืนจะเต็ม
@@ -403,6 +407,7 @@ func _start(new_seed: int, stage := game.stage) -> void:
 		guide.begin()
 	menu.in_run = true
 	menu.new_pages = -1
+	menu.new_medals = []
 	menu.close()
 	_refresh()
 
@@ -424,6 +429,8 @@ func _show_run() -> void:
 ## บันทึกเองทุกครั้งที่กระดานเปลี่ยน จบรอบแล้วลบทิ้ง (บทสอนไม่บันทึก เริ่มใหม่ได้เลย)
 func _keep() -> void:
 	if game.over():
+		if game.diary:   # เรียกซ้ำหลังจบรอบได้ เก็บเหรียญครั้งแรกครั้งเดียว
+			menu.new_medals = Medals.collect(game)
 		PlayLog.save(game)
 	if game.over() or guide.teaching():
 		game.forget()

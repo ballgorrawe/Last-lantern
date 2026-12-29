@@ -70,6 +70,7 @@ func _init() -> void:
 		_big_cards()
 		_old_save()
 		_journal()
+		_medals()
 	elif stage == 2:
 		_barracks()
 		_skeletons()
@@ -679,6 +680,8 @@ func _simulate(careful: bool) -> Dictionary:
 ## ค่าเฉลี่ยของเกมที่ชนะ ไว้ดูสมดุล (18 วินาทีต่อเทียน มาจาก log ของเจ้าของ)
 var sums := {}
 func _measure(g: Game) -> void:
+	for id in Medals.earned(g):
+		sums["medal_" + id] = sums.get("medal_" + id, 0.0) + 1.0
 	var r := {"minutes": 0.0, "raids": 0, "sent": 0, "back": 0, "lost_attack": 0, "lost_night": 0, "lost_open": 0, "lost_boss": 0, "hired": 0, "spilled": 0, "boss_party": 0, "army": g.army()}
 	for step in g.diary:
 		if step.do in ["open", "build", "raid", "boss", "repair"]:
@@ -868,6 +871,33 @@ func _big_cards() -> void:
 		var had := g.board.nests_left()
 		g.raid(pair[0])
 		check(g.board.nests_left() <= had - 2 and g.board.lair() != Game.NOWHERE, "fire spreads but spares the boss")
+
+func _medals() -> void:
+	var had: Array = Menu.setting("medals", "got", [])
+	Menu.save_setting("medals", "got", [])
+	var g := Game.new()
+	g.logging = true
+	g.start(3)
+	g.day = Medals.FAST + 1
+	g._note("open", {"lost": 1})
+	g._note("lantern")
+	check(Medals.collect(g).is_empty(), "no medal without a win")
+	g.board.won = true
+	var got := Medals.earned(g)
+	check("king" in got and "shield" in got and "siege" in got, "a win earns what it did")
+	check(not "swift" in got and not "eagle" in got and not "dark" in got and not "trap" in got, "and nothing it did not")
+	Medals.collect(g)
+	check(Medals.collect(g).is_empty() and "king" in Medals.found(), "a medal is new only once")
+	g.diary = []
+	check(Medals.earned(g).is_empty(), "a cleared diary proves nothing")
+	Menu.save_setting("medals", "got", had)
+	for stage in range(1, Game.LAST_STAGE + 1):
+		g.start(3, stage)
+		for tab in 3:
+			var pages := Handbook.pages(g, tab)
+			check(pages.size() in range(3, 9), "the handbook fits one screen")
+			for page in pages:
+				check(page.size() == 4 and UiKit.icon(page[0]) != null, "every entry has a picture and two lines")
 
 func _journal() -> void:
 	var had: int = Journal.found()

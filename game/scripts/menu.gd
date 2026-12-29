@@ -74,6 +74,7 @@ const NEW_THINGS := [[], [], [
 var game: Game
 var in_run := false   # มีรอบที่เล่นค้างอยู่
 var new_pages := -1    # บันทึกที่ได้จากรอบที่เพิ่งจบ -1 = ยังไม่ได้เก็บ
+var new_medals := []   # เหรียญที่เพิ่งได้จากรอบที่เพิ่งจบ
 var page: Control
 var back_action := Callable()
 var root := Control.new()
@@ -159,8 +160,8 @@ func home() -> void:
 	UiKit.button(right, "เลือกด่าน", stages, WIDE)
 	var tales := HBoxContainer.new()
 	right.add_child(tales)
-	UiKit.button(tales, "บทสอน", _new_run.bind(tutorial.emit), Vector2(148, 44))
 	UiKit.button(tales, "บันทึก %d/%d" % [Journal.found(), Journal.PAGES.size()], journal.bind(0, home), Vector2(148, 44))
+	UiKit.button(tales, "เหรียญ %d/%d" % [Medals.found().size(), Medals.LIST.size()], medals.bind(home), Vector2(148, 44))
 	_help_and_sound(right, home)
 	if is_desktop:
 		UiKit.button(right, "ตั้งค่า", settings.bind(home), WIDE)
@@ -835,6 +836,53 @@ func journal(n: int, from: Callable) -> void:
 	var next := UiKit.button(buttons, "ถัดไป", journal.bind(n + 1, from), Vector2(140, 44))
 	next.disabled = n == Journal.PAGES.size() - 1
 
+## ตู้เหรียญตรา เหรียญที่ยังไม่ได้เห็นเป็นเงา พร้อมบอกวิธีได้
+func medals(from: Callable) -> void:
+	var v := _open(true, from)
+	var got := Medals.found()
+	_heading(v, "เหรียญตรา %d/%d" % [got.size(), Medals.LIST.size()], 22, UiKit.GOLD)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	v.add_child(grid)
+	for medal in Medals.LIST:
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(130, 146)
+		card.add_theme_stylebox_override("panel", UiKit.box("panel", 8, 24))
+		grid.add_child(card)
+		var box := _column(card, 0)
+		var picture := UiKit.picture_row(box, [["medal_" + medal[0], 62]]).get_child(0) as Control
+		if not medal[0] in got:
+			picture.modulate = Color(0.25, 0.2, 0.16, 0.55)
+		UiKit.label(box, 13, medal[1], RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UiKit.label(box, 12, medal[2]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.button(v, "กลับ", from, Vector2(160, 38)).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+## คู่มือระหว่างเล่น: ของ ตึก ศัตรู ในด่านนี้ทำอะไร และทำไมต้องใช้
+func handbook(tab := 0) -> void:
+	var v := _open(false, close)
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(tabs)
+	for i in Handbook.TABS.size():
+		if Handbook.pages(game, i):
+			UiKit.set_gold(UiKit.button(tabs, Handbook.TABS[i], handbook.bind(i), Vector2(130, 40)), i == tab)
+	UiKit.button(tabs, "ปิด", close, Vector2(90, 40))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	v.add_child(grid)
+	for entry in Handbook.pages(game, tab):
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(408, 78)
+		card.add_theme_stylebox_override("panel", UiKit.box("panel", 8, 24))
+		grid.add_child(card)
+		var row := UiKit.picture_row(card, [[entry[0], 52]])
+		row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		row.add_theme_constant_override("separation", 8)
+		var words := _column(row, -3)
+		UiKit.label(words, 15, entry[1], RED)
+		UiKit.label(words, 13, entry[2])
+		UiKit.label(words, 13, entry[3], Color("2f6b1f"))
+
 ## ล้มบอสแล้ว: เล่าเรื่องต่อก่อนขึ้นหน้าสรุป ด่านสุดท้ายไปเลือกตอนจบ
 func victory() -> void:
 	in_run = false
@@ -901,18 +949,24 @@ func finished(epilogue := "", again := false) -> void:
 		UiKit.label(stats, 15, line).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if new_pages > 0:
 		UiKit.picture_row(stats, [["journal", 24], "ได้บันทึกใหม่ %d แผ่น (%d/%d)" % [new_pages, Journal.found(), Journal.PAGES.size()]], 15, Color("2f6b1f"))
-	elif not won and game.cleared() < Journal.NEED:
+	if new_medals:
+		UiKit.picture_row(stats, new_medals.map(func(id: String): return ["medal_" + id, 44]) + ["ได้เหรียญใหม่!"], 15, Color("2f6b1f"))
+	if not won and game.cleared() < Journal.NEED:
 		UiKit.label(stats, 14, "ตีฐานแตก %d แห่งขึ้นไป จะได้บันทึกแม้แพ้" % Journal.NEED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var go_on := won and game.stage < Game.LAST_STAGE
+	var onward := HBoxContainer.new()
+	onward.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(onward)
 	if go_on:
-		UiKit.set_gold(UiKit.button(v, "ไป" + _stage_name(game.stage + 1), new_game.emit.bind(game.stage + 1), WIDE), true)
-	UiKit.set_gold(UiKit.button(v, "กระดานใหม่", new_game.emit.bind(game.stage), WIDE), not go_on)
+		UiKit.set_gold(UiKit.button(onward, "ไป" + _stage_name(game.stage + 1), new_game.emit.bind(game.stage + 1), Vector2(230, 44)), true)
+	UiKit.set_gold(UiKit.button(onward, "กระดานใหม่", new_game.emit.bind(game.stage), Vector2(150, 44)), not go_on)
 	if not go_on:
-		UiKit.button(v, "เล่นกระดานเดิม", replay.emit, WIDE)
+		UiKit.button(onward, "เล่นกระดานเดิม", replay.emit, Vector2(150, 44))
 	var last := HBoxContainer.new()
 	v.add_child(last)
 	UiKit.button(last, "หน้าแรก", home, Vector2(96, 44))
 	UiKit.button(last, "อ่านบันทึก", journal.bind(maxi(0, Journal.found() - maxi(1, new_pages)), finished.bind(epilogue, true)), Vector2(96, 44))
+	UiKit.button(last, "เหรียญตรา", medals.bind(finished.bind(epilogue, true)), Vector2(96, 44))
 	_copy_log(last, Vector2(96, 44))
 
 func _sizes() -> Array[Vector2i]:
