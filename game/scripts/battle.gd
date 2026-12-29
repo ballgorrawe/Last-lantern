@@ -66,7 +66,7 @@ func _draw() -> void:
 		draw_texture_rect(UiKit.icon("fire"), Rect2(46, 76 - 5 * sin(clock * 14.0), 92, 92 + 5 * sin(clock * 14.0)), false)
 	# แถวหลังวาดก่อน
 	for row in 4:
-		for i in range(row, mini(soldiers, 12), 4):
+		for i in range(row, mini(soldiers, 20), 4):
 			_draw_soldier(i, shake)
 		for i in range(row, monsters, 4):
 			_draw_monster(i, shake)

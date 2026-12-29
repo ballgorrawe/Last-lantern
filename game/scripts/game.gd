@@ -41,15 +41,16 @@ const CHEST := Vector3i(4, 4, 0)
 const CAMP_STORE := Vector3i(16, 12, 6)   # แคมป์เก็บของได้เท่านี้ ที่เกินหายไป
 const HOUSE_STORE := Vector3i(6, 6, 3)    # คลังหนึ่งหลังเก็บเพิ่มเท่านี้
 # nests = รังพิเศษเรียงจากไกลแคมป์สุด ที่เหลือเป็นก็อบลิน
+# raid = มอนที่บุกค่ายครั้งแรก และจำนวนที่เพิ่มทุกครั้งถัดไป
 const STAGES := [
 	{},
-	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "nests": {CellData.Nest.BOSS: 1}},
-	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "nests": {CellData.Nest.SKELETON: 8}},
-	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0),
+	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "raid": Vector2i(2, 2), "nests": {CellData.Nest.BOSS: 1}},
+	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 3), "nests": {CellData.Nest.SKELETON: 8}},
+	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(3, 4),
 		"nests": {CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
-	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0),
+	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(3, 4),
 		"nests": {CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
-	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2),
+	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 4),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
@@ -79,8 +80,6 @@ const HIRE_COST := Vector3i(3, 0, 0)
 const RAID_COST := Vector3i(4, 0, 0)     # เสบียงบุกรังหนึ่งครั้ง
 const RAID_MORE := Vector3i(4, 0, 0)     # บุกซ้ำในวันเดียวกัน แพงขึ้นครั้งละเท่านี้ กันไล่กวาดรังรวดเดียว
 const RAID_EVERY := 5
-const RAID_START := 2.0               # มอนที่บุกค่ายครั้งแรก
-const RAID_STEP := 1.5                # ครั้งต่อ ๆ ไปมาเพิ่มเท่านี้ (ปัดลง)
 const GROW_EVERY := 3
 const GROW_FROM := 6                  # รังเริ่มโตวันนี้ ต้นเกมจึงไม่มีใครมาพังตึก
 const KILLS_PER := 4                  # มอนที่บุกค่ายทุกกี่ตัวล้มทหารได้ 1 คน
@@ -123,6 +122,10 @@ var raids_today := 0
 var message := ""
 var hurt := false      # การกดล่าสุดทำให้เสียทหาร
 var report := {}       # ผลของวันที่เพิ่งจบ ให้หน้าสรุปใช้
+var logging := false   # จดทุกการกระทำลง diary (เปิดเฉพาะตอนคนเล่น)
+var diary := []        # สิ่งที่ทำในรอบนี้ตามลำดับ ให้ PlayLog
+var seconds := 0.0     # เวลาที่เล่นจริงในรอบนี้
+var _last_note := 0
 
 func start(new_seed: int, new_stage := 1) -> void:
 	stage = new_stage
@@ -147,11 +150,34 @@ func start(new_seed: int, new_stage := 1) -> void:
 	spilled = Vector3i.ZERO
 	report = {"broken": []}
 	message = ""
+	diary = []
+	seconds = 0.0
+	_last_note = Time.get_ticks_msec() if logging else 0
+
+func _note(what: String, more := {}) -> void:
+	if not logging:
+		return
+	var now := Time.get_ticks_msec()
+	seconds += minf((now - _last_note) / 1000.0, 120.0)   # วางเครื่องทิ้งไว้ไม่นับเป็นเวลาเล่น
+	_last_note = now
+	var step := {"do": what, "day": day, "sec": roundi(seconds), "bolts": points, "stock": _list(stock), "army": army()}
+	step.merge(more)
+	diary.append(step)
+
+func _list(v: Vector3i) -> Array:
+	return [v.x, v.y, v.z]
+
+## ก่อนลงมือ ตัวเลขบอกอะไรเรื่องช่องนี้: safe, nest, guess = ต้องเดาจริง, blind = เดาทั้งที่มีช่องปลอดภัยให้เปิด
+func _knew(p: Vector2i) -> String:
+	if not logging:
+		return ""
+	var known := board.deduce()
+	return "nest" if p in known.nests else "safe" if p in known.safe else "guess" if known.safe.is_empty() else "blind"
 
 ## บันทึกรอบที่เล่นค้าง ใช้ค่าสุ่มต่อจากเดิม ปิดแล้วเปิดใหม่จึงเปลี่ยนโชคไม่ได้
 const SAVE := "user://run.save"
 const SAVE_VERSION := 1   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
-const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today"]
+const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds"]
 const KEPT_BOARD := ["seed_value", "boss"]
 const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
 	"scouted", "monsters", "damaged", "number"]
@@ -263,7 +289,8 @@ func days_to_raid() -> int:
 ## มอนที่จะมาบุกค่ายครั้งหน้า ยิ่งหลายวันยิ่งมาก
 func raid_force() -> int:
 	var wave := (day + days_to_raid()) / RAID_EVERY - 1
-	return maxi(0, int(RAID_START + RAID_STEP * wave) - working(CellData.Building.TOWER))
+	var raid: Vector2i = STAGES[stage].raid
+	return maxi(0, raid.x + raid.y * wave - working(CellData.Building.TOWER))
 
 ## ทหารที่ต้องมีจึงไม่เสียใครในวันบุก: ทหารที่เกินมอนช่วยเพื่อนได้คนละ 1
 func safe_army() -> int:
@@ -335,6 +362,7 @@ func repair(p: Vector2i) -> bool:
 	for c in board.cells:
 		if c.building != CellData.Building.NONE and c.front == front:
 			c.damaged = false
+	_note("repair", {"kind": board.at(p).building})
 	_use_point()
 	return true
 
@@ -354,6 +382,7 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 	if c.flagged:
 		message = "มอนในรัง %d ตัว ครบ %d จะออกตีตึก" % [c.monsters, NEST_FULL] if c.scouted else "ช่องนี้ปักธงอยู่ เอาธงออกก่อน"
 		return none
+	var knew := _knew(p)
 	if not _pay(OPEN_COST[c.terrain]):
 		return none
 	var newly := board.open(p)
@@ -365,6 +394,7 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 	elif c.terrain == CellData.Terrain.HILL and not c.looted:
 		c.looted = true
 		_gain(chest())
+	_note("open", {"at": [p.x, p.y], "knew": knew, "lost": int(c.nest), "kind": c.kind if c.nest else -1, "stolen": _list(stolen)})
 	_use_point()
 	if c.opened and c.terrain != CellData.Terrain.HILL and not over() and luck.randf() < event_chance:
 		_start_event()
@@ -381,6 +411,7 @@ func can_choose(choice: Dictionary) -> bool:
 
 ## ทำตามทางเลือก คืนช่องรังที่เพิ่งรู้ หรือ (-1, -1)
 func choose(choice: Dictionary) -> Vector2i:
+	var met: String = event.get("picture", "")
 	event = {}
 	if not can_choose(choice):
 		return Vector2i(-1, -1)
@@ -388,6 +419,7 @@ func choose(choice: Dictionary) -> Vector2i:
 	_gain(choice.get("gain", Vector3i.ZERO))
 	soldiers += choice.get("soldiers", 0)
 	lanterns += choice.get("lanterns", 0)
+	_note("event", {"met": met, "took": not choice.is_empty(), "soldiers": choice.get("soldiers", 0)})
 	return _tell_nest() if choice.has("scout") else Vector2i(-1, -1)
 
 ## เผยรังที่ใกล้แคมป์ที่สุดซึ่งผู้เล่นยังไม่รู้
@@ -444,6 +476,8 @@ func raid(p: Vector2i) -> Array[Vector2i]:
 	if lack and board.at(p).scouted:
 		message = NEED_TEXT[lack]
 		return newly
+	var knew := _knew(p)
+	var kind := board.at(p).kind if board.at(p).nest else -1
 	if not _pay(raid_cost()):
 		return newly
 	raids_today += 1
@@ -458,6 +492,7 @@ func raid(p: Vector2i) -> Array[Vector2i]:
 	else:
 		board.at(p).flagged = false
 		newly = board.open(p)   # ไม่มีใครให้สู้ เสียแค่เสบียงกับแรง
+	_note("raid", {"at": [p.x, p.y], "knew": knew, "kind": kind, "got": "lack" if lack else "clear" if kind >= 0 else "empty"})
 	_use_point()
 	return newly
 
@@ -469,6 +504,7 @@ func hire() -> bool:
 	if over() or _full() or not _pay(HIRE_COST):
 		return false
 	soldiers += 1
+	_note("hire")
 	return true
 
 ## ฝึกคนแคระไม่ใช้แต้ม แต่ต้องมีค่ายทหารที่ไม่เสียหาย
@@ -481,6 +517,7 @@ func train_dwarf() -> bool:
 	if _full() or not _pay(DWARF_COST):
 		return false
 	dwarves += 1
+	_note("dwarf")
 	return true
 
 func _full() -> bool:
@@ -498,6 +535,7 @@ func use_lantern(p: Vector2i) -> bool:
 		return false
 	lanterns -= 1
 	board.scout(p)
+	_note("lantern", {"at": [p.x, p.y]})
 	return true
 
 func _lose_soldiers(n: int) -> void:
@@ -545,6 +583,7 @@ func build(p: Vector2i, kind: int) -> bool:
 		board.at(q).cell = q
 	if kind == CellData.Building.MAGE:
 		lanterns += 1
+	_note("build", {"at": [p.x, p.y], "kind": kind, "number": board.at(p).number})
 	_use_point()
 	return true
 
@@ -582,6 +621,8 @@ func _finish_day(found := Vector3i.ZERO) -> void:
 	report.burned = board.boss and not over() and days_to_fire() == 0
 	if report.burned:
 		_burn()
+	_note("night", {"got": _list(got), "eaten": eaten, "spilled": _list(spilled), "raid": report.raid, "had": report.soldiers,
+		"lost": report.lost, "broken": report.broken.size(), "burned": report.burned, "nests": board.nests_left(), "scavenged": found != Vector3i.ZERO})
 	day += 1
 	points = POINTS_PER_DAY
 	raids_today = 0
@@ -648,6 +689,7 @@ func slay() -> bool:
 		board.won = true
 	else:
 		_lose_soldiers(duel.lost)
+	_note("boss", {"foe": duel.before, "power": duel.power, "lost": duel.lost})
 	_use_point()
 	return true
 
@@ -709,6 +751,7 @@ func can_pay(cost: Vector3i) -> bool:
 func _pay(cost: Vector3i) -> bool:
 	if not can_pay(cost):
 		message = "ต้องใช้ " + icons(cost)
+		_note("short", {"cost": _list(cost)})
 		return false
 	stock -= cost
 	return true

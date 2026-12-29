@@ -88,6 +88,7 @@ func _ready() -> void:
 	_build_ui()
 
 	add_child(Sound.new())
+	game.logging = true
 	menu.game = game
 	guide.game = game
 	menu.seed_chosen.connect(_start)
@@ -364,6 +365,7 @@ func _mode_button(m: Mode, rect: Rect2) -> void:
 	mode_buttons[m].tooltip_text = MODE_NAMES[m]
 
 func _start(new_seed: int, stage := game.stage) -> void:
+	PlayLog.save(game)   # รอบเก่าที่เลิกกลางคัน
 	game.start(new_seed, stage)
 	_show_run()
 	guide.stop()
@@ -388,6 +390,8 @@ func _show_run() -> void:
 
 ## บันทึกเองทุกครั้งที่กระดานเปลี่ยน จบรอบแล้วลบทิ้ง (บทสอนไม่บันทึก เริ่มใหม่ได้เลย)
 func _keep() -> void:
+	if game.over():
+		PlayLog.save(game)
 	if game.over() or guide.teaching():
 		game.forget()
 	elif menu.in_run and not busy:

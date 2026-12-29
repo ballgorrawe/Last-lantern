@@ -155,8 +155,14 @@ func home() -> void:
 func _help_and_sound(parent: Node, from: Callable) -> void:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
-	UiKit.button(row, "วิธีเล่น", help.bind(from), Vector2(148, 44))
-	UiKit.button(row, "ปรับเสียง", sound.bind(from), Vector2(148, 44))
+	UiKit.button(row, "วิธีเล่น", help.bind(from), Vector2(92, 44))
+	UiKit.button(row, "ปรับเสียง", sound.bind(from), Vector2(92, 44))
+	_copy_log(row, Vector2(108, 44))
+
+func _copy_log(parent: Node, size: Vector2) -> void:
+	var b := UiKit.button(parent, "คัดลอก log", PlayLog.copy.bind(game), size)
+	b.tooltip_text = "คัดลอกบันทึกการเล่น ไปวางในแชตเพื่อใช้ปรับความยาก"
+	b.pressed.connect(func(): b.text = "คัดลอกแล้ว")
 
 func sound(from: Callable) -> void:
 	var v := _open(backdrop.visible, from)
@@ -618,7 +624,10 @@ func finished(epilogue := "") -> void:
 	UiKit.set_gold(UiKit.button(v, "กระดานใหม่", new_game.emit.bind(game.stage), WIDE), not go_on)
 	if not go_on:
 		UiKit.button(v, "เล่นกระดานเดิม", replay.emit, WIDE)
-	UiKit.button(v, "กลับหน้าแรก", home, WIDE)
+	var last := HBoxContainer.new()
+	v.add_child(last)
+	UiKit.button(last, "กลับหน้าแรก", home, Vector2(148, 44))
+	_copy_log(last, Vector2(148, 44))
 
 func _sizes() -> Array[Vector2i]:
 	var usable := DisplayServer.screen_get_usable_rect(get_window().current_screen).size

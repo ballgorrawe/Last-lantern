@@ -73,6 +73,7 @@ func _init() -> void:
 	else:
 		_dragon()
 		_save()
+		_log()
 	var careful := _simulate(true)
 	var novice := _simulate(false)
 	if stage == 1:
@@ -189,12 +190,14 @@ func _boss() -> void:
 ## มอนที่ตีค่ายเริ่มน้อยแล้วเพิ่ม และไม่มีใครพังตึกช่วงต้น
 func _pressure() -> void:
 	var g := Game.new()
-	g.start(4)
-	var waves := []
-	for d in [1, 6, 11, 16, 21]:
-		g.day = d
-		waves.append(g.raid_force())
-	check(waves == [2, 3, 5, 6, 8], "raids grow with the days")
+	var sizes := [[], [2, 4, 6, 8], [2, 5, 8, 11], [3, 7, 11, 15], [3, 7, 11, 15], [2, 6, 10, 14]]
+	for n in range(1, Game.LAST_STAGE + 1):
+		g.start(4, n)
+		var waves := []
+		for d in [1, 6, 11, 16]:
+			g.day = d
+			waves.append(g.raid_force())
+		check(waves == sizes[n], "raids grow with the days in stage %d" % n)
 	for s in 20:
 		g.start(s)
 		for p in plots(g, FARM).slice(0, 5):
@@ -356,6 +359,40 @@ func _save() -> void:
 	check(not Game.new().recall(), "a broken save is ignored")
 	g.forget()
 	check(not Game.new().recall(), "forget removes the save")
+
+## ยอดรวมใน log ต้องตรงกับที่เกิดจริง และอ่านกลับจากไฟล์กับข้อความที่คัดลอกได้
+func _log() -> void:
+	DirAccess.remove_absolute(PlayLog.FILE)
+	var rng := RandomNumberGenerator.new()
+	for s in 12:
+		var g := Game.new()
+		g.logging = true
+		g.start(s, 1 + s % 5)
+		var gone := 0
+		var nights := 0
+		while not g.over() and g.day < 60:
+			var day := g.day
+			_turn(g, rng, s % 2 == 0)
+			nights += int(g.day != day)
+		for step in g.diary:
+			gone += step.get("lost", 0)
+			if step.do in ["hire", "dwarf"]:
+				gone -= 1
+			elif step.do == "event":
+				gone -= step.soldiers
+			elif step.do == "raid" and step.got == "clear" and step.kind == CellData.Nest.CURSED:
+				gone -= 1
+		check(Game.START_SOLDIERS - gone == g.army(), "every soldier gained or lost is in the log")
+		check(g.diary.filter(func(d: Dictionary): return d.do == "night").size() == nights, "one night line per day")
+		PlayLog.save(g)
+		PlayLog.save(g)
+	var runs := PlayLog.runs()
+	check(runs.size() == PlayLog.KEEP and runs[-1].seed == 11 and runs[-1].end in ["won", "lost"], "the last runs are kept once each")
+	var data := PlayLog.text(Game.new()).get_slice("DATA:", 1)
+	var back: Variant = JSON.parse_string(Marshalls.base64_to_raw(data).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
+	check(back == runs, "the copied text holds the whole log")
+	print("LOG chars ", data.length(), "\n", PlayLog.text(Game.new()).get_slice("DATA:", 0))
+	DirAccess.remove_absolute(PlayLog.FILE)
 
 ## กระดานสอนต้องมีช่องให้ชี้ครบทุกขั้น ถ้าเปลี่ยนวิธีสุ่มกระดานแล้วพัง ให้หา Guide.SEED ใหม่
 func _lesson() -> void:
