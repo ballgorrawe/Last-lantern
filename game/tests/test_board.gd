@@ -36,6 +36,8 @@ func _init() -> void:
 					b.open(p)
 		if b.safe_left() != 0:
 			fails += 1
+		if b.kinds_near(Vector2i(5, 5)).size() != b.at(Vector2i(5, 5)).number:
+			fails += 1
 		# ยึดรังทีละรัง ตัวเลขต้องตรงกับรังที่เหลือเสมอ
 		b.setup(s)
 		for i in b.cells.size():

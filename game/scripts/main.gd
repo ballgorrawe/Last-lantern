@@ -14,7 +14,7 @@ const BUILD_KIND := {
 
 const MODE_NAMES := {
 	Mode.EXPLORE: "สำรวจ", Mode.FLAG: "ปักธง",
-	Mode.RAID: "บุกรัง", Mode.LANTERN: "ส่องตะเกียง",
+	Mode.RAID: "ตีฐาน", Mode.LANTERN: "ส่องตะเกียง",
 }
 const MIN_ZOOM := 8.0 / Board.SIZE   # เห็นทั้งแมป
 const MAX_ZOOM := 2.0
@@ -287,7 +287,7 @@ func _build_top_bar() -> void:
 	full_label.add_theme_font_size_override("font_size", 14)
 	soldier_label = war.get_child(1)
 	dwarf_label = war.get_child(3)
-	var goal := _plaque(row, "ปราบรังให้หมดคือชนะ")
+	var goal := _plaque(row, "ตีฐานศัตรูให้หมดคือชนะ")
 	goal_panel = goal.get_parent()
 	title = UiKit.picture_row(goal, [["swords", 25], ""], 17, UiKit.CREAM).get_child(1)
 	progress = ProgressBar.new()
@@ -464,16 +464,16 @@ func _on_tapped(p: Vector2i) -> void:
 		view.fight(p, kind)
 		Sound.play("sword")
 	if game.board.won:
-		view.say(p, "ปราบรังครบแล้ว!", GOOD)
+		view.say(p, "ตีฐานศัตรูแตกครบแล้ว!", GOOD)
 	elif game.board.nests_left() < nests:
-		view.say(p, ("ผนึกแตกแล้ว! " if kind == CellData.Nest.SEAL else "ยึดรังสำเร็จ! ") + _got(loot)
+		view.say(p, ("ผนึกแตกแล้ว! " if kind == CellData.Nest.SEAL else "ตีฐานแตกแล้ว! ") + _got(loot)
 			+ (" +1{helmet}" if kind == CellData.Nest.CURSED else ""), GOOD)
 	elif game.repelled:
 		view.say(p, Game.NEED_TEXT[game.repelled], BAD)
 	elif was_raid:
-		view.say(p, "ไม่มีรังที่นี่ เสียเสบียงเปล่า", BAD)
+		view.say(p, "ไม่มีฐานศัตรูที่นี่ เสียเสบียงเปล่า", BAD)
 	elif was_explore and game.board.at(p).nest:
-		view.say(p, ("โดนโจรขโมย! -1{helmet} " if game.stolen else "โดนรัง! -1{helmet} ") + Game.icons(game.stolen, "-"), BAD)
+		view.say(p, ("โดนโจรขโมย! -1{helmet} " if game.stolen else "เจอศัตรู! -1{helmet} ") + Game.icons(game.stolen, "-"), BAD)
 	elif was_explore and game.board.at(p).terrain == CellData.Terrain.HILL:
 		view.say(p, "เจอหีบ! " + _got(game.chest()), GOOD)
 	elif was_explore:
@@ -602,7 +602,7 @@ func _on_flag(p: Vector2i) -> void:
 		return
 	game.board.toggle_flag(p)
 	if game.board.at(p).scouted:
-		view.say(p, "รู้อยู่แล้วว่า" + ("มีรัง" if game.board.at(p).nest else "ปลอดภัย"), UiKit.CREAM)
+		view.say(p, "รู้อยู่แล้วว่า" + ("มีฐานศัตรู" if game.board.at(p).nest else "ปลอดภัย"), UiKit.CREAM)
 	else:
 		view.say(p, "{pennant}" if game.board.at(p).flagged else "เอาธงออก", UiKit.CREAM)
 	_taught()
@@ -650,7 +650,7 @@ func _yield_text(kind: int, number: int) -> String:
 	if kind == CellData.Building.BARRACKS:
 		return "รับทหารเพิ่ม %d{helmet}" % Game.BARRACKS_BEDS
 	if kind == CellData.Building.TOWER:
-		return "กันมอนได้ 1{goblin}"
+		return "กันศัตรูได้ 1{goblin}"
 	if kind == CellData.Building.STOREHOUSE:
 		return "เก็บเพิ่ม " + Game.icons(Game.HOUSE_STORE if game.stage >= 2 else Game.HOUSE_STORE * Vector3i(1, 1, 0), "+")
 	if kind == CellData.Building.MAGE:
@@ -751,22 +751,22 @@ func _show_danger() -> void:
 	view.threats = next.cells
 	var red := Color("b02a1a")
 	var camp: bool = next.cells.is_empty()
-	var what := "มอนจะตีค่าย" if camp else "มอนจะพังตึก"
+	var what := "ศัตรูจะตีค่าย" if camp else "ศัตรูจะพังตึก"
 	UiKit.picture_row(danger_rows, [("คืนนี้ %s!" % what) if next.nights == 0 else "อีก %d คืน %s" % [next.nights, what]], 15,
 		red if next.nights == 0 else UiKit.INK)
 	var story := []
 	if camp:
-		story = [["goblin", 28], "มอน %d  " % next.monsters, ["soldier", 28], "ทหาร %d" % game.army()]
+		story = [["goblin", 28], "ศัตรู %d  " % next.monsters, ["soldier", 28], "ทหาร %d" % game.army()]
 	else:
 		for p in next.cells:
 			var picture := [Shop.id_of(game.board.at(p).building), 32]
 			if story.size() < 2 and not story.has(picture):
 				story.append(picture)
-		story.append_array([["goblin", 28], "มอน %d" % next.monsters])
+		story.append_array([["goblin", 28], "ศัตรู %d" % next.monsters])
 	UiKit.picture_row(danger_rows, story, 15)
 	var short := game.safe_army() - game.army()
 	if not camp:
-		UiKit.picture_row(danger_rows, ["ปราบรังข้างตึกกรอบแดง"], 14, red)
+		UiKit.picture_row(danger_rows, ["ตีฐานข้างตึกกรอบแดง"], 14, red)
 	elif short <= 0:
 		UiKit.picture_row(danger_rows, ["ทหารพอแล้ว"], 14, Color("2f6b1f"))
 	else:
@@ -847,14 +847,14 @@ func _refresh() -> void:
 	day_label.text = "วันที่ %d" % game.day
 	progress.max_value = Board.NEST_COUNT
 	progress.value = game.cleared()
-	title.text = "รัง %d/%d" % [progress.value, progress.max_value]
-	goal_panel.tooltip_text = "ปราบรังให้หมดคือชนะ"
+	title.text = "ฐาน %d/%d" % [progress.value, progress.max_value]
+	goal_panel.tooltip_text = "ตีฐานศัตรูให้หมดคือชนะ"
 	view.boss_text = ""
 	if board.lair() != Game.NOWHERE:
 		progress.max_value = Game.BOSSES[game.stage].power
 		progress.value = game.foe()
 		title.text = "บอส %d" % game.foe()
-		goal_panel.tooltip_text = "ล้มบอสคือชนะ ปราบรัง 1 รัง บอสอ่อนลง 1"
+		goal_panel.tooltip_text = "ล้มบอสคือชนะ ตีฐานแตก 1 แห่ง บอสอ่อนลง 1"
 		view.boss_text = "บอส %d" % game.foe()
 	if board.boss:
 		var seals := board.seals().size()
@@ -863,7 +863,7 @@ func _refresh() -> void:
 	if board.lost:
 		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
-		speech.text = "%sล้มแล้ว เราทำได้!" % Game.BOSSES[game.stage].name if Game.BOSSES.has(game.stage) else "ปราบรังครบแล้ว เราทำได้!"
+		speech.text = "%sล้มแล้ว เราทำได้!" % Game.BOSSES[game.stage].name if Game.BOSSES.has(game.stage) else "ตีฐานศัตรูแตกครบแล้ว เราทำได้!"
 	else:
 		speech.text = Guide.AGAIN if placing and asked != Guide.NOWHERE else guide.speech(BUILD_KIND.get(mode, CellData.Building.NONE), mode == Mode.FLAG, mode == Mode.RAID, mode == Mode.LANTERN)
 	for c in advice:

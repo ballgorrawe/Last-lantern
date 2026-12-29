@@ -68,7 +68,7 @@ static func text(game: Game) -> String:
 	var lines := ["Last Lantern log"]
 	for run in all:
 		var s := sum_up(run)
-		lines.append("ด่าน %d %s วันที่ %d ใช้ %d นาที | เสียทหาร มอนบุก %d เปิดโดนรัง %d บอส %d | เสี่ยงตาย %d | พลาด: เปิดทั้งที่มีช่องปลอดภัย %d บุกเปล่า %d ของไม่พอ %d | ตึกพัง %d สายฟ้าเหลือ %d ของล้น %d" % [
+		lines.append("ด่าน %d %s วันที่ %d ใช้ %d นาที | เสียทหาร ศัตรูบุก %d เปิดเจอศัตรู %d บอส %d | เสี่ยงตาย %d | พลาด: เปิดทั้งที่มีช่องปลอดภัย %d บุกเปล่า %d ของไม่พอ %d | ตึกพัง %d สายฟ้าเหลือ %d ของล้น %d" % [
 			run.stage, {"won": "ชนะ", "lost": "แพ้", "quit": "เลิกกลางคัน", "playing": "กำลังเล่น"}[run.end], run.day, ceili(run.sec / 60.0),
 			s.raid, s.fog, s.boss, s.near, s.careless, s.empty, s.short, s.broken, s.bolts, s.spilled])
 	var raw := JSON.stringify(all).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP)

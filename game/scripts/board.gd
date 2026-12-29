@@ -61,6 +61,12 @@ func lair() -> Vector2i:
 			return Vector2i(i % SIZE, i / SIZE)
 	return Vector2i(-1, -1)
 
+## ชนิดศัตรูที่ตัวเลขช่องนี้นับอยู่ หนึ่งค่าต่อหนึ่งฐาน เรียงตามชนิด
+func kinds_near(p: Vector2i) -> Array:
+	var out := neighbors(p).filter(func(n: Vector2i): return at(n).nest).map(func(n: Vector2i): return at(n).kind)
+	out.sort()
+	return out
+
 func seals() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for i in cells.size():

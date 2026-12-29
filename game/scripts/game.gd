@@ -99,7 +99,7 @@ const EVENTS := [
 		{"cost": Vector3i(3, 0, 0)}, {"soldiers": -1, "gain": Vector3i(0, 5, 0)}]},
 	{"picture": "house", "text": "เจอบ้านร้างกลางหมอก", "choices": [{"gain": Vector3i(3, 2, 0)}]},
 	{"picture": "lantern", "text": "เจอน้ำมันตะเกียง", "choices": [{"lanterns": 1}]},
-	{"picture": "cursed", "text": "วิญญาณรู้ที่ซ่อนของรัง", "choices": [{"cost": Vector3i(2, 0, 0), "scout": true}, {}]},
+	{"picture": "cursed", "text": "วิญญาณรู้ที่ตั้งฐานศัตรู", "choices": [{"cost": Vector3i(2, 0, 0), "scout": true}, {}]},
 ]
 
 var board := Board.new()
@@ -381,7 +381,7 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 		message = "ช่องนี้ผลิตได้ %d เท่า" % multiplier(c.number)
 		return none
 	if c.flagged:
-		message = "มอนในรัง %d ตัว ครบ %d จะออกตีตึก" % [c.monsters, NEST_FULL] if c.scouted else "ช่องนี้ปักธงอยู่ เอาธงออกก่อน"
+		message = "ศัตรูในฐาน %d ตัว ครบ %d จะออกตีตึก" % [c.monsters, NEST_FULL] if c.scouted else "ช่องนี้ปักธงอยู่ เอาธงออกก่อน"
 		return none
 	var knew := _knew(p)
 	if not _pay(OPEN_COST[c.terrain]):
@@ -471,7 +471,7 @@ func raid(p: Vector2i) -> Array[Vector2i]:
 	spilled = Vector3i.ZERO
 	var newly: Array[Vector2i] = []
 	if not can_raid(p):
-		message = "ยังเดินไปไม่ถึง เปิดทางไปก่อน" if board.inside(p) and board.at(p).flagged else "ปักธงช่องที่คิดว่ามีรังก่อน แล้วค่อยบุก"
+		message = "ยังเดินไปไม่ถึง เปิดทางไปก่อน" if board.inside(p) and board.at(p).flagged else "ปักธงช่องที่คิดว่ามีฐานศัตรูก่อน แล้วค่อยบุก"
 		return newly
 	var lack := missing(p) if board.at(p).nest else ""
 	if lack and board.at(p).scouted:

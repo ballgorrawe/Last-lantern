@@ -17,12 +17,12 @@ const GOODS := {
 	"barracks": {"kind": CellData.Building.BARRACKS, "stage": 2, "name": "ค่ายทหาร 2×2",
 		"gives": ["รับทหารเพิ่ม 4", ["helmet", 20]], "no_room": "ต้องมีที่ว่าง 2×2"},
 	"tower": {"kind": CellData.Building.TOWER, "stage": 3, "name": "หอสังเกตการณ์",
-		"gives": ["กันมอนได้ 1", ["goblin", 20]], "no_room": "ต้องมีที่ว่าง"},
+		"gives": ["กันศัตรูได้ 1", ["goblin", 20]], "no_room": "ต้องมีที่ว่าง"},
 	"mage": {"kind": CellData.Building.MAGE, "stage": 4, "name": "หอจอมเวท",
 		"gives": ["ล้างคำสาป +1", ["lantern", 20]], "no_room": "ต้องมีที่ว่าง"},
 	"storehouse": {"kind": CellData.Building.STOREHOUSE, "stage": 1, "name": "คลังเก็บของ",
 		"gives": ["เก็บเพิ่ม +%d" % Game.HOUSE_STORE.x, ["bread", 18], ["logs", 18]], "no_room": "ต้องมีที่ว่าง"},
-	SOLDIER: {"stage": 1, "name": "ทหาร", "gives": ["สู้มอนได้ 1", ["goblin", 20]]},
+	SOLDIER: {"stage": 1, "name": "ทหาร", "gives": ["สู้ศัตรูได้ 1", ["goblin", 20]]},
 	DWARF: {"stage": 2, "name": "คนแคระ", "gives": ["ปราบ", ["skeleton", 20], "ได้"]},
 }
 const CARD := Vector2(154, 138)

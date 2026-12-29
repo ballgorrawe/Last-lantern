@@ -69,6 +69,9 @@ const DWELLERS := {CellData.Nest.GOBLIN: "goblin", CellData.Nest.SKELETON: "skel
 	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal", CellData.Nest.BOSS: "lair"}
 const HOMES := {CellData.Nest.GOBLIN: "nest_goblin", CellData.Nest.SKELETON: "nest_skeleton",
 	CellData.Nest.BANDIT: "nest_bandit", CellData.Nest.CURSED: "nest_cursed"}
+# กรอบหัวในรูปตัวละคร ไว้วางข้างตัวเลข ก็อบลินไม่มีรูปเพราะเป็นศัตรูทั่วไป
+const HEADS := {CellData.Nest.SKELETON: Rect2(62, 2, 104, 104), CellData.Nest.BANDIT: Rect2(74, 2, 100, 100),
+	CellData.Nest.CURSED: Rect2(94, 2, 100, 100)}
 const WORKERS := {CellData.Building.FARM: "farmer", CellData.Building.SAWMILL: "lumberjack"}
 const FADE := 0.35
 const POP := 0.4
@@ -197,12 +200,19 @@ func _draw_mark(p: Vector2i) -> void:
 	var c := board.at(p)
 	if c.opened and c.number > 0 and reveal.get(p, 0.0) <= FADE:
 		var color: Color = NUMBER_COLORS[mini(c.number, 4) - 1]
+		var heads := board.kinds_near(p).filter(func(k: int): return HEADS.has(k))
+		var step := minf(16.0, 36.0 / maxi(1, heads.size()))   # หลายหัวซ้อนกันจะได้ไม่ล้นช่อง
+		var spot := top_of(p) - Vector2(heads.size() * step / 2, 0)
+		var middle := HALF_H
 		if c.building != CellData.Building.NONE:
-			_badge(top_of(p) + Vector2(0, HALF_H * 2 - 5), str(c.number), 10.5, 18, color)
+			middle = HALF_H * 2 - 5
+			_badge(spot + Vector2(0, middle), str(c.number), 10.5, 18, color)
 		elif highlight.has(p):
-			_badge(top_of(p) + Vector2(0, HALF_H), str(c.number), 13, 23, color)
+			_badge(spot + Vector2(0, middle), str(c.number), 13, 23, color)
 		else:
-			_text(str(c.number), top_of(p), 21, color)
+			_text(str(c.number), spot, 21, color)
+		for i in heads.size():
+			_head(spot + Vector2(18 + i * step, middle), heads[i])
 	if c.damaged and not c.part():
 		# ไฟดวงเล็กมุมตึก รูปตึกพังจะได้ไม่ถูกบัง
 		_sprite("fire", top_of(p) + Vector2(15 + sin(clock * 9.0), 0), 22, -6)
@@ -216,6 +226,11 @@ func _draw_mark(p: Vector2i) -> void:
 			_caption(top_of(p) + Vector2(0, 34), "ออกตีคืนนี้!", 12, Color("ffb09a"))
 	else:
 		_outline(p, Color("9be36a"), 1.5)
+
+func _head(center: Vector2, kind: int) -> void:
+	draw_circle(center, 9.5, Color("e0b050"))
+	draw_circle(center, 8.5, Color("6b5a45"))
+	draw_texture_rect_region(tex[DWELLERS[kind]], Rect2(center - Vector2(8, 8), Vector2(16, 16)), HEADS[kind])
 
 ## ตัวเลขบนวงกลมเข้ม อ่านออกแม้มีตึกหรือกรอบอยู่ข้างหลัง
 func _badge(center: Vector2, s: String, radius: float, size: int, color: Color) -> void:

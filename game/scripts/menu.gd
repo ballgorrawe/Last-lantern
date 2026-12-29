@@ -18,25 +18,25 @@ const RED := Color("a3301e")
 const WIDE := Vector2(300, 44)
 const HELP := [
 	[["spyglass", 34], ">", ["grass", 44]], "แตะหมอก สำรวจ",
-	["2", "=", ["goblin", 38], ["goblin", 38]], "เลข = รังรอบช่อง",
-	[["goblin", 38], ">", ["pennant", 36]], "ปักธงที่รัง",
-	[["pennant", 34], ["swords", 34], ">", ["logs", 34]], "บุกธง ยึดรัง",
+	["2", "=", ["goblin", 38], ["goblin", 38]], "เลข = ฐานศัตรูรอบช่อง",
+	[["goblin", 38], ">", ["pennant", 36]], "ปักธงที่ฐานศัตรู",
+	[["pennant", 34], ["swords", 34], ">", ["logs", 34]], "บุกธง ยึดฐาน",
 	[["farm", 44], ">", ["bread", 34]], "ฟาร์มให้อาหาร",
 	[["sawmill", 44], ">", ["logs", 34]], "โรงเลื่อยให้ไม้",
-	[["lantern", 36], ">", ["goblin", 38]], "ตะเกียงส่องหารัง",
+	[["lantern", 36], ">", ["goblin", 38]], "ตะเกียงส่องหาฐานศัตรู",
 	[["helmet", 36], ">", ["goblin", 38]], "ทหารกันวันบุก",
 ]
 
 # แนะนำเกมให้คนที่เพิ่งเล่นครั้งแรก: หัวเรื่อง, ภาพ, คำอธิบาย
 const PRIMER := [
 	["เกมนี้เล่นอะไร", [["tent", 84], "   ", ["fog", 72], ["fog", 72], ["goblin", 60]],
-		"เราคุมค่ายเล็ก ๆ กลางหมอกคำสาป ในหมอกมีรังมอนสเตอร์ซ่อนอยู่\nหน้าที่ของเราคือ เปิดหมอกทีละช่อง หาว่ารังอยู่ตรงไหน แล้วยกทหารไปปราบ\nระหว่างนั้นต้องสร้างเมืองให้มีอาหารและไม้พอเลี้ยงทหาร"],
-	["ตัวเลขบอกที่ซ่อนรัง", [],
-		"เลขบนพื้น คือจำนวนรังใน 8 ช่องรอบตัวมัน\nในภาพเป็นเลข 2 จึงมีรังติดอยู่ 2 รัง\nใช้เลขหลาย ๆ ช่องช่วยกันคิด จะรู้ว่าหมอกช่องไหนปลอดภัย\nถ้าเปิดโดนรัง จะเสียทหาร 1 คน"],
+		"เราคุมค่ายเล็ก ๆ กลางหมอกคำสาป ในหมอกมีฐานศัตรูซ่อนอยู่\nหน้าที่ของเราคือ เปิดหมอกทีละช่อง หาว่าฐานศัตรูอยู่ตรงไหน แล้วยกทหารไปตี\nระหว่างนั้นต้องสร้างเมืองให้มีอาหารและไม้พอเลี้ยงทหาร"],
+	["ตัวเลขบอกที่ตั้งฐานศัตรู", [],
+		"เลขบนพื้น คือจำนวนฐานศัตรูใน 8 ช่องรอบตัวมัน\nในภาพเป็นเลข 2 จึงมีฐานศัตรูติดอยู่ 2 แห่ง\nใช้เลขหลาย ๆ ช่องช่วยกันคิด จะรู้ว่าหมอกช่องไหนปลอดภัย\nถ้าเปิดเจอฐานศัตรู จะเสียทหาร 1 คน"],
 	["หนึ่งวันทำได้ 3 อย่าง", [["bolt", 40], ["bolt", 40], ["bolt", 40], "  ", ["spyglass", 52], ["farm", 72], ["swords", 52]],
-		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก บุกรัง ใช้ครั้งละ 1\nใช้หมดแล้วจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
+		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก ตีฐาน ใช้ครั้งละ 1\nใช้หมดแล้วจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
 	["ชนะและแพ้ยังไง", [["soldier", 60], ["swords", 44], ["goblin_king", 88], "     ", ["goblin", 56], ["goblin", 56], ">", ["tent", 76]],
-		"ชนะ เมื่อล้มราชาก็อบลิน มันแข็งมาก แต่ทุกรังที่เราปราบทำให้มันอ่อนลง\nมอนจะมาตีค่ายทุก %d วัน และมากขึ้นทุกครั้ง มีกล่องเตือนล่วงหน้าเสมอ\nแพ้ เมื่อทหารหมด" % Game.RAID_EVERY],
+		"ชนะ เมื่อล้มราชาก็อบลิน มันแข็งมาก แต่ทุกฐานที่เราตีแตกทำให้มันอ่อนลง\nศัตรูจะมาตีค่ายทุก %d วัน และมากขึ้นทุกครั้ง มีกล่องเตือนล่วงหน้าเสมอ\nแพ้ เมื่อทหารหมด" % Game.RAID_EVERY],
 ]
 
 # เปิดด่าน 2 ขึ้นไป: เนื้อเรื่องหนึ่งบรรทัด กับของใหม่สี่อย่าง
@@ -45,10 +45,10 @@ const STORY := ["", "", "ช่างตีเหล็กคนแคระข�
 const NEW_THINGS := [[], [], [
 	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
 	[["barracks", 48], "2×2 >", ["helmet", 34], "+4"], "ค่ายทหารกินที่ 4 ช่อง",
-	[["dwarf", 44], ["swords", 28], ["skeleton", 44]], "โครงกระดูกแพ้คนแคระ",
-	[["dwarf", 44], ["swords", 28], ["skeleton_general", 52]], "ชนะเมื่อล้มแม่ทัพ",
+	["2", ["skeleton", 44], ">", ["dwarf", 44]], "หัวข้างเลข บอกว่าใครอยู่ใกล้",
+	[["dwarf", 44], ["swords", 28], ["skeleton_general", 52]], "ล้มแม่ทัพคือชนะ ใช้คนแคระ",
 ], [
-	[["tower", 46], ["swords", 28], ["goblin", 40]], "หอหนึ่งหลังกันมอน 1 ตัว",
+	[["tower", 46], ["swords", 28], ["goblin", 40]], "หอหนึ่งหลังกันศัตรู 1 ตัว",
 	[["bandit", 44], ">", ["bread", 30], ["logs", 30]], "เผลอโดนโจร ของหาย",
 	[["swords", 30], ["bandit", 44], ">", ["bread", 30], ["iron", 30]], "ปราบโจร ได้ของเยอะ",
 	[["dwarf", 44], ["swords", 28], ["skeleton", 44]], "โครงกระดูกยังตามมา",
@@ -56,7 +56,7 @@ const NEW_THINGS := [[], [], [
 	[["mage", 46], ["swords", 28], ["cursed", 44]], "หอจอมเวทล้างคำสาป",
 	[["cursed", 44], ">", ["soldier", 44], "+1"], "พ้นคำสาปแล้วมาช่วยเรา",
 	[["mage", 46], ">", ["lantern", 36], "+1"], "สร้างหอ ได้ตะเกียงเพิ่ม",
-	[["goblin", 38], ["bandit", 40], ["skeleton", 40]], "มอนบุกหนักขึ้น เตรียมทหาร",
+	[["goblin", 38], ["bandit", 40], ["skeleton", 40]], "ศัตรูบุกหนักขึ้น เตรียมทหาร",
 ], [
 	[["seal", 40], ["seal", 40], ["seal", 40]], "หาผนึก 3 ชิ้นในหมอก",
 	[["dragon", 50], ">", ["fire", 40]], "มังกรพ่นไฟทุก %d วัน" % Game.FIRE_EVERY,
@@ -260,9 +260,9 @@ func _briefing() -> void:
 	row.add_child(frame)
 	var text := _column(frame, 4)
 	UiKit.label(text, 14, "มังกรเผาเมืองหลวง หมอกคำสาปกลืนทั้งแผ่นดิน\nท่านคืออัศวินฝึกหัดคนสุดท้าย กับกองไฟกองเดียว")
-	for goal in [["characters/goblin_king", "ชนะเมื่อ ล้มราชาก็อบลิน ปราบรัง 1 รัง มันอ่อนลง 1"],
+	for goal in [["characters/goblin_king", "ชนะเมื่อ ล้มราชาก็อบลิน ตีฐานแตก 1 แห่ง มันอ่อนลง 1"],
 			["icons/helmet", "แพ้เมื่อ ทหารหมดค่าย"],
-			["icons/pennant", "มอนสเตอร์บุกทุก %d วัน และมากขึ้นทุกครั้ง" % Game.RAID_EVERY]]:
+			["icons/pennant", "ศัตรูบุกทุก %d วัน และมากขึ้นทุกครั้ง" % Game.RAID_EVERY]]:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
 		text.add_child(line)
@@ -314,21 +314,21 @@ func why_danger() -> void:
 		if lost > 0:
 			end = "ถ้าไม่จ้างเพิ่ม จะเสียทหาร %d คน%s" % [lost, " หมดค่ายแล้วแพ้" if lost >= game.army() else ""]
 		lines = [
-			["goblin", "%s มอน %d ตัวจะมาตีค่าย เรามีทหาร %d คน\n%s" % [when, next.monsters, game.army(), end]],
-			["soldier", "ต้องมีทหาร %d คน ถึงจะไม่เสียใคร\nใช้ %d คนสู้มอนตัวต่อตัว และเผื่ออีก %d คน (มอนทุก %d ตัวล้มเราได้ 1)" % [
+			["goblin", "%s ศัตรู %d ตัวจะมาตีค่าย เรามีทหาร %d คน\n%s" % [when, next.monsters, game.army(), end]],
+			["soldier", "ต้องมีทหาร %d คน ถึงจะไม่เสียใคร\nใช้ %d คนสู้ศัตรูตัวต่อตัว และเผื่ออีก %d คน (ศัตรูทุก %d ตัวล้มเราได้ 1)" % [
 				need, next.monsters, need - next.monsters, Game.KILLS_PER]],
-			["swords", "มอนมาตีค่ายทุก 5 วัน และมากขึ้นทุกครั้ง รีบชนะก่อนจะรับไม่ไหว%s" % (
+			["swords", "ศัตรูมาตีค่ายทุก 5 วัน และมากขึ้นทุกครั้ง รีบชนะก่อนจะรับไม่ไหว%s" % (
 				"\nหอสังเกตการณ์ลดได้อีกหลังละ 1 ตัว" if game.stage >= 3 else "")],
 		]
 	else:
 		lines = [
-			["goblin", "%s มอน %d ตัวจะออกมาพังตึกที่มีกรอบแดงบนแมป\nตึกที่พังจะหยุดทำงาน จนกว่าจะซ่อม ใช้ไม้ %d กับสายฟ้า 1" % [when, next.monsters, Game.REPAIR_COST.y]],
-			["tent", "เพราะมีรังอยู่ติดกับตึก พอมอนในรังครบ %d ตัวก็จะออกมา คืนละรัง\nทหารในค่ายกันให้ไม่ได้" % Game.NEST_FULL],
-			["swords", "ป้องกันได้ โดยปราบรังที่อยู่ติดตึกก่อนถึงคืนนั้น"],
+			["goblin", "%s ศัตรู %d ตัวจะออกมาพังตึกที่มีกรอบแดงบนแมป\nตึกที่พังจะหยุดทำงาน จนกว่าจะซ่อม ใช้ไม้ %d กับสายฟ้า 1" % [when, next.monsters, Game.REPAIR_COST.y]],
+			["tent", "เพราะมีฐานศัตรูอยู่ติดกับตึก พอศัตรูในฐานครบ %d ตัวก็จะออกมา คืนละฐาน\nทหารในค่ายกันให้ไม่ได้" % Game.NEST_FULL],
+			["swords", "ป้องกันได้ โดยตีฐานศัตรูที่อยู่ติดตึกก่อนถึงคืนนั้น"],
 		]
-	lines.append(["moon", "กล่องนี้บอกเฉพาะการโจมตีที่มาถึงก่อน จึงสลับไปมาระหว่างค่ายกับตึกได้\nเลขมอนก็เปลี่ยนตามว่าเป็นการโจมตีครั้งไหน"])
+	lines.append(["moon", "กล่องนี้บอกเฉพาะการโจมตีที่มาถึงก่อน จึงสลับไปมาระหว่างค่ายกับตึกได้\nเลขศัตรูก็เปลี่ยนตามว่าเป็นการโจมตีครั้งไหน"])
 	var v := _open(false, close)
-	_heading(v, "มอนจะตีค่าย" if camp else "มอนจะพังตึก", 24, UiKit.GOLD)
+	_heading(v, "ศัตรูจะตีค่าย" if camp else "ศัตรูจะพังตึก", 24, UiKit.GOLD)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiKit.box("window", 26, 28))
 	v.add_child(frame)
@@ -441,8 +441,8 @@ func raid_night(line: String) -> void:
 	var report := game.report
 	var held: bool = report.lost == 0
 	var through: bool = report.raid > report.soldiers
-	_battle_page("มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "มอนทุก %d ตัวล้มทหาร 1 คน ทหารที่เกินมอนช่วยเพื่อนได้" % Game.KILLS_PER,
-		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนทะลวงเข้าเมือง! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
+	_battle_page("ศัตรูบุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "ศัตรูทุก %d ตัวล้มทหาร 1 คน ทหารที่เกินศัตรูช่วยเพื่อนได้" % Game.KILLS_PER,
+		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "ศัตรูทะลวงเข้าเมือง! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
 		held, finished if game.over() else day_end.bind(line))
 	Sound.speak("raid", 0.7)
 
@@ -471,7 +471,7 @@ func ask_boss(fight: Callable) -> void:
 	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 and not game.boss_needs_dwarf() else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var how := "ทหาร 1 คน หรือหอ 1 หลัง ให้แรงเรา 1"
 	if not game.board.boss:
-		how += "\nปราบรัง 1 รัง บอสอ่อนลง 1 ถ้าสู้ไม่ชนะ บอสจะหายดี"
+		how += "\nตีฐานแตก 1 แห่ง บอสอ่อนลง 1 ถ้าสู้ไม่ชนะ บอสจะหายดี"
 		if not game.reached(game.board.lair()):
 			how += "\nต้องเปิดหมอกทำทางไปให้ถึงถ้ำของมันก่อน จึงสู้ได้"
 	UiKit.label(box, 14, how).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -610,7 +610,7 @@ func finished(epilogue := "") -> void:
 	if not epilogue:
 		Sound.speak("won" if won else "lost", 1.6)
 	_heading(v, "จบบริบูรณ์" if epilogue else "ชนะแล้ว!" if won else "ค่ายแตกแล้ว", 32, UiKit.GOLD if won else Color("ff9c8a"))
-	_heading(v, epilogue if epilogue else ("%sล้มแล้ว แสงกลับมาแล้ว" % Game.BOSSES[game.stage].name if Game.BOSSES.has(game.stage) else "ปราบรังมอนสเตอร์ครบ แสงกลับมาแล้ว") if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)
+	_heading(v, epilogue if epilogue else ("%sล้มแล้ว แสงกลับมาแล้ว" % Game.BOSSES[game.stage].name if Game.BOSSES.has(game.stage) else "ตีฐานศัตรูแตกครบ แสงกลับมาแล้ว") if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiKit.box("panel", 18, 24))
 	v.add_child(frame)
@@ -619,7 +619,7 @@ func finished(epilogue := "") -> void:
 	for kind in Game.BUILD_COST:
 		built += game.count(kind)
 	for line in ["เล่นถึงวันที่ %d" % game.day, "สร้างเมือง %d หลัง" % built,
-			"ปราบรัง %d / %d" % [game.cleared(), Board.NEST_COUNT]]:
+			"ตีฐานศัตรู %d / %d" % [game.cleared(), Board.NEST_COUNT]]:
 		UiKit.label(stats, 15, line).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var go_on := won and game.stage < Game.LAST_STAGE
 	if go_on:
