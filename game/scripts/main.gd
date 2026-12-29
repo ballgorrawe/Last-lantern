@@ -1,7 +1,7 @@
 extends Node2D
 ## หน้าเล่น: ต่อกติกา (Game) เข้ากับภาพ (BoardView) และปุ่ม
 
-enum Mode { EXPLORE, FLAG, FARM, SAWMILL, RAID, LANTERN, MINE, BARRACKS, TOWER, MAGE, STOREHOUSE, BONFIRE }
+enum Mode { EXPLORE, FLAG, FARM, SAWMILL, RAID, LANTERN, MINE, BARRACKS, TOWER, MAGE, STOREHOUSE, BONFIRE, TRAP }
 const BUILD_KIND := {
 	Mode.FARM: CellData.Building.FARM,
 	Mode.SAWMILL: CellData.Building.SAWMILL,
@@ -11,6 +11,7 @@ const BUILD_KIND := {
 	Mode.MAGE: CellData.Building.MAGE,
 	Mode.STOREHOUSE: CellData.Building.STOREHOUSE,
 	Mode.BONFIRE: CellData.Building.BONFIRE,
+	Mode.TRAP: CellData.Building.TRAP,
 }
 
 const MODE_NAMES := {
@@ -706,8 +707,8 @@ func _explain(p: Vector2i) -> void:
 			CellData.Nest.BANDIT:
 				row = [["bandit", 28], "โจร %d  ใช้ทหาร คนแคระตามไม่ทัน" % kinds.count(kind), ["soldier", 26]]
 			CellData.Nest.CURSED:
-				var ready := game.working(CellData.Building.MAGE) > 0
-				row = [["cursed", 28], "อัศวินต้องสาป %d  %s" % [kinds.count(kind), "มีหอจอมเวทแล้ว" if ready else "แพ้หอจอมเวท"], ["mage", 26]]
+				var ready := game.blessed(p)
+				row = [["cursed", 28], "อัศวินต้องสาป %d  %s" % [kinds.count(kind), "อยู่ในเขตหอจอมเวทแล้ว" if ready else "ต้องมีหอจอมเวทใกล้ ๆ"], ["mage", 26]]
 				color = good if ready else red
 			CellData.Nest.WOLF:
 				row = [["wolf", 28], "มนุษย์หมาป่า %d  ใช้ทหาร คนแคระตามไม่ทัน" % kinds.count(kind), ["soldier", 26]]
@@ -746,7 +747,9 @@ func _yield_text(kind: int, number: int) -> String:
 	if kind == CellData.Building.STOREHOUSE:
 		return "เก็บเพิ่ม " + Game.icons(Game.HOUSE_STORE if game.stage >= 2 else Game.HOUSE_STORE * Vector3i(1, 1, 0), "+")
 	if kind == CellData.Building.MAGE:
-		return "ล้างคำสาปได้ +1{lantern}"
+		return "ล้างคำสาปและกันหมอกรอบ ๆ %d ช่อง +1{lantern}" % Game.MAGE_RANGE
+	if kind == CellData.Building.TRAP:
+		return "จับโจรที่เดินผ่านได้ 1 ครั้ง"
 	if kind == CellData.Building.BONFIRE:
 		return "ละลายน้ำแข็งรอบ ๆ %d ช่อง" % Board.FIRE_WARMS
 	return "%s ทุกวัน" % Game.icons(Game.output(kind, number), "+")
@@ -927,6 +930,10 @@ func _refresh() -> void:
 	if dragon_button.visible:
 		UiKit.fill(dragon_button, [[Game.BOSSES[game.stage].picture, 36], ["swords", 26]])
 	_bolt(dragon_button)
+	view.trail = game.trail if not game.over() else []
+	view.trail_text = "คืนนี้โจรย่องมา!" if game.days_to_thief() == 0 else "โจรย่องมาอีก %d วัน" % game.days_to_thief()
+	view.creep = game.creep.filter(func(p: Vector2i): return not game.blessed(p)) if not game.over() else []
+	view.creep_text = "คืนนี้หมอกกลืน!" if game.days_to_creep() == 0 else "หมอกกลืนอีก %d วัน" % game.days_to_creep()
 	view.fire = game.fire_at if not game.over() else Vector2i(-1, -1)
 	view.fire_text = "คืนนี้พ่นไฟ!" if game.days_to_fire() == 0 else "พ่นไฟอีก %d วัน" % game.days_to_fire()
 	goal_panel.get_parent().add_theme_constant_override("separation", 3 if town else 10)
@@ -988,7 +995,7 @@ func _refresh() -> void:
 			var p := Vector2i(x, y)
 			if board.at(p).scouted and game.will_sally(p):
 				view.warn.append(p)
-			if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode])) or (mode == Mode.RAID and board.at(p).flagged and game.can_raid(p)):
+			if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode]) and (mode != Mode.TRAP or p in game.trail or game.trail.is_empty())) or (mode == Mode.RAID and board.at(p).flagged and game.can_raid(p)):
 				view.highlight.append(p)
 	_update_hint()
 	_show_lesson()

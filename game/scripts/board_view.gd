@@ -42,6 +42,10 @@ var beaten := true              # รังแตกไหม ไม่แตก
 var fire := Vector2i(-1, -1)         # กลางพื้นที่ที่มังกรจะพ่นไฟ
 var boss_text := ""
 var fire_text := ""
+var trail := []            # รอยเท้าทางที่โจรจะย่องมา
+var trail_text := ""
+var creep := []            # ช่องที่หมอกคำสาปจะกลืน
+var creep_text := ""
 var held := false       # กดเมาส์ซ้ายค้างอยู่บนกระดาน
 var dragged := false
 var press_at := Vector2.ZERO
@@ -58,8 +62,10 @@ func _ready() -> void:
 			tex[n + str(stage)] = load("res://assets/tiles/%s%d.png" % [n, stage])
 	tex["flag"] = load("res://assets/buildings/flag.png")
 	tex["fire"] = load("res://assets/buildings/fire.png")
-	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "nest_wolf", "nest_troll", "nest_witch", "lair", "lair6", "bonfire"]:
+	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "nest_wolf", "nest_troll", "nest_witch", "lair", "lair6", "bonfire", "trap"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
+	for n in ["footprint", "curse", "curse2", "thief"]:
+		tex[n] = load("res://assets/icons/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
 	tex["ice"] = load("res://assets/tiles/ice.png")
 	tex["frozen"] = load("res://assets/icons/frozen.png")
@@ -74,7 +80,8 @@ func _ready() -> void:
 const BUILDINGS := {CellData.Building.FARM: "farm", CellData.Building.SAWMILL: "mill",
 	CellData.Building.MINE: "mine", CellData.Building.BARRACKS: "barracks",
 	CellData.Building.TOWER: "tower", CellData.Building.MAGE: "mage",
-	CellData.Building.STOREHOUSE: "storehouse", CellData.Building.BONFIRE: "bonfire"}
+	CellData.Building.STOREHOUSE: "storehouse", CellData.Building.BONFIRE: "bonfire",
+	CellData.Building.TRAP: "trap"}
 const DWELLERS := {CellData.Nest.GOBLIN: "goblin", CellData.Nest.SKELETON: "skeleton",
 	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal", CellData.Nest.BOSS: "lair",
 	CellData.Nest.WOLF: "wolf", CellData.Nest.TROLL: "troll", CellData.Nest.WITCH: "witch"}
@@ -180,6 +187,13 @@ func _draw() -> void:
 		var q := Vector2i(p % Board.SIZE, p / Board.SIZE)
 		if board.at(q).building != CellData.Building.NONE and threats.has(board.at(q).front):
 			_outline(q, Color(1.0, 0.25, 0.15, 0.55 + 0.45 * sin(clock * 5.0)), 4.0)
+	_draw_creep()
+	_draw_trail()
+	for c in board.cells:
+		if c.building == CellData.Building.MAGE and not c.damaged:
+			_range(c.cell, Color("8fe8ff", 0.45))
+	if holding == CellData.Building.MAGE and not plan.is_empty():
+		_range(plan[-1], Color("8fe8ff"))
 	# ป้ายต้องวาดหลังช่องทั้งหมด ไม่งั้นช่องข้าง ๆ ทับ
 	for y in Board.SIZE:
 		for x in Board.SIZE:
@@ -189,6 +203,11 @@ func _draw() -> void:
 	if board.inside(target):
 		var glow := 0.5 + 0.5 * sin(clock * 6.0)
 		_outline(target, Color(1.0, 0.85, 0.3, 0.35 + 0.65 * glow), 4.0)
+	if trail:
+		_sprite("thief", top_of(trail[0]) + Vector2(-20, 2 * sin(clock * 2.5)), 52, 4)
+		_caption(top_of(trail[0]) + Vector2(0, -24), trail_text, 13, Color("ffb09a"))
+	if creep:
+		_caption(top_of(creep[0]) + Vector2(0, -8), creep_text, 13, Color("b6f5c8"))
 	for p in plan:
 		_outline(p, Color("ffe27a"), 4.0)
 	if not plan.is_empty() and BUILDINGS.has(holding):   # เงาตึกก่อนวาง
@@ -285,6 +304,35 @@ func _campfire(top: Vector2) -> void:
 	for i in 5:
 		var t := fposmod(clock * 0.5 + i * 0.21, 1.0)
 		draw_circle(at + Vector2(sin(clock * 2.0 + i * 2) * 6, -6 - t * 34), 1.6 * (1.0 - t), Color(1.0, 0.7, 0.25, 1.0 - t))
+
+## รอยเท้าเรียงจากขอบหมอกถึงแคมป์ ผลัดกันสว่างให้เห็นทิศที่เดิน
+func _draw_trail() -> void:
+	for i in trail.size():
+		var to: Vector2i = trail[i + 1] if i + 1 < trail.size() else Board.CAMP
+		var way := top_of(to) - top_of(trail[i])
+		var lit := 0.6 + 0.4 * maxf(0.0, sin(clock * 3.0 - i * 0.9))
+		var top := top_of(trail[i])
+		draw_colored_polygon(PackedVector2Array([top, top + Vector2(HALF_W, HALF_H), top + Vector2(0, HALF_H * 2), top + Vector2(-HALF_W, HALF_H)]), Color(0.1, 0.04, 0.12, 0.5))
+		_outline(trail[i], Color(1.0, 0.9, 0.7, 0.8 * lit), 2.0)
+		draw_set_transform(top_of(trail[i]) + Vector2(0, HALF_H), way.angle(), Vector2(1, 1))
+		draw_texture_rect(tex["footprint"], Rect2(-28, -28, 56, 56), false, Color(3.2, 2.7, 2.0, lit))
+		draw_set_transform(Vector2.ZERO)
+
+## หมอกคำสาปที่กำลังคืบเข้ามา ลอยวูบไหวบนช่องที่จะโดนกลืน
+func _draw_creep() -> void:
+	for p: Vector2i in creep:
+		var beat := clock * 1.4 + p.x * 1.7 + p.y
+		_outline(p, Color(0.45, 0.95, 0.65, 0.55 + 0.35 * sin(clock * 3.0)), 2.5)
+		_sprite("curse" if (p.x + p.y) % 2 else "curse2", top_of(p) + Vector2(5 * sin(beat), 0), 92, 16 + 2 * sin(beat * 1.3), Color(1.25, 1.25, 1.25, 0.88 + 0.12 * sin(beat)))
+
+## เขตของหอจอมเวท
+func _range(p: Vector2i, color: Color) -> void:
+	var n := Game.MAGE_RANGE
+	var top := top_of(p)
+	var side := Vector2(HALF_W, HALF_H) * (2 * n + 1)
+	var zone := PackedVector2Array([top - Vector2(0, HALF_H * 2 * n), top + Vector2(side.x, HALF_H), top + Vector2(0, HALF_H * (2 * n + 2)), top + Vector2(-side.x, HALF_H)])
+	zone.append(zone[0])
+	draw_polyline(zone, color, 2.5, true)
 
 ## พื้นที่ที่มังกรเล็ง กับมังกรที่บินวนอยู่ข้างบน
 func _draw_fire() -> void:

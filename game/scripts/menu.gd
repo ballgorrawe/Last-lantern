@@ -50,15 +50,15 @@ const NEW_THINGS := [[], [], [
 	["2", ["skeleton", 44], ">", ["dwarf", 44]], "โครงกระดูกแพ้ค้อนคนแคระ",
 	[["dwarf", 44], ["swords", 28], ["skeleton_general", 52]], "ล้มแม่ทัพคือชนะ ใช้คนแคระ",
 ], [
-	[["tower", 46], ["swords", 28], ["goblin", 40]], "หอหนึ่งหลังกันศัตรู 1 ตัว",
-	[["bandit", 44], ">", ["bread", 30], ["logs", 30]], "เผลอโดนโจร ของหาย",
+	[["footprint", 44], ">", ["thief", 46], ["bread", 28]], "ทุก %d คืน โจรย่องมาตาม\nรอยเท้า ขโมยของในคลัง" % Game.THIEF_EVERY,
+	[["trap", 46], ">", ["tied", 46]], "วางกับดักบนรอยเท้า จับได้\nยึดของ วันบุกน้อยลง 1 ตัว",
 	[["soldier", 44], ["swords", 28], ["bandit", 44]], "โจรแพ้ทหาร คนแคระช้าไป",
 	[["lair", 48], ["swords", 28], ["bandit_chief", 52]], "ล้มหัวหน้าโจรคือชนะ",
 ], [
-	[["mage", 46], ["swords", 28], ["cursed", 44]], "หอจอมเวทล้างคำสาป",
-	[["cursed", 44], ">", ["soldier", 44], "+1"], "พ้นคำสาปแล้วมาช่วยเรา",
-	[["mage", 46], ">", ["lantern", 36], "+1"], "สร้างหอ ได้ตะเกียงเพิ่ม",
-	[["mage", 46], ["swords", 28], ["black_knight", 52]], "ล้มอัศวินดำคือชนะ ใช้หอ",
+	[["curse", 50], ">", ["fog", 40]], "ทุก %d คืน หมอกคำสาป\nกลืนที่ที่เปิดไว้ ตึกก็พัง" % Game.CREEP_EVERY,
+	[["mage", 46], ">", ["grass", 44]], "หอจอมเวทกันหมอก\nรอบ ๆ %d ช่อง" % Game.MAGE_RANGE,
+	[["mage", 46], ["swords", 28], ["cursed", 44]], "ฐานที่อยู่ใกล้หอ คำสาปหาย\nตีแตกได้ทหารเพิ่ม 1",
+	[["mage", 40], ["lair", 44], ["swords", 26], ["black_knight", 50]], "สร้างหอใกล้ถ้ำ\nแล้วล้มอัศวินดำคือชนะ",
 ], [
 	[["seal", 40], ["seal", 40], ["seal", 40]], "หาผนึก 3 ชิ้นในหมอก",
 	[["dragon", 50], ">", ["fire", 40]], "มังกรพ่นไฟทุก %d วัน" % Game.FIRE_EVERY,
@@ -349,7 +349,7 @@ func why_danger() -> void:
 			[game.raider(), "%s ศัตรู %d ตัวจะมาตีค่าย เรามีทหาร %d คน\n%s" % [when, next.monsters, game.army(), end]],
 			["soldier", "ถูกบุกแล้วมีคนล้มเสมอ ศัตรูทุก %d ตัวล้มเรา 1 คน ถ้าทหารน้อยกว่าศัตรูจะเสียเพิ่ม\nเสียมากสุดครึ่งกองทัพ แต่ถ้าศัตรูมากกว่าเรา %d เท่า ค่ายแตก" % [Game.KILLS_PER, Game.ROUT]],
 			["swords", "ศัตรูมาตีค่ายทุก 5 วัน และมากขึ้นทุกครั้ง\nยิ่งตีฐานแตกเร็ว มันยิ่งโกรธและมากันมากขึ้น%s" % (
-				"\nหอสังเกตการณ์ลดได้อีกหลังละ 1 ตัว" if game.stage >= 3 else "")],
+				"\nหอสังเกตการณ์ลดได้อีกหลังละ 1 ตัว แต่ไม่เกินครึ่ง" if game.stage >= 5 else "\nจับโจรด้วยกับดัก วันบุกลดลงคนละ 1 ตัว แต่ไม่เกินครึ่ง" if game.stage == 3 else "")],
 		]
 	else:
 		lines = [
@@ -500,7 +500,7 @@ const NAMES := {
 	CellData.Nest.GOBLIN: ["goblin", "ก็อบลิน", "ทหารกับคนแคระสู้ได้เท่ากัน"],
 	CellData.Nest.SKELETON: ["skeleton", "โครงกระดูก", "ดาบฟันกระดูกไม่เข้า ค้อนคนแคระทุบแตก"],
 	CellData.Nest.BANDIT: ["bandit", "โจร", "โจรว่องไว คนแคระตามไม่ทัน"],
-	CellData.Nest.CURSED: ["cursed", "อัศวินต้องสาป", "มีคำสาปคุ้มกัน หอจอมเวทช่วยล้างได้"],
+	CellData.Nest.CURSED: ["cursed", "อัศวินต้องสาป", "มีคำสาปคุ้มกัน ต้องมีหอจอมเวทห่างไม่เกิน %d ช่อง" % Game.MAGE_RANGE],
 	CellData.Nest.WOLF: ["wolf", "มนุษย์หมาป่า", "หมาป่าว่องไว คนแคระตามไม่ทัน"],
 	CellData.Nest.TROLL: ["troll", "โทรลล์", "หนังหนาจนดาบไม่เข้า ค้อนคนแคระทุบแตก"],
 	CellData.Nest.WITCH: ["witch", "แม่มดน้ำแข็ง", "มีน้ำแข็งคุ้มกัน ก่อกองไฟครบ 3 กองจึงละลาย"],
@@ -512,28 +512,30 @@ func ask_raid(p: Vector2i, fight: Callable, party := Vector2i.ZERO) -> void:
 	var kind := game.worst(p)
 	var force := game.camp_force(p)
 	if party == Vector2i.ZERO:
-		party = game.crew(kind, force)
+		party = game.crew(kind, force, p)
 	var who := []
 	for k in maybe:
 		who.append([NAMES[k][0], 40])
 	var sure := game.board.at(p).scouted
 	who.append("  " + (("" if sure else "ถ้ามีฐาน น่าจะเป็น") + "หรือ".join(maybe.map(func(k: int): return NAMES[k][1])) if maybe else "ยังไม่รู้ว่าใครอยู่ข้างใน"))
-	var ours := game.might(party, kind)
-	var toll := game.raid_toll(party, kind, force)
-	var risk := roundi(game.raid_risk(party, kind, force) * 100)
+	var ours := game.might(party, kind, p)
+	var toll := game.raid_toll(party, kind, force, p)
+	var risk := roundi(game.raid_risk(party, kind, force, p) * 100)
 	var outcome := "ตีแตก แต่มีโอกาส %d%% เสียทหาร 1 คน" % risk
 	if ours < force:
 		outcome = "ตีไม่แตก ต้องถอย" + (" และเสียทหาร %d คน" % toll if toll else "")
 	elif game.army() == 1:
 		outcome = "ตีแตกแน่ ไม่เสียใคร"
 	var notes := [NAMES[kind][2] if maybe.size() < 2 else "คิดพลังเผื่อเจอ%s" % NAMES[kind][1]]
+	if kind == CellData.Nest.CURSED and game.blessed(p):
+		notes = ["หอจอมเวทล้างคำสาปตรงนี้แล้ว"]
 	if kind == CellData.Nest.GOBLIN and maybe.size() < 2:   # ไม่มีใครได้เปรียบ ไม่ต้องพูดถึง
 		notes.clear()
 	if ours >= force and ours < force * 2:
 		notes.append("ถ้าพลังเราถึง 2 เท่า โอกาสเสียคนจะเหลือ %d%%" % roundi(Game.STRONG_RISK * 100))
 	if not sure:
 		notes.append(("เดาจากตัวเลขรอบช่องนี้ " if maybe else "") + "ถ้าไม่มีฐานจริง เสียแค่อาหารกับเทียน")
-	_muster("จัดทัพตีฐาน", who, kind, party, ours, force, outcome, ours >= force, notes, game.raid_cost(party), true, fight, func(chosen: Vector2i): ask_raid(p, fight, chosen), game.raid_free())
+	_muster("จัดทัพตีฐาน", who, kind, party, ours, force, outcome, ours >= force, notes, game.raid_cost(party), true, fight, func(chosen: Vector2i): ask_raid(p, fight, chosen), game.raid_free(), p)
 
 ## จัดทัพสู้บอส หน้าตาเดียวกับตีฐาน
 func ask_boss(fight: Callable, party := Vector2i.ZERO) -> void:
@@ -544,6 +546,8 @@ func ask_boss(fight: Callable, party := Vector2i.ZERO) -> void:
 	var outcome := "พลังเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "พลังเรายังไม่พอ ถ้าสู้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
 	var locks := 0 if game.board.boss else game.lair_locks()
 	var notes := [NAMES[boss.kind][2]] if boss.kind != CellData.Nest.GOBLIN else []
+	if boss.kind == CellData.Nest.CURSED and game.blessed(game.board.lair()):
+		notes = ["หอจอมเวทล้างคำสาปรอบถ้ำแล้ว"]
 	if game.towers():
 		notes.append("พลังเรารวมหอช่วยยิง %d แล้ว" % game.towers())
 	if locks > 0:
@@ -557,11 +561,11 @@ func ask_boss(fight: Callable, party := Vector2i.ZERO) -> void:
 	if not game.board.boss:
 		notes.append("ตีฐานแตก 1 แห่ง พลังบอสลด %d ถ้าสู้ไม่ชนะ บอสจะหายดี" % Game.MIGHT)
 	_muster(boss.name, [[boss.picture, 74]], boss.kind, party, game.power(party), game.foe(), outcome, loss == 0 and game.can_slay() and game.points > 0, notes,
-		game.slay_cost(party), game.can_slay() and game.points > 0, fight, func(chosen: Vector2i): ask_boss(fight, chosen))
+		game.slay_cost(party), game.can_slay() and game.points > 0, fight, func(chosen: Vector2i): ask_boss(fight, chosen), false, game.board.lair())
 
 ## หน้าจัดทัพ again(party) = วาดใหม่เมื่อเปลี่ยนจำนวนคน
 func _muster(heading: String, who: Array, kind: int, party: Vector2i, ours: int, force: int, outcome: String, good: bool,
-		notes: Array, cost: Vector3i, open: bool, fight: Callable, again: Callable, free := false) -> void:
+		notes: Array, cost: Vector3i, open: bool, fight: Callable, again: Callable, free := false, at := Game.NOWHERE) -> void:
 	var fresh := not (page and is_instance_valid(page) and visible and page.has_meta("muster"))
 	var v := _open(false, close)
 	page.set_meta("muster", true)
@@ -577,7 +581,7 @@ func _muster(heading: String, who: Array, kind: int, party: Vector2i, ours: int,
 	v.add_child(frame)
 	var box := _column(frame, 4)
 	UiKit.picture_row(box, who, 17)
-	var each := game.worth(kind)
+	var each := game.worth(kind, at)
 	var men := HBoxContainer.new()
 	men.alignment = BoxContainer.ALIGNMENT_CENTER
 	men.add_theme_constant_override("separation", 26)
@@ -765,6 +769,12 @@ func day_end(line: String) -> void:
 		for kind in report.broken:
 			names[Shop.name_of(kind)] = true
 		_result(rows, "buildings/fire", " ".join(names.keys()) + " พัง!", "แตะตึกเพื่อซ่อม", RED)
+	if report.caught:
+		_result(rows, "icons/tied", "โจรติดกับดัก! วันบุกหน้าน้อยลง 1 ตัว", Game.gain_text(Game.CAUGHT))
+	elif report.taken:
+		_result(rows, "icons/thief", "โจรย่องมาขโมยของ", Game.gain_text(report.taken).replace("+", "-"), RED)
+	if report.crept:
+		_result(rows, "icons/curse", "หมอกคำสาปกลืนพื้นที่", "%d ช่อง" % report.crept, RED)
 	if report.burned:
 		_result(rows, "characters/dragon", "มังกรพ่นไฟ หมอกกลับมา", "", RED)
 	if farms + mills + mines == 0:

@@ -108,7 +108,7 @@ const ICONS := {
 	"soldier": "characters/soldier", "dragon_body": "characters/dragon_body", "dragon_wing": "characters/dragon_wing", "dragon_flame": "characters/dragon_flame",
 	"girl_sad": "characters/girl_sad", "girl_shock": "characters/girl_shock", "girl_smile": "characters/girl_smile", "girl_firm": "characters/girl_firm",
 	"knight_raise": "characters/knight_raise", "knight_bow": "characters/knight_bow", "refugee_fear": "characters/refugee_fear", "refugee_glad": "characters/refugee_glad",
-	"wolf": "characters/wolf", "troll": "characters/troll", "witch": "characters/witch", "frost_king": "characters/frost_king", "bonfire": "buildings/bonfire",
+	"wolf": "characters/wolf", "troll": "characters/troll", "witch": "characters/witch", "frost_king": "characters/frost_king", "bonfire": "buildings/bonfire", "trap": "buildings/trap",
 	"grass": "tiles/grass", "fog": "tiles/fog1",
 }
 

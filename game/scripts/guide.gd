@@ -163,13 +163,17 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		return "%s กดปุ่มใต้ร้านค้า ดูพลังบอสก่อนสู้" % ("ผนึกแตกครบ!" if game.board.boss else "ประตูถ้ำเปิดแล้ว!")
 	if game.board.boss and game.days_to_fire() == 0:
 		return "คืนนี้มังกรพ่นไฟในเขตแดง! ที่ว่างจะมีหมอกกลับมา"
+	if game.trail and game.days_to_thief() <= 1 and not game.trail.any(func(p: Vector2i): return game.board.at(p).building == CellData.Building.TRAP):
+		return "โจรจะย่องมาตามรอยเท้า\nวางกับดักขวางทางไว้"
+	if game.creep and game.days_to_creep() <= 1 and not game.creep.all(game.blessed):
+		return "หมอกคำสาปจะกลืนเขตเขียว\nสร้างหอจอมเวทใกล้ ๆ กันไว้"
 	if game.stage >= 2:
 		if game.count(MINE) == 0:
 			return "สร้างเหมืองบนภูเขาข้างค่าย จะได้เหล็กทุกวัน"
 		if game.count(BARRACKS) == 0 and game.can_pay(Game.BUILD_COST[BARRACKS]):
 			return "ของพอสร้างค่ายทหารแล้ว ต้องมีที่ว่าง 2×2 ช่อง"
 		if game.stage in [4, 5] and game.count(MAGE) == 0 and game.count(BARRACKS) > 0 and game.can_pay(Game.BUILD_COST[MAGE]):
-			return "สร้างหอจอมเวท ไว้ล้างคำสาปและล้มอัศวินดำ"
+			return "สร้างหอจอมเวทใกล้ฐานต้องสาป\nจึงล้างคำสาปได้"
 		if game.count(BARRACKS) > 0 and game.dwarves == 0:
 			return "ฝึกคนแคระไว้สักคน %sแพ้ค้อน" % ("โทรลล์" if game.board.cold else "โครงกระดูก")
 	if game.board.cells.any(func(c: CellData): return c.scouted and not c.nest and not c.opened):
@@ -200,8 +204,8 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 ## คนกับอาหารพอตีฐานนี้ให้แตกไหม
 func _can_win(p: Vector2i) -> bool:
 	var kind := game.worst(p)
-	var party := game.crew(kind, game.camp_force(p))
-	return game.might(party, kind) >= game.camp_force(p) and game.can_pay(game.raid_cost(party))
+	var party := game.crew(kind, game.camp_force(p), p)
+	return game.might(party, kind, p) >= game.camp_force(p) and game.can_pay(game.raid_cost(party))
 
 func night_line() -> String:
 	return NIGHT_LINES[game.day % NIGHT_LINES.size()]

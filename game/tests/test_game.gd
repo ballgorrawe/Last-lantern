@@ -9,6 +9,7 @@ const TOWER := CellData.Building.TOWER
 const MAGE := CellData.Building.MAGE
 const STOREHOUSE := CellData.Building.STOREHOUSE
 const BONFIRE := CellData.Building.BONFIRE
+const TRAP := CellData.Building.TRAP
 const GAMES := 40
 var fails := 0
 var rush := false   # สร้างฟาร์ม 5 หลังก่อนแล้วไล่บุก
@@ -76,6 +77,8 @@ func _init() -> void:
 		_bandits()
 	elif stage == 4:
 		_cursed()
+		_thieves()
+		_creeping()
 	elif stage == 6:
 		_ice()
 	else:
@@ -274,7 +277,10 @@ func _boss() -> void:
 			check(weak == 50 and g.power(Vector2i(0, 10)) == 200, "hammers break the skeleton general")
 			g.dwarves = 8
 		elif n == 4:
-			g.board.at(Vector2i(Board.CAMP.x + 1, Board.CAMP.y)).building = MAGE
+			var by: Vector2i = g.board.neighbors(g.board.lair()).filter(func(q: Vector2i): return g.board.at(q).opened)[0]
+			g.board.at(by).building = MAGE
+			g.board.at(by).cell = by
+			g.board.at(by).front = by
 			check(weak == 50 and g.power(Vector2i(10, 0)) == 100, "a mage tower lifts the curse")
 		check(g.slay() and g.board.won, "the boss of stage %d falls" % n)
 
@@ -377,7 +383,7 @@ func _pressure() -> void:
 		for d in [1, 6, 11, 16]:
 			g.day = d
 			waves.append(g.raid_force())
-		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [3, 5, 7, 9], [3, 6, 9, 12], [3, 6, 9, 12], [3, 5, 7, 9]][n], "raids grow with the days in stage %d" % n)
+		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [2, 4, 6, 8], [2, 4, 6, 8], [3, 6, 9, 12], [3, 5, 7, 9]][n], "raids grow with the days in stage %d" % n)
 	for s in 20:
 		g.start(s)
 		for p in plots(g, FARM).slice(0, 5):
@@ -708,17 +714,32 @@ func _town(g: Game, careful: bool) -> bool:
 			return true
 	if g.dwarves == 0:
 		g.train_dwarf()
-	var want := {MINE: 1, BARRACKS: 2 + int(g.lair_locks() <= 4 and g.room() == 0), TOWER: 0 if g.stage < 3 else 2, MAGE: int(g.stage in [4, 5])}
+	var want := {MINE: 1, BARRACKS: 2 + int(g.lair_locks() <= 4 and g.room() == 0), TOWER: 0 if g.stage < 5 else 2, MAGE: int(g.stage in [4, 5])}
 	for kind in want:
 		if g.count(kind) < want[kind] and not plots(g, kind).is_empty() and g.build(plots(g, kind)[0], kind):
 			return true
 	return false
 
+## สร้างหอจอมเวทให้ช่องนี้อยู่ในเขต
+func _bless(g: Game, p: Vector2i) -> bool:
+	if g.blessed(p):
+		return false
+	var near := plots(g, MAGE).filter(func(q: Vector2i): return maxi(absi(p.x - q.x), absi(p.y - q.y)) <= Game.MAGE_RANGE)
+	return not near.is_empty() and g.build(near[0], MAGE)
+
+## ของเฉพาะด่าน: กับดักบนรอยเท้า และหอกันหมอกเมื่อจะเสียหลายช่อง
+func _guard(g: Game) -> bool:
+	if g.trail and g.days_to_thief() <= 1 and not g.trail.any(func(p: Vector2i): return g.board.at(p).building == TRAP):
+		var spots := g.trail.filter(func(p: Vector2i): return g.can_build(p, TRAP))
+		if not spots.is_empty() and g.build(spots[-1], TRAP):
+			return true
+	return g.creep.size() > 4 and g.count(MAGE) < 3 and _bless(g, g.creep[0])
+
 ## รับคนที่ชนะทางจนพลังทั้งค่ายถึงเป้า เหลืออาหารไว้ให้กองที่จะออกไป
-func _recruit(g: Game, kind: int, force: int) -> void:
-	var each := g.worth(kind)
-	while g.might(Vector2i(g.soldiers, g.dwarves), kind) < force:
-		var party := g.crew(kind, force)
+func _recruit(g: Game, kind: int, force: int, at := Game.NOWHERE) -> void:
+	var each := g.worth(kind, at)
+	while g.might(Vector2i(g.soldiers, g.dwarves), kind, at) < force:
+		var party := g.crew(kind, force, at)
 		var left := g.stock.x - party.x - party.y - 1
 		if not (each.y > each.x and left >= Game.DWARF_COST.x and g.train_dwarf()) and not (left >= g.hire_cost().x and (each.x >= 10 or g.dwarves > 0) and g.hire()):
 			return
@@ -917,9 +938,69 @@ func _bandits() -> void:
 	g.stock = Vector3i(9, 9, 9)
 	g.points = 3
 	check(g.build(plots(g, TOWER)[0], TOWER) and g.raid_force() == force - 1, "a tower holds one monster")
+	g.stock = Vector3i(9, 9, 9)
+	for i in 2:
+		g.build(plots(g, TOWER)[0], TOWER)
+	check(g.count(TOWER) == 3 and g.raid_force() == force - force / 2, "towers never hold more than half")
 	for c in g.board.cells:
 		c.damaged = c.building == TOWER
 	check(g.raid_force() == force, "a damaged tower does not help")
+
+## ด่าน 3: รอยเท้าบอกทาง กับดักจับโจร ไม่มีกับดักของหาย
+func _thieves() -> void:
+	var g := Game.new()
+	for s in 30:
+		g.start(s, 3)
+		check(not g.trail.is_empty() and g.board.neighbors(Board.CAMP).has(g.trail[-1]) and g.board.neighbors(g.trail[0]).any(func(n: Vector2i): return not g.board.at(n).opened), "the trail runs from the fog to the camp")
+		check(range(g.trail.size() - 1).all(func(i: int): return g.board.neighbors(g.trail[i]).has(g.trail[i + 1])) and g.trail.any(func(p: Vector2i): return g.can_build(p, TRAP)), "the trail is walkable and can be trapped")
+	g.day = Game.THIEF_EVERY
+	g.stock = Vector3i(9, 8, 2)
+	g.keep()
+	var back := Game.new()
+	check(back.recall() and back.trail == g.trail, "footprints survive a save")
+	g.forget()
+	g.end_day()
+	check(not g.report.caught and g.report.taken == Vector3i(ceili((9 + g.report.got.x - g.report.eaten) / float(Game.THIEF_SHARE)), 2, 1) and g.trail, "thieves take a quarter and a new trail appears")
+	g.day = Game.THIEF_EVERY
+	g.stock = Vector3i(5, 5, 0)
+	var spot: Vector2i = g.trail.filter(func(p: Vector2i): return g.can_build(p, TRAP))[0]
+	g.points = 3
+	check(g.build(spot, TRAP), "trap set")
+	var wood := g.stock.y
+	g.end_day()
+	check(g.report.caught and g.report.taken == Vector3i.ZERO and g.stock.y >= wood and g.stock.z == Game.CAUGHT.z and g.board.at(spot).building == CellData.Building.NONE, "a trap catches them once")
+	check(g.jailed == 1 and g.raid_force() == Game.STAGES[3].raid.x - 1, "a caught thief means one raider less")
+	for p in of_kind(g, CellData.Nest.BANDIT):
+		g.board.clear_nest(p)
+	check(g._next_trail().is_empty(), "no bandits, no thieves")
+	g.start(3, 1)
+	check(g.trail.is_empty() and g.creep.is_empty(), "only their own stages")
+
+## ด่าน 4: หมอกกลืนเฉพาะช่องที่เตือน เว้นเขตหอจอมเวท
+func _creeping() -> void:
+	var g := Game.new()
+	g.start(4, 4)
+	for p in closed_safe(g).slice(0, 60):
+		g.board.open(p)
+	g.creep = g._next_creep()
+	check(g.creep.size() == Game.CREEP_LEAST + 6 and g.creep.all(func(p: Vector2i): return g.board.at(p).opened), "fog aims at open land only")
+	g.day = Game.CREEP_EVERY
+	var aimed := g.creep.duplicate()
+	g.end_day()
+	check(g.report.crept == aimed.size() and aimed.all(func(p: Vector2i): return not g.board.at(p).opened and g.board.at(p).scouted), "cursed fog swallows what it showed")
+	g.day = Game.CREEP_EVERY
+	aimed = g.creep.duplicate()
+	var c := g.board.at(aimed[0])
+	c.opened = true
+	c.building = MAGE
+	c.cell = aimed[0]
+	c.front = aimed[0]
+	var safe := aimed.filter(g.blessed)
+	g.end_day()
+	check(safe.size() > 1 and safe.all(func(p: Vector2i): return g.board.at(p).opened) and g.report.crept == aimed.size() - safe.size(), "a mage tower holds the fog back")
+	for p in of_kind(g, CellData.Nest.CURSED):
+		g.board.clear_nest(p)
+	check(g._next_creep().is_empty(), "no cursed nests, no fog")
 
 func _cursed() -> void:
 	var g := Game.new()
@@ -930,7 +1011,10 @@ func _cursed() -> void:
 	g.stock = Vector3i(30, 30, 30)
 	g.soldiers = 6
 	check(g.might(Vector2i(6, 0), CellData.Nest.CURSED) == 30, "cursed knights halve an army without a mage tower")
-	check(g.build(plots(g, MAGE)[0], MAGE) and g.lanterns == 4, "mage tower gives a lantern")
+	var far := Vector2i(Board.SIZE - 1 if p.x < 6 else 0, Board.SIZE - 1 if p.y < 6 else 0)
+	check(not g.blessed(p), "no tower, no blessing")
+	check(_bless(g, p) and g.lanterns == 4 and g.might(Vector2i(6, 0), CellData.Nest.CURSED, p) == 60, "a mage tower gives a lantern and lifts the curse nearby")
+	check(not g.blessed(far) and g.might(Vector2i(6, 0), CellData.Nest.CURSED, far) == 30, "but not far away")
 	_luck(g, true)
 	g.raid(p)
 	check(not g.board.at(p).nest and g.soldiers == 7, "a freed knight joins")
@@ -1000,7 +1084,9 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	# หน้าบอสบอกแรงสองฝั่ง ใกล้ประตูเปิดทุกคนจึงเริ่มสะสมทหาร
 	if not g.board.boss and g.lair_locks() <= 2:
 		var kind: int = Game.BOSSES[g.stage].kind
-		_recruit(g, kind, g.foe() - g.towers())
+		if kind == CellData.Nest.CURSED and _bless(g, g.board.lair()):
+			return
+		_recruit(g, kind, g.foe() - g.towers(), g.board.lair())
 		if g.can_slay():
 			var party := _paid(g, g.boss_crew())
 			var lack := g.foe() - g.power(party)
@@ -1010,6 +1096,8 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 			return
 		if g.capacity().x < 18 and not plots(g, STOREHOUSE).is_empty() and g.build(plots(g, STOREHOUSE)[0], STOREHOUSE):
 			return
+	if careful and _guard(g):
+		return
 	if g.stage >= 2 and _town(g, careful):
 		return
 	if g.over():
@@ -1042,10 +1130,12 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	for p in goals:
 		var kind := g.worst(p)
 		var force := g.camp_force(p)
+		if careful and kind == CellData.Nest.CURSED and p == goals[0] and _bless(g, p):
+			return
 		if careful and p == goals[0]:
-			_recruit(g, kind, force)
-		var party := g.crew(kind, force)
-		if careful and g.might(party, kind) < force or not g.can_pay(g.raid_cost(party)):
+			_recruit(g, kind, force, p)
+		var party := g.crew(kind, force, p)
+		if careful and g.might(party, kind, p) < force or not g.can_pay(g.raid_cost(party)):
 			continue
 		if not g.board.at(p).flagged:
 			g.board.toggle_flag(p)

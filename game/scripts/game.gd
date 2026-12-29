@@ -18,6 +18,7 @@ const BUILD_COST := {
 	CellData.Building.MAGE: Vector3i(0, 4, 3),
 	CellData.Building.STOREHOUSE: Vector3i(0, 4, 0),
 	CellData.Building.BONFIRE: Vector3i(0, 2, 0),   # ไม่ใช้เทียน
+	CellData.Building.TRAP: Vector3i(0, 1, 0),
 }
 const FARM_TOP := 5                   # ฟาร์มแพงขึ้นหลังละ 1 ไม้ แต่ไม่เกินเท่านี้
 const BUILD_ON := {
@@ -40,6 +41,7 @@ const WHERE := {
 	CellData.Building.MAGE: "หอจอมเวทสร้างบนที่ว่าง ไม่ใช่ภูเขา",
 	CellData.Building.STOREHOUSE: "คลังสร้างบนที่ว่าง ไม่ใช่ภูเขา",
 	CellData.Building.BONFIRE: "กองไฟก่อบนที่ว่าง ไม่ใช่ภูเขา",
+	CellData.Building.TRAP: "กับดักวางบนที่ว่าง ไม่ใช่ภูเขา",
 }
 const FROZEN := "ตัวเลขอยู่ใต้น้ำแข็ง ก่อกองไฟใกล้ ๆ ให้ละลาย"
 const CHEST := Vector3i(4, 4, 0)
@@ -51,9 +53,9 @@ const STAGES := [
 	{},
 	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "raid": Vector2i(2, 1), "nests": {CellData.Nest.BOSS: 1}},
 	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2), "nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 8}},
-	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(3, 2),
+	{"name": "ดงโจร", "thieves": true, "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
-	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(3, 3),
+	{"name": "อัศวินต้องสาป", "creep": true, "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
 	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(3, 3),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
@@ -79,7 +81,7 @@ const WORTH := {
 	CellData.Nest.GOBLIN: Vector2i(10, 10),
 	CellData.Nest.SKELETON: Vector2i(5, 20),
 	CellData.Nest.BANDIT: Vector2i(10, 5),
-	CellData.Nest.CURSED: Vector2i(5, 5),   # มีหอจอมเวทแล้วเท่ากับก็อบลิน
+	CellData.Nest.CURSED: Vector2i(5, 5),   # ฐานอยู่ในเขตหอจอมเวทแล้วเท่ากับก็อบลิน
 	CellData.Nest.WOLF: Vector2i(10, 5),
 	CellData.Nest.TROLL: Vector2i(5, 15),
 	CellData.Nest.WITCH: Vector2i(5, 5),    # มีกองไฟครบ WITCH_FIRES แล้วเท่ากับก็อบลิน
@@ -97,6 +99,12 @@ const STOLEN := Vector3i(3, 3, 0)     # เผลอเปิดโดนโจ�
 const DRAGON_HP: int = BOSSES[5].power
 const FIRE_EVERY := 3                 # มังกรพ่นไฟทุกกี่วัน
 const SEALS := 3
+const THIEF_EVERY := 3                # ด่าน 3 โจรย่องมาขโมยของทุกกี่คืน
+const THIEF_SHARE := 4                # ขโมยหนึ่งในกี่ส่วนของที่มี
+const CAUGHT := Vector3i(4, 2, 1)     # ของที่ยึดได้เมื่อโจรติดกับดัก
+const CREEP_EVERY := 3                # ด่าน 4 หมอกคำสาปไหลกลับทุกกี่คืน
+const CREEP_LEAST := 2                # หมอกกลืนกี่ช่อง บวก 1 ต่อฐานต้องสาปที่เหลือ
+const MAGE_RANGE := 3                 # หอจอมเวทล้างคำสาปและกันหมอกได้ไกลกี่ช่อง
 const DWARF_COST := Vector3i(3, 0, 2)
 const CAMP_BEDS := 4                  # แคมป์รับคนได้เท่านี้
 const BARRACKS_BEDS := 4              # ค่ายทหารหนึ่งหลังรับเพิ่มเท่านี้
@@ -164,6 +172,9 @@ var repelled := false  # ตีฐานล่าสุดแล้วไม่�
 var stolen := Vector3i.ZERO   # ของที่โจรเพิ่งขโมยไป
 var dragon := 0        # แรงมังกรที่เหลือ
 var fire_at := Vector2i(-1, -1)   # กลางพื้นที่ 3x3 ที่มังกรจะพ่นไฟ
+var trail: Array[Vector2i] = []   # ช่องที่โจรจะย่องผ่าน จากหมอกมาถึงข้างแคมป์
+var jailed := 0         # โจรที่จับได้ตั้งแต่วันบุกครั้งก่อน วันบุกครั้งหน้าน้อยลงเท่านี้
+var creep: Array[Vector2i] = []   # ช่องที่หมอกคำสาปจะกลืน
 var duel := {}         # ผลการสู้มังกรครั้งล่าสุด
 var stock := Vector3i.ZERO
 var spilled := Vector3i.ZERO   # ของที่เพิ่งได้แต่คลังเต็ม เก็บไม่ลง
@@ -196,6 +207,9 @@ func start(new_seed: int, new_stage := 1) -> void:
 	dragon = DRAGON_HP if board.boss else 0
 	fire_at = _next_fire() if board.boss else Vector2i(-1, -1)
 	event = {}
+	jailed = 0
+	trail = _next_trail()
+	creep = _next_creep()
 	cards = []
 	offer = []
 	event_chance = EVENT_CHANCE
@@ -245,7 +259,7 @@ func _knew(p: Vector2i) -> String:
 ## บันทึกรอบที่เล่นค้าง ใช้ค่าสุ่มต่อจากเดิม ปิดแล้วเปิดใหม่จึงเปลี่ยนโชคไม่ได้
 const SAVE := "user://run.save"
 const SAVE_VERSION := 2   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
-const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds", "cards", "offer"]
+const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds", "cards", "offer", "trail", "creep", "jailed"]
 const KEPT_BOARD := ["seed_value", "boss"]
 const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
 	"scouted", "monsters", "damaged", "number", "rich"]
@@ -392,7 +406,8 @@ func days_to_raid() -> int:
 func raid_force() -> int:
 	var wave := (day + days_to_raid()) / RAID_EVERY - 1
 	var raid: Vector2i = STAGES[stage].raid
-	return maxi(0, raid.x + maxi(raid.y * wave, cleared() / RAID_PER) - working(CellData.Building.TOWER) - guarded())
+	var force := raid.x + maxi(raid.y * wave, cleared() / RAID_PER)
+	return maxi(0, force - mini(working(CellData.Building.TOWER) + jailed, force / 2) - guarded())   # หอและโจรที่จับได้ ลดได้ไม่เกินครึ่ง วันบุกจึงต้องมีทหาร
 
 ## รูปแทนศัตรูที่บุก แดนน้ำแข็งไม่มีก็อบลิน
 func raider() -> String:
@@ -574,16 +589,20 @@ func _known_safe(p: Vector2i) -> bool:
 func raid_cost(party: Vector2i) -> Vector3i:
 	return Vector3i((party.x + party.y) * MARCH_COST * (1 + raids_today), 0, 0)
 
-## พลังต่อคน (ทหาร, คนแคระ) เมื่อเจอศัตรูชนิดนี้
-func worth(kind: int) -> Vector2i:
-	if kind == CellData.Nest.CURSED and working(CellData.Building.MAGE) > 0:
+## ช่องนี้อยู่ในเขตหอจอมเวทไหม
+func blessed(p: Vector2i) -> bool:
+	return p != NOWHERE and board.cells.any(func(c: CellData): return c.building == CellData.Building.MAGE and not c.damaged and maxi(absi(p.x - c.cell.x), absi(p.y - c.cell.y)) <= MAGE_RANGE)
+
+## พลังต่อคน (ทหาร, คนแคระ) เมื่อเจอศัตรูชนิดนี้ที่ช่องนี้
+func worth(kind: int, at := NOWHERE) -> Vector2i:
+	if kind == CellData.Nest.CURSED and blessed(at):
 		kind = CellData.Nest.GOBLIN
 	if kind == CellData.Nest.WITCH and working(CellData.Building.BONFIRE) >= WITCH_FIRES:
 		kind = CellData.Nest.GOBLIN
 	return WORTH.get(kind, WORTH[CellData.Nest.GOBLIN]) + Vector2i.ONE * (5 if "veteran" in cards else 0)
 
-func might(party: Vector2i, kind: int) -> int:
-	var each := worth(kind)
+func might(party: Vector2i, kind: int, at := NOWHERE) -> int:
+	var each := worth(kind, at)
 	return party.x * each.x + party.y * each.y
 
 ## พลังของรังที่ช่องนี้ ดูจากระยะอย่างเดียว ธงผิดช่องจึงไม่บอกใบ้
@@ -616,18 +635,18 @@ func worst(p: Vector2i) -> int:
 	var out: int = CellData.Nest.GOBLIN
 	var most := -1
 	for k in suspects(p):
-		var party := crew(k, camp_force(p))
-		var need := party.x + party.y + (100 if might(party, k) < camp_force(p) else 0)
+		var party := crew(k, camp_force(p), p)
+		var need := party.x + party.y + (100 if might(party, k, p) < camp_force(p) else 0)
 		if need > most:
 			most = need
 			out = k
 	return out
 
 ## กองที่เล็กที่สุดที่ชนะศัตรูนี้ได้ ใช้คนที่ได้เปรียบก่อน ถ้าไม่มีทางพอคือไปทุกคน
-func crew(kind: int, force: int) -> Vector2i:
-	var each := worth(kind)
+func crew(kind: int, force: int, at := NOWHERE) -> Vector2i:
+	var each := worth(kind, at)
 	var party := Vector2i.ZERO
-	while (party == Vector2i.ZERO or might(party, kind) < force) and party.x + party.y < army():   # อย่างน้อย 1 คนเสมอ
+	while (party == Vector2i.ZERO or might(party, kind, at) < force) and party.x + party.y < army():   # อย่างน้อย 1 คนเสมอ
 		if party.y < dwarves and (each.y > each.x or party.x == soldiers):
 			party.y += 1
 		else:
@@ -635,13 +654,13 @@ func crew(kind: int, force: int) -> Vector2i:
 	return party
 
 ## ตีรังที่มีพลังเท่านี้แล้วจะเสียกี่คนแน่ ๆ (0 = ตีแตก) คนสุดท้ายหนีกลับมาได้เสมอ
-func raid_toll(party: Vector2i, kind: int, force: int) -> int:
-	var short := force - might(party, kind)
+func raid_toll(party: Vector2i, kind: int, force: int, at := NOWHERE) -> int:
+	var short := force - might(party, kind, at)
 	return 0 if short <= 0 else clampi(ceili(short / (2.0 * MIGHT)), 1, mini(party.x + party.y, army() - 1)) if army() > 1 else 0
 
 ## โอกาสเสีย 1 คนทั้งที่ตีแตก
-func raid_risk(party: Vector2i, kind: int, force: int) -> float:
-	return STRONG_RISK if might(party, kind) >= force * 2 else STRIKE_RISK
+func raid_risk(party: Vector2i, kind: int, force: int, at := NOWHERE) -> float:
+	return STRONG_RISK if might(party, kind, at) >= force * 2 else STRIKE_RISK
 
 func _fits(party: Vector2i) -> bool:
 	return party.x >= 0 and party.y >= 0 and party.x + party.y > 0 and party.x <= soldiers and party.y <= dwarves
@@ -674,13 +693,14 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 			message = "ช่องนี้ปลอดภัย กดกล้องแล้วเปิดได้เลย"
 		return newly
 	if party == Vector2i.ZERO:
-		party = crew(worst(p), camp_force(p))
+		party = crew(worst(p), camp_force(p), p)
 	if not _fits(party):
 		return newly
 	var knew := _knew(p)
 	var kind := board.at(p).kind if board.at(p).nest else -1
 	var force := camp_force(p)
-	var ours := might(party, kind)
+	var ours := might(party, kind, p)
+	var risk := raid_risk(party, kind, force, p)   # คิดก่อนฐานหาย
 	var joined := 0
 	if not _pay_work(raid_cost(party), raid_free()):
 		return newly
@@ -688,7 +708,7 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 	if kind >= 0 and ours < force:
 		repelled = true
 		board.reveal_nest(p)
-		_fall(raid_toll(party, kind, force), party)
+		_fall(raid_toll(party, kind, force, p), party)
 	elif board.at(p).nest:
 		_gain(loot(p))
 		if board.at(p).kind == CellData.Nest.CURSED:
@@ -701,7 +721,7 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 		if "captive" in cards and room() > 0:
 			soldiers += 1
 			joined = 1
-		if army() > 1 and luck.randf() < raid_risk(party, kind, force):   # คนสุดท้ายไม่ล้มเพราะโชค
+		if army() > 1 and luck.randf() < risk:   # คนสุดท้ายไม่ล้มเพราะโชค
 			_fall(1, party)
 	else:
 		board.at(p).flagged = false
@@ -848,7 +868,7 @@ func _finish_day(found := Vector3i.ZERO) -> void:
 	var eaten := mini(upkeep(), stock.x + got.x)   # ทหารกินก่อน ที่เหลือจึงเข้าคลัง
 	stock.x -= eaten
 	_gain(got)
-	report = {"found": found, "got": got, "eaten": eaten, "raid": -1, "lost": 0, "soldiers": army(), "dwarves": dwarves, "broken": [], "spilled": spilled}
+	report = {"found": found, "got": got, "eaten": eaten, "raid": -1, "lost": 0, "soldiers": army(), "dwarves": dwarves, "broken": [], "spilled": spilled, "caught": false, "taken": Vector3i.ZERO, "crept": 0}
 	if days_to_raid() == 0:   # คืนบุกรังไม่โต จำนวนมอนจึงตรงกับที่เตือนไว้
 		_night_raid()
 	else:
@@ -857,15 +877,23 @@ func _finish_day(found := Vector3i.ZERO) -> void:
 				if c.nest:
 					c.monsters = mini(c.monsters + 1, NEST_FULL)
 		_sally()
+	if not over() and trail and days_to_thief() == 0:
+		_thieves()
+	if not over() and creep and days_to_creep() == 0:
+		_creep()
 	report.burned = board.boss and not over() and days_to_fire() == 0
 	if report.burned:
 		_burn()
 	_note("night", {"got": _list(got), "eaten": eaten, "spilled": _list(spilled), "raid": report.raid, "had": report.soldiers,
-		"lost": report.lost, "broken": report.broken.size(), "burned": report.burned, "nests": board.nests_left(), "scavenged": found != Vector3i.ZERO})
+		"lost": report.lost, "broken": report.broken.size(), "burned": report.burned, "caught": report.caught, "taken": _list(report.taken), "crept": report.crept, "nests": board.nests_left(), "scavenged": found != Vector3i.ZERO})
 	day += 1
 	points = daily()
 	lanterns += int("eternal" in cards)
 	raids_today = 0
+	if trail.is_empty():   # ยังไม่มีทางให้โจรเดิน หรือเพิ่งมาไป
+		trail = _next_trail()
+	if creep.is_empty():
+		creep = _next_creep()
 
 func days_to_fire() -> int:
 	return posmod(-day, FIRE_EVERY)
@@ -883,19 +911,98 @@ func _next_fire() -> Vector2i:
 	var from := any if open.is_empty() else open
 	return from[luck.randi_range(0, from.size() - 1)]
 
+func days_to_thief() -> int:
+	return posmod(-day, THIEF_EVERY)
+
+func days_to_creep() -> int:
+	return posmod(-day, CREEP_EVERY)
+
+## ทางที่โจรจะย่องมา: จากขอบหมอกผ่านช่องว่างที่เปิดแล้วถึงข้างแคมป์ ฐานโจรหมดแล้วไม่มีใครมา
+func _next_trail() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not STAGES[stage].get("thieves", false) or not board.cells.any(func(c: CellData): return c.nest and c.kind == CellData.Nest.BANDIT):
+		return out
+	var from := {Board.CAMP: Board.CAMP}
+	var next: Array[Vector2i] = [Board.CAMP]
+	var doors: Array[Vector2i] = []
+	while not next.is_empty():
+		var p: Vector2i = next.pop_front()
+		if p != Board.CAMP and board.neighbors(p).any(func(n: Vector2i): return not board.at(n).opened):
+			doors.append(p)
+		for n in board.neighbors(p):
+			var c := board.at(n)
+			if not from.has(n) and c.opened and c.terrain != CellData.Terrain.HILL and c.building in [CellData.Building.NONE, CellData.Building.TRAP]:
+				from[n] = p
+				next.append(n)
+	if doors.is_empty():
+		return out
+	var at := doors[luck.randi_range(doors.size() / 2, doors.size() - 1)]   # ครึ่งที่ไกลแคมป์ ทางจึงยาวพอให้เลือกที่วาง
+	while at != Board.CAMP:
+		out.append(at)
+		at = from[at]
+	return out
+
+## โจรเดินตามรอยเท้า เจอกับดักโดนจับ ไม่เจอขโมยของ
+func _thieves() -> void:
+	for p in trail:
+		if board.at(p).building == CellData.Building.TRAP:
+			board.at(p).building = CellData.Building.NONE
+			report.caught = true
+			jailed += 1
+			_gain(CAUGHT)
+			break
+	if not report.caught:
+		report.taken = Vector3i(ceili(stock.x / float(THIEF_SHARE)), ceili(stock.y / float(THIEF_SHARE)), ceili(stock.z / float(THIEF_SHARE)))
+		stock -= report.taken
+	trail = []
+
+## หมอกคำสาปไหลจากขอบหมอกเป็นหย่อม เลือกจากช่องที่เปิดแล้วเท่านั้น จึงไม่บอกใบ้ที่ตั้งฐาน
+func _next_creep() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var cursed := board.cells.filter(func(c: CellData): return c.nest and c.kind == CellData.Nest.CURSED).size()
+	if not STAGES[stage].get("creep", false) or cursed == 0:
+		return out
+	var edge: Array[Vector2i] = []
+	for i in board.cells.size():
+		var p := Vector2i(i % Board.SIZE, i / Board.SIZE)
+		if board.cells[i].opened and maxi(absi(p.x - Board.CAMP.x), absi(p.y - Board.CAMP.y)) > 1 and not blessed(p):
+			out.append(p)
+			if board.neighbors(p).any(func(n: Vector2i): return not board.at(n).opened):
+				edge.append(p)
+	if edge.is_empty():
+		out.clear()
+		return out
+	var from := edge[luck.randi_range(0, edge.size() - 1)]
+	out.sort_custom(func(a: Vector2i, b: Vector2i):
+		var x := (a - from).length_squared()
+		var y := (b - from).length_squared()
+		return x < y or x == y and a < b)
+	return out.slice(0, CREEP_LEAST + cursed)
+
+## หมอกคำสาปกลืนช่องที่เตือนไว้ เว้นช่องที่มีหอจอมเวทคุ้มครอง
+func _creep() -> void:
+	for p in creep:
+		if not blessed(p):
+			_swallow(p)
+			report.crept += 1
+	creep = []
+
 func in_fire(p: Vector2i) -> bool:
 	return board.boss and maxi(absi(p.x - fire_at.x), absi(p.y - fire_at.y)) <= 1
 
 ## ไฟมังกร: ตึกเสียหาย ที่ว่างหมอกกลับมา แต่ยังจำได้ว่าปลอดภัย
 func _burn() -> void:
 	for q in board.neighbors(fire_at) + [fire_at]:
-		var c := board.at(q)
-		if c.building != CellData.Building.NONE:
-			_damage(q)
-		elif c.opened:
-			c.opened = false
-			c.scouted = true
+		_swallow(q)
 	fire_at = _next_fire()
+
+func _swallow(p: Vector2i) -> void:
+	var c := board.at(p)
+	if c.building != CellData.Building.NONE:
+		_damage(p)
+	elif c.opened:
+		c.opened = false
+		c.scouted = true
 
 func can_slay() -> bool:
 	if over():
@@ -915,14 +1022,14 @@ func cleared() -> int:
 
 ## กองที่พอดีสำหรับบอส หอช่วยยิงโดยไม่ต้องเดินไป
 func boss_crew() -> Vector2i:
-	return crew(BOSSES[stage].kind, foe() - towers())
+	return crew(BOSSES[stage].kind, foe() - towers(), board.lair())
 
 func towers() -> int:
 	return working(CellData.Building.TOWER) * MIGHT
 
 ## พลังที่ใช้สู้บอส ถ้าส่งกองนี้
 func power(party: Vector2i) -> int:
-	return might(party, BOSSES[stage].kind) + towers()
+	return might(party, BOSSES[stage].kind, board.lair()) + towers()
 
 func slay_cost(party: Vector2i) -> Vector3i:
 	return Vector3i((party.x + party.y) * MARCH_COST, 0, 0)
@@ -965,6 +1072,7 @@ func _night_raid() -> void:
 	var force := raid_force()
 	report.raid = force
 	report.lost = raid_loss()
+	jailed = 0
 	if force > army():   # มอนเกินทหาร ทะลวงเข้าไปพังตึก
 		for p in _nests_beside_buildings():
 			_damage_beside(p)
@@ -992,7 +1100,7 @@ func _damage_beside(p: Vector2i) -> void:
 func _damage(p: Vector2i) -> void:
 	if not board.at(p).damaged:
 		report.broken.append(board.at(p).building)
-	if board.at(p).building == CellData.Building.BONFIRE:   # ไฟดับไปเลย ก่อใหม่ถูกกว่าซ่อม
+	if board.at(p).building in [CellData.Building.BONFIRE, CellData.Building.TRAP]:   # หายไปเลย ทำใหม่ถูกกว่าซ่อม
 		board.at(p).building = CellData.Building.NONE
 		return
 	for c in board.cells:
