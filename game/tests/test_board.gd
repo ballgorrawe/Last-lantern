@@ -62,6 +62,11 @@ func _init() -> void:
 			if v.cell_at(v.top_of(p) + Vector2(0, BoardView.HALF_H)) != p:
 				fails += 1
 	v.free()
+	for scene in Story.TALES:
+		for i in Story.TALES[scene].size():
+			if not ResourceLoader.exists("res://assets/audio/voice/%s_%d.wav" % [scene, i]):
+				print("no voice for ", scene, " line ", i)
+				fails += 1
 	print("FAILS=", fails)
 	quit(1 if fails else 0)
 

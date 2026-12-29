@@ -102,7 +102,7 @@ func _open(full_backdrop: bool, on_back: Callable) -> VBoxContainer:
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(page)
 	page.modulate.a = 0.0
-	create_tween().tween_property(page, "modulate:a", 1.0, 0.2)
+	page.create_tween().tween_property(page, "modulate:a", 1.0, 0.2)
 	return _column(page, 3)
 
 func _column(parent: Node, gap: int) -> VBoxContainer:
