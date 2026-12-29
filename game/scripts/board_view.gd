@@ -35,6 +35,7 @@ var clock := 0.0
 var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
 var clash_kind := CellData.Nest.GOBLIN
 var fire := Vector2i(-1, -1)         # กลางพื้นที่ที่มังกรจะพ่นไฟ
+var boss_text := ""
 var fire_text := ""
 var held := false       # กดเมาส์ซ้ายค้างอยู่บนกระดาน
 var dragged := false
@@ -48,6 +49,10 @@ func _ready() -> void:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	tex["flag"] = load("res://assets/buildings/flag.png")
 	tex["fire"] = load("res://assets/buildings/fire.png")
+	for n in ["farmer", "lumberjack", "guard"]:
+		tex[n] = load("res://assets/characters/%s.png" % n)
+	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "lair"]:
+		tex[n] = load("res://assets/buildings/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
 	for n in ["goblin", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
@@ -61,7 +66,10 @@ const BUILDINGS := {CellData.Building.FARM: "farm", CellData.Building.SAWMILL: "
 	CellData.Building.TOWER: "tower", CellData.Building.MAGE: "mage",
 	CellData.Building.STOREHOUSE: "storehouse"}
 const DWELLERS := {CellData.Nest.GOBLIN: "goblin", CellData.Nest.SKELETON: "skeleton",
-	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal"}
+	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal", CellData.Nest.BOSS: "lair"}
+const HOMES := {CellData.Nest.GOBLIN: "nest_goblin", CellData.Nest.SKELETON: "nest_skeleton",
+	CellData.Nest.BANDIT: "nest_bandit", CellData.Nest.CURSED: "nest_cursed"}
+const WORKERS := {CellData.Building.FARM: "farmer", CellData.Building.SAWMILL: "lumberjack"}
 const FADE := 0.35
 const POP := 0.4
 const FLOAT := 1.5
@@ -198,10 +206,12 @@ func _draw_mark(p: Vector2i) -> void:
 	if c.damaged and not c.part():
 		# ไฟดวงเล็กมุมตึก รูปตึกพังจะได้ไม่ถูกบัง
 		_sprite("fire", top_of(p) + Vector2(15 + sin(clock * 9.0), 0), 22, -6)
-		_tag(top_of(p) + Vector2(0, -26), "-%d{logs}" % Game.REPAIR_COST.y, Color("5a3a18"))
+		_tag(top_of(p) + Vector2(0, -26), "-%d{logs}{bolt}" % Game.REPAIR_COST.y, Color("5a3a18"))
 	if c.opened or not c.scouted or board.lost:
 		return
 	if c.nest:
+		if c.kind == CellData.Nest.BOSS:
+			_caption(top_of(p) + Vector2(0, 40), boss_text, 14, Color("ffd36a"))
 		if warn.has(p):
 			_caption(top_of(p) + Vector2(0, 34), "ออกตีคืนนี้!", 12, Color("ffb09a"))
 	else:
@@ -275,6 +285,7 @@ func _draw_cell(p: Vector2i) -> void:
 			_tile(ground, top)
 			if p == Board.CAMP:
 				_sprite("tent", top, 68, 4)
+				_sprite("guard", top + Vector2(28, 0), 42, 3)
 			elif c.building != CellData.Building.NONE and not c.part():
 				var big := c.building == CellData.Building.BARRACKS
 				var size := 128.0 if big else 60.0
@@ -283,13 +294,20 @@ func _draw_cell(p: Vector2i) -> void:
 					size *= t * (1.0 + 0.9 * sin(t * PI))
 				_sprite(BUILDINGS[c.building] + ("_broken" if c.damaged else ""), top, size, 12 if big else 4,
 					Color(0.82, 0.74, 0.72) if c.damaged else Color.WHITE)
+				if WORKERS.has(c.building) and not c.damaged and not pop.has(p):   # คนงานขยับตัวทำงาน
+					_sprite(WORKERS[c.building], top + Vector2(-22, 0), 40, 4 - absf(sin(clock * 2.5 + p.x)) * 2)
 		if reveal.has(p):
 			var k: float = reveal[p] / FADE
 			_fog(c, top, (1.0 - k) * 30.0, k)
 	else:
 		_fog(c, top)
 		if c.scouted and c.nest:
-			_sprite(DWELLERS[c.kind], top, 46, 0)
+			if c.kind == CellData.Nest.BOSS:
+				_sprite("lair", top, 82, 8)
+			else:
+				if HOMES.has(c.kind):
+					_sprite(HOMES[c.kind], top + Vector2(-4, 0), 62, 5)
+				_sprite(DWELLERS[c.kind], top + Vector2(16 if HOMES.has(c.kind) else 0, 0), 32 if HOMES.has(c.kind) else 46, 2)
 		elif c.flagged:
 			_sprite("flag", top, 42, -2)
 	if highlight.has(p):

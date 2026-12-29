@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Terrain { GRASS, FOREST, HILL }
 enum Building { NONE, FARM, SAWMILL, MINE, BARRACKS, TOWER, MAGE, STOREHOUSE }
-enum Nest { GOBLIN, SKELETON, BANDIT, CURSED, SEAL }
+enum Nest { GOBLIN, SKELETON, BANDIT, CURSED, SEAL, BOSS }
 
 var terrain := Terrain.GRASS
 var building := Building.NONE

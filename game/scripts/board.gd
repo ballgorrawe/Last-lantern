@@ -33,8 +33,11 @@ func setup(new_seed: int, kinds := {}) -> void:
 			c.monsters = rng.randi_range(0, 2)
 	if not kinds.is_empty():
 		_place_kinds(kinds)
-		# มีภูเขาข้างกองไฟเสมอ จะได้สร้างเหมืองได้ทุกกระดาน
-		at(neighbors(CAMP).filter(func(p: Vector2i): return at(p).terrain == CellData.Terrain.GRASS)[0]).terrain = CellData.Terrain.HILL
+		# มีภูเขาข้างกองไฟเสมอ จะได้สร้างเหมืองได้ทุกกระดาน (ด่านที่มีแค่บอสไม่มีเหมือง)
+		if kinds.keys() != [CellData.Nest.BOSS]:
+			at(neighbors(CAMP).filter(func(p: Vector2i): return at(p).terrain == CellData.Terrain.GRASS)[0]).terrain = CellData.Terrain.HILL
+		if lair() != Vector2i(-1, -1):
+			reveal_nest(lair())
 
 ## รังพิเศษอยู่ไกลแคมป์ที่สุด ผู้เล่นจึงมีเวลาเตรียมตัวก่อนเจอ (kinds: ชนิดรัง -> จำนวน เรียงจากไกลสุด)
 func _place_kinds(kinds: Dictionary) -> void:
@@ -50,6 +53,13 @@ func _place_kinds(kinds: Dictionary) -> void:
 				spot = maxi(0, far.find_custom(func(p: Vector2i): return seals().all(
 					func(q: Vector2i): return maxi(absi(p.x - q.x), absi(p.y - q.y)) >= 6)))
 			at(far.pop_at(spot)).kind = kind
+
+## รังบอส ผู้เล่นรู้ตำแหน่งตั้งแต่เริ่ม (-1,-1 = ไม่มี)
+func lair() -> Vector2i:
+	for i in cells.size():
+		if cells[i].nest and cells[i].kind == CellData.Nest.BOSS:
+			return Vector2i(i % SIZE, i / SIZE)
+	return Vector2i(-1, -1)
 
 func seals() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []

@@ -156,8 +156,8 @@ func _build_ui() -> void:
 	shop_button.tooltip_text = "ร้านค้า"
 	UiKit.fill(shop_button, [["shop", 38], "ร้านค้า"])
 	UiKit.set_gold(shop_button, true)
-	dragon_button = _button("", Rect2(694, 104, 142, 42), _fight_dragon)
-	dragon_button.tooltip_text = "สู้มังกร"
+	dragon_button = _button("", Rect2(694, 104, 142, 42), menu.ask_boss.bind(_fight_boss))
+	dragon_button.tooltip_text = "สู้บอส"
 	UiKit.set_gold(dragon_button, true)
 	_mode_button(Mode.EXPLORE, Rect2(694, 250, 69, 42))
 	_mode_button(Mode.FLAG, Rect2(767, 250, 69, 42))
@@ -402,14 +402,21 @@ func _on_tapped(p: Vector2i) -> void:
 	if mode == Mode.LANTERN:
 		_light(p)
 		return
+	if p == game.board.lair() and (mode == Mode.EXPLORE or mode == Mode.RAID):
+		menu.ask_boss(_fight_boss)
+		return
 	if game.board.at(p).damaged and (mode == Mode.EXPLORE or mode == Mode.RAID):
+		var today := game.day
 		if game.repair(p):
 			Sound.play("build")
 			view.pop_building(game.board.at(p).front)
-			view.say(p, "ซ่อมแล้ว " + Game.icons(Game.REPAIR_COST, "-"), GOOD)
+			view.say(p, "ซ่อมแล้ว " + Game.icons(Game.REPAIR_COST, "-") + " -1{bolt}", GOOD)
 		else:
 			view.say(p, game.message, BAD)
-		_refresh()
+		if game.day != today:   # ซ่อมใช้แรงสุดท้ายของวัน
+			_day_over(1.0)
+		else:
+			_refresh()
 		return
 	var was_raid := mode == Mode.RAID
 	var was_explore := mode == Mode.EXPLORE
@@ -460,7 +467,7 @@ func _on_tapped(p: Vector2i) -> void:
 	elif game.repelled:
 		view.say(p, Game.NEED_TEXT[game.repelled], BAD)
 	elif was_raid:
-		view.say(p, "ไม่มีรัง! -1{helmet}", BAD)
+		view.say(p, "ไม่มีรังที่นี่ เสียเสบียงเปล่า", BAD)
 	elif was_explore and game.board.at(p).nest:
 		view.say(p, ("โดนโจรขโมย! -1{helmet} " if game.stolen else "โดนรัง! -1{helmet} ") + Game.icons(game.stolen, "-"), BAD)
 	elif was_explore and game.board.at(p).terrain == CellData.Terrain.HILL:
@@ -504,24 +511,28 @@ func _meet(day: int) -> void:
 func _got(all: Vector3i) -> String:
 	return Game.icons(all - game.spilled, "+") + (" คลังเต็ม!" if game.spilled else "")
 
-func _fight_dragon() -> void:
+func _fight_boss() -> void:
 	if busy:
 		return
 	var day := game.day
 	if not game.slay():
+		menu.close()
 		view.say(Board.CAMP, game.message, BAD)
 		return
 	mode = Mode.EXPLORE
 	busy = true
 	_refresh()
 	Sound.play("roar")
-	menu.dragon_fight(func():
+	menu.boss_fight(func():
 		busy = false
 		if game.day != day:
 			_day_over(0.0)
 		elif game.board.won:
-			Sound.play("win")
-			menu.ending()
+			if game.board.boss:
+				Sound.play("win")
+				menu.ending()
+			else:
+				menu.finished()
 		elif game.over():
 			menu.finished()
 		else:
@@ -600,7 +611,9 @@ func _update_hint() -> void:
 	if game.board.cells.is_empty() or not game.board.inside(view.hover) or view.hover == Board.CAMP:
 		return
 	var c := game.board.at(view.hover)
-	if mode == Mode.EXPLORE and not c.opened:
+	if view.hover == game.board.lair():
+		view.hint = "แตะดูบอส"
+	elif mode == Mode.EXPLORE and not c.opened:
 		view.hint = ("{goblin} กด {swords}" if game.can_raid(view.hover) else "{goblin} ยังเดินไปไม่ถึง") if c.scouted and c.nest else "มีธงอยู่" if c.flagged else Game.icons(Game.OPEN_COST[c.terrain], "-")
 	elif mode == Mode.FLAG and not c.opened:
 		view.hint = "เอาธงออก" if c.flagged else "{pennant}"
@@ -614,7 +627,7 @@ func _update_hint() -> void:
 		view.plan = game.footprint(asked, BUILD_KIND[mode])
 		view.hint = "แตะซ้ำ " + _yield_text(BUILD_KIND[mode], c.number)
 	elif c.damaged:
-		view.hint = "แตะเพื่อซ่อม " + Game.icons(Game.REPAIR_COST, "-")
+		view.hint = "แตะเพื่อซ่อม " + Game.icons(Game.REPAIR_COST, "-") + " -1{bolt}"
 	elif BUILD_KIND.has(mode) and game.can_build(view.hover, BUILD_KIND[mode]):
 		view.plan = game.footprint(view.hover, BUILD_KIND[mode])
 		view.hint = _yield_text(BUILD_KIND[mode], c.number)
@@ -812,7 +825,8 @@ func _refresh() -> void:
 	shop_button.disabled = game.over()
 	shop.refresh()
 	dragon_button.visible = game.can_slay() and not placing
-	UiKit.fill(dragon_button, [["dragon", 36], " %d" % Game.SLAY_COST.x, ["bread", 24]])
+	if dragon_button.visible:
+		UiKit.fill(dragon_button, [[Game.BOSSES[game.stage].picture, 36], " %d" % Game.SLAY_COST.x, ["bread", 24]])
 	_bolt(dragon_button)
 	view.fire = game.fire_at if not game.over() else Vector2i(-1, -1)
 	view.fire_text = "คืนนี้พ่นไฟ!" if game.days_to_fire() == 0 else "พ่นไฟอีก %d วัน" % game.days_to_fire()
@@ -827,9 +841,17 @@ func _refresh() -> void:
 		points[i].modulate = Color.WHITE if i < game.points else Color(0.3, 0.25, 0.22, 0.7)
 	view.modulate = Color(1.0, 0.72, 0.68) if game.days_to_raid() == 0 and not game.over() else Color.WHITE   # คืนบุก แมปแดงเตือน
 	day_label.text = "วันที่ %d" % game.day
-	progress.value = progress.max_value - board.nests_left()
+	progress.max_value = Board.NEST_COUNT
+	progress.value = game.cleared()
 	title.text = "รัง %d/%d" % [progress.value, progress.max_value]
 	goal_panel.tooltip_text = "ปราบรังให้หมดคือชนะ"
+	view.boss_text = ""
+	if board.lair() != Game.NOWHERE:
+		progress.max_value = Game.BOSSES[game.stage].power
+		progress.value = game.foe()
+		title.text = "บอส %d" % game.foe()
+		goal_panel.tooltip_text = "ล้มบอสคือชนะ ปราบรัง 1 รัง บอสอ่อนลง 1"
+		view.boss_text = "บอส %d" % game.foe()
 	if board.boss:
 		var seals := board.seals().size()
 		title.text = "ผนึก %d/%d" % [Game.SEALS - seals, Game.SEALS] if seals else "มังกร %d" % game.dragon
@@ -837,7 +859,7 @@ func _refresh() -> void:
 	if board.lost:
 		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
-		speech.text = "มังกรล้มแล้ว เราทำได้!" if board.boss else "ปราบรังครบแล้ว เราทำได้!"
+		speech.text = "%sล้มแล้ว เราทำได้!" % Game.BOSSES[game.stage].name if Game.BOSSES.has(game.stage) else "ปราบรังครบแล้ว เราทำได้!"
 	else:
 		speech.text = Guide.AGAIN if placing and asked != Guide.NOWHERE else guide.speech(BUILD_KIND.get(mode, CellData.Building.NONE), mode == Mode.FLAG, mode == Mode.RAID, mode == Mode.LANTERN)
 	for c in advice:
