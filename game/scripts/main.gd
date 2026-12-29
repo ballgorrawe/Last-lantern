@@ -56,7 +56,7 @@ var end_button: Button
 var zoom := 1.0
 var focus := Vector2.ZERO   # จุดบนกระดานที่อยู่กลางจอ
 var gear: TextureButton
-var danger := PanelContainer.new()   # ใครจะโดนตี เมื่อไร กี่ตัว
+var danger := PanelContainer.new()   # การโจมตีครั้งถัดไป
 var danger_rows := VBoxContainer.new()
 
 func _ready() -> void:
@@ -667,7 +667,7 @@ func _show_lesson() -> void:
 			_place_board()
 	var words: String = lesson[2]
 	if lesson[1] == "raid_day":
-		words = words % [game.next_attack().nights, game.next_attack().monsters]
+		words = words % [game.next_attack().nights, game.next_attack().nights, game.next_attack().monsters]
 	spotlight.point_at(_lesson_rect(lesson[1]), words,
 		"%d/%d" % [guide.at + 1, Guide.LESSON.size()], lesson[0] == "look")
 
@@ -698,7 +698,7 @@ func _cell_rect(p: Vector2i) -> Rect2:
 	var from := view.to_global(top - Vector2(BoardView.HALF_W, 24))   # เผื่อธงที่สูงกว่าช่อง
 	return Rect2(from, view.to_global(top + Vector2(BoardView.HALF_W, BoardView.HALF_H * 2)) - from)
 
-## กล่องเตือนภัย บอกแค่การโจมตีครั้งถัดไป ตึกที่จะโดนมีกรอบแดงบนแมป
+## กล่องเตือนภัย เล่าการโจมตีครั้งถัดไปเป็นภาพ: เมืองหรือตึกที่จะโดน พระจันทร์ดวงละ 1 คืน แล้วมอนที่กำลังมา
 func _show_danger() -> void:
 	for old in danger_rows.get_children():
 		danger_rows.remove_child(old)
@@ -706,16 +706,26 @@ func _show_danger() -> void:
 	var next := game.next_attack()
 	view.threats = next.cells
 	var red := Color("b02a1a")
-	UiKit.label(danger_rows, 15, "เมืองจะถูกโจมตี", Color("7a2a14"))
-	UiKit.picture_row(danger_rows, ["คืนนี้!" if next.nights == 0 else "อีก %d คืน" % next.nights, ["goblin", 26], "%d ตัว" % next.monsters], 18,
-		red if next.nights == 0 else UiKit.INK).alignment = BoxContainer.ALIGNMENT_BEGIN
-	if next.cells:
-		UiKit.label(danger_rows, 13, "ตึกกรอบแดงจะโดน", red)
-	elif game.raid_loss() > 0:
-		UiKit.label(danger_rows, 13, "จ้างทหารเพิ่มอีก %d คน" % (game.safe_army() - game.army()), red)
-	else:
-		UiKit.label(danger_rows, 13, "ทหารพอแล้ว", Color("2f6b1f"))
-	_place(danger, Rect2(8, 48, 184, 92))
+	var story := []
+	for p in next.cells:
+		var what := [Shop.id_of(game.board.at(p).building), 36]
+		if story.size() < 2 and not story.has(what):
+			story.append(what)
+	if story.is_empty():
+		story.append(["tent", 42])
+	if next.nights == 0:
+		story.append("คืนนี้!")
+	for night in next.nights:
+		story.append(["moon", 14])
+	story.append_array([["goblin", 30], str(next.monsters)])
+	UiKit.picture_row(danger_rows, story, 18, red if next.nights == 0 else UiKit.INK)
+	if next.cells.is_empty():   # บุกใหญ่: ทหารที่มี แล้วต้องซื้อเพิ่มที่ร้านอีกกี่คนถึงจะไม่เสียใคร
+		var short := game.safe_army() - game.army()
+		if short > 0:
+			UiKit.picture_row(danger_rows, [["soldier", 30], "%d  " % game.army(), ["shop", 28], "+%d" % short], 18, red)
+		else:
+			UiKit.picture_row(danger_rows, [["soldier", 30], "%d พอแล้ว" % game.army()], 18, Color("2f6b1f"))
+	_place(danger, Rect2(8, 48, 212, 88 if next.cells.is_empty() else 58))
 	danger.visible = not game.over()
 
 ## แตะกล่องเตือนภัย แมปเลื่อนไปตึกที่จะโดนก่อน
