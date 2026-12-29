@@ -19,6 +19,7 @@
 รูปสร้างด้วย Gemini ตรวจเงื่อนไขการใช้งานก่อนนำเกมไปขายหรือเผยแพร่
 
 ## หน้าโหลดและโลโก้
+บนโทรศัพท์แนวตั้ง เกมหมุนเป็นแนวนอนเอง (`sideways` ใน `shell.html` และส่วนแก้ `index.js` ใน `web_version.js`)
 หน้าโหลดบนเว็บคือ `game/art_source/shell.html` (รูปที่ใช้คัดลอกโดย `art_source/web_version.js`) โลโก้และไอคอนสร้างจาก `art_source/logo.gd` ได้ไฟล์ `assets/ui/logo.png` และ `icon.png`
 
 ## โฟลเดอร์เกม

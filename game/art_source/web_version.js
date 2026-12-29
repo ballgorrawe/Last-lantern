@@ -1,12 +1,19 @@
 // ทำให้ลิงก์เล่นขึ้นเวอร์ชันล่าสุดเสมอ รันหลัง export: node art_source/web_version.js <โฟลเดอร์เว็บ>
 const fs = require('fs'), path = require('path'), crypto = require('crypto')
 const dir = process.argv[2], page = path.join(dir, 'index.html')
-const version = crypto.createHash('md5').update(fs.readFileSync(path.join(dir, 'index.pck'))).digest('hex').slice(0, 10)
-let html = fs.readFileSync(page, 'utf8')
-const swap = (from, to) => {
-  if (html.split(from).length !== 2) throw new Error('web page changed, cannot find ' + from)
-  html = html.replace(from, () => to)
+let html = fs.readFileSync(page, 'utf8'), engine = fs.readFileSync(path.join(dir, 'index.js'), 'utf8')
+const change = (text, from, to) => {
+  if (text.split(from).length !== 2) throw new Error('web files changed, cannot find ' + from)
+  return text.replace(from, () => to)
 }
+const swap = (from, to) => { html = change(html, from, to) }
+// โทรศัพท์แนวตั้ง: เกมหมุน 90 องศา (ดู sideways ใน shell.html) ขนาดจอและจุดที่แตะต้องหมุนตาม
+const turned = 'window.sideways&&window.sideways()'
+engine = change(engine, 'width=window.innerWidth*scale;height=window.innerHeight*scale', `width=window.innerWidth*scale;height=window.innerHeight*scale;if(${turned})[width,height]=[height,width]`)
+engine = change(engine, 'computePosition:function(evt,rect){const canvas=GodotConfig.canvas;', `computePosition:function(evt,rect){const canvas=GodotConfig.canvas;if(${turned})return[(evt.clientY-rect.y)*canvas.width/rect.height,(rect.right-evt.clientX)*canvas.height/rect.width];`)
+fs.writeFileSync(path.join(dir, 'index.js'), engine)
+const version = crypto.createHash('md5').update(fs.readFileSync(path.join(dir, 'index.pck'))).update(engine).update(html).digest('hex').slice(0, 10)
+swap('src="index.js"', `src="index.js?v=${version}"`)
 const pack = 'index.pck?v=' + version
 swap('"index.pck":', `"${pack}":`)
 swap('"focusCanvas":true', `"focusCanvas":true,"mainPack":"${pack}"`)
