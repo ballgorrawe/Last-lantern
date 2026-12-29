@@ -70,26 +70,71 @@ save('lose', mix(2.4, [horn(220, 0.5), 0, 1], [horn(196, 0.5), 0.5, 1], [horn(14
     [noise(1.6, () => 0.18, t => Math.sin(Math.PI * t / 1.6)), 0, 1.6]), 0.85);
 }
 
-// เพลง: พิณเดี่ยวโหมดดอเรียน 16 ห้อง วนต่อกันสนิทเพราะหางเสียงไหลกลับไปต้นเพลง
-const BEAT = 60 / 80, BAR = BEAT * 4;
-const song = new Float64Array(Math.round(16 * BAR * RATE));
-const add = (a, at, vol) => a.forEach((x, i) => { song[(i + Math.round(at * RATE)) % song.length] += x * vol; });
+{ // ฟ้าร้องไกล ๆ
+  save('thunder', mix(3.2, [noise(3.2, t => 0.05 + 0.1 * Math.exp(-t * 3), t => Math.min(1, t / 0.05) * Math.exp(-t * 1.3) * (1 + 0.5 * Math.sin(t * 17) * Math.sin(t * 5))), 0, 1], [drum(38, 2), 0.05, 0.25]), 0.7);
+  // เสียงบรรยากาศวนต่อกันสนิท: หางเสียงจางทับหัวเสียง
+  const loop = (a, over) => { const n = a.length - Math.round(over * RATE); return a.slice(0, n).map((x, i) => { const u = Math.min(1, i / (a.length - n)); return x * Math.sqrt(u) + (i < a.length - n ? a[n + i] * Math.sqrt(1 - u) : 0); }); };
+  save('wind', loop(noise(9, t => 0.03 + 0.02 * Math.sin(t * 0.9) + 0.008 * Math.sin(t * 2.3), t => 0.6 + 0.4 * Math.sin(t * 0.8 + 1)), 1), 0.35);
+  let snap = 0;
+  const crack = make(7, () => { if (rand() > 0.9988) snap = 0.4 + 0.6 * Math.abs(rand()); snap *= 0.992; return snap * rand(); });
+  save('fire', loop(mix(7, [noise(7, () => 0.04, () => 1), 0, 0.8], [crack, 0, 0.5]), 1), 0.4);
+}
+
+// เพลง: ช่องละครึ่งจังหวะ จุด = ปล่อยเสียงค้าง วนต่อกันสนิทเพราะหางเสียงไหลกลับไปต้นเพลง
 const HZ = {};
 ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].forEach((n, i) => { for (let o = 1; o < 7; o++) HZ[n + o] = 440 * 2 ** ((i - 9) / 12 + o - 4); });
 const CHORDS = { Dm: ['D2', 'A2', 'D3', 'F3', 'A3'], C: ['C2', 'G2', 'C3', 'E3', 'G3'], F: ['F2', 'C3', 'F3', 'A3', 'C4'],
-  G: ['G2', 'D3', 'G3', 'B3', 'D4'], Am: ['A2', 'E3', 'A3', 'C4', 'E4'] };
-const BARS = 'Dm C Dm Am Dm G F C F C G Dm F Am C Dm'.split(' ');
-// ทำนอง หนึ่งช่อง = ครึ่งจังหวะ จุด = ปล่อยเสียงค้าง
-const TUNE = `A4 . . F4 G4 . A4 . | G4 . E4 . C4 . . . | D4 . F4 . A4 . D5 . | C5 . A4 . E4 . . .
+  G: ['G2', 'D3', 'G3', 'B3', 'D4'], Am: ['A2', 'E3', 'A3', 'C4', 'E4'], Gm: ['G2', 'D3', 'G3', 'A#3', 'D4'], Bb: ['A#1', 'F2', 'A#2', 'D3', 'F3'],
+  Em: ['E2', 'B2', 'E3', 'G3', 'B3'], D: ['D2', 'A2', 'D3', 'F#3', 'A3'], A: ['A2', 'E3', 'A3', 'C#4', 'E4'], Bm: ['B1', 'F#2', 'B2', 'D3', 'F#3'],
+  Eb: ['D#2', 'A#2', 'D#3', 'G3', 'A#3'] };
+const flute = (hz, secs) => make(secs, t => (Math.sin(2 * Math.PI * hz * t + 0.25 * Math.sin(t * 32)) + 0.22 * sin(hz * 2, t) + 0.06 * rand()) * Math.min(1, t / 0.07) * Math.min(1, (secs - t) / 0.18));
+const LEADS = { harp: hz => pluck(hz, 2.2, 0.35), horn: (hz, secs) => horn(hz / 2, secs), flute, bell: hz => bell(hz, 2.6) };
+const tap = noise(0.12, () => 0.35, t => Math.exp(-t * 40));
+// lead = เครื่องที่เล่นทำนอง loud = ดังเท่าไร beat = กลองต่อห้อง (D หนัก t เบา) pick = ลำดับสายพิณ
+function compose(name, { bpm, bars, tune, lead = 'harp', loud = 0.75, beat = '', pick = [1, 2, 3, 2, 1, 2, 3, 2], bright = 0.45 }) {
+  const BEAT = 60 / bpm, BAR = BEAT * 4, song = new Float64Array(Math.round(bars.length * BAR * RATE));
+  const add = (a, at, vol) => a.forEach((x, i) => { song[(i + Math.round(at * RATE)) % song.length] += x * vol; });
+  bars.forEach((c, b) => {
+    const [root, ...rest] = CHORDS[c];
+    add(pluck(HZ[root], 3.4, 0.7), b * BAR, 0.9);
+    pick.forEach((k, i) => { if (i && k) add(pluck(HZ[rest[k]], 1.6, 0.7), b * BAR + i * BEAT / 2 + rand() * 0.008, 0.36); });
+    add(make(BAR * 1.2, t => (sin(HZ[root] * 2, t) + 0.5 * sin(HZ[rest[0]] * 2, t)) * Math.sin(Math.PI * t / (BAR * 1.2)) ** 2), b * BAR, 0.05);
+    const notes = tune[b].trim().split(/\s+/);
+    notes.forEach((n, i) => {
+      if (n === '.') return;
+      let long = 1; while (notes[i + long] === '.') long++;
+      add(LEADS[lead](HZ[n], long * BEAT / 2 + 0.08), b * BAR + i * BEAT / 2 + rand() * 0.01, loud);
+    });
+    [...beat].forEach((d, i) => { if (d !== '.') add(d === 'D' ? drum(58, 0.6) : tap, b * BAR + i * BAR / beat.length, d === 'D' ? 0.7 : 0.5); });
+  });
+  let warm = 0;   // ตัดเสียงแหลมให้นุ่มแบบพิณสายไส้
+  const out = song.map(x => (warm += bright * (x - warm)));
+  const top = out.reduce((m, x) => Math.max(m, Math.abs(x)), 0), mean = Math.sqrt(out.reduce((a, x) => a + x * x, 0) / out.length);
+  save(name, out, Math.min(0.9, top / mean * 0.125));   // ทุกเพลงดังเท่ากัน
+}
+// หน้าแรกและด่าน 1: พิณเดี่ยวโหมดดอเรียน
+compose('music', { bpm: 80, bars: 'Dm C Dm Am Dm G F C F C G Dm F Am C Dm'.split(' '), tune: `A4 . . F4 G4 . A4 . | G4 . E4 . C4 . . . | D4 . F4 . A4 . D5 . | C5 . A4 . E4 . . .
 | A4 . . F4 A4 . D5 . | B4 . A4 . G4 . . . | A4 . C5 . A4 . F4 . | G4 . . E4 C4 . . .
 | C5 . . A4 C5 . F5 . | E5 . D5 . C5 . . . | B4 . D5 . B4 . G4 . | A4 . F4 . D4 . . .
-| F4 . A4 . C5 . A4 . | E4 . A4 . C5 . B4 A4 | G4 . E4 . G4 . E4 . | D4 . . . . . . .`.split('|');
-BARS.forEach((c, b) => {
-  const [root, ...rest] = CHORDS[c];
-  add(pluck(HZ[root], 3.4, 0.7), b * BAR, 0.9);
-  [1, 2, 3, 2, 1, 2, 3, 2].forEach((k, i) => { if (i) add(pluck(HZ[rest[k]], 1.6, 0.7), b * BAR + i * BEAT / 2 + rand() * 0.008, 0.36); });
-  add(make(BAR * 1.2, t => (sin(HZ[root] * 2, t) + 0.5 * sin(HZ[rest[0]] * 2, t)) * Math.sin(Math.PI * t / (BAR * 1.2)) ** 2), b * BAR, 0.05);
-  TUNE[b].trim().split(/\s+/).forEach((n, i) => { if (n !== '.') add(pluck(HZ[n], 2.2, 0.35), b * BAR + i * BEAT / 2 + rand() * 0.01, 0.75); });
-});
-let warm = 0;   // ตัดเสียงแหลมให้นุ่มแบบพิณสายไส้
-save('music', song.map(x => (warm += 0.45 * (x - warm))), 0.8);
+| F4 . A4 . C5 . A4 . | E4 . A4 . C5 . B4 A4 | G4 . E4 . G4 . E4 . | D4 . . . . . . .`.split('|') });
+// ด่าน 2 ค่ายทหาร: จังหวะเดินทัพ แตรนำ
+compose('music_2', { bpm: 92, lead: 'horn', loud: 0.2, beat: 'D..tD.tt', pick: [0, 2, 0, 2, 0, 2, 0, 2], bars: 'Dm Dm Bb C Dm Gm Am Dm F C Gm Am'.split(' '), tune: `D4 . . D4 F4 . A4 . | G4 . F4 . D4 . . . | F4 . . F4 A#4 . D5 . | C5 . . . G4 . . .
+| A4 . . A4 D5 . A4 . | G4 . A#4 . G4 . . . | E4 . A4 . C5 . B4 . | A4 . . . . . . .
+| C5 . . A4 F4 . A4 . | G4 . E4 . C4 . . . | D4 . G4 . A#4 . G4 . | E4 . . . A4 . . .`.split('|') });
+// ด่าน 3 ดงโจร: เร็ว ลับ ๆ ล่อ ๆ
+compose('music_3', { bpm: 116, beat: 'D.t.tDt.', pick: [0, 2, 3, 1, 2, 3, 1, 3], bright: 0.5, bars: 'Am Am G Am F G Em Am Dm Am G Em F G Am Am'.split(' '), tune: `A4 . C5 A4 E5 . D5 C5 | B4 C5 A4 . E4 . . . | G4 . B4 G4 D5 . B4 . | C5 B4 A4 . . . E4 .
+| F4 . A4 F4 C5 . A4 . | B4 . D5 . G4 . B4 . | E4 G4 B4 . G4 . E4 . | A4 . . . . . . .
+| D5 . F5 D5 A4 . D5 . | C5 . E5 C5 A4 . . . | B4 . D5 B4 G4 . B4 . | E4 . G4 . B4 . . .
+| A4 C5 F5 . E5 . C5 . | D5 . B4 . G4 . B4 . | A4 . E5 . C5 B4 A4 . | A4 . . . . . . .`.split('|') });
+// ด่าน 4 คำสาป: ช้า ระฆังลอยอยู่ในโถงร้าง
+compose('music_4', { bpm: 58, lead: 'bell', loud: 0.4, bright: 0.35, pick: [0, 0, 3, 0, 2, 0, 1, 0], bars: 'Em F Em C Em Am F Em'.split(' '), tune: `B4 . . . G4 . . E4 | F4 . . . A4 . C5 . | B4 . . . . . E5 . | D#5 . . . C5 . . .
+| B4 . G4 . E4 . . . | C5 . . A4 E4 . . . | F4 . A4 . F4 . . . | E4 . . . . . . .`.split('|') });
+// ด่าน 5 รังมังกร: กลองศึก แตรต่ำ
+compose('music_5', { bpm: 126, lead: 'horn', loud: 0.24, bright: 0.5, beat: 'D.tD.tD.D.tDttDt', pick: [0, 0, 1, 0, 0, 1, 0, 1], bars: 'Dm Dm Eb Dm Dm Bb Eb Dm Gm Dm Bb C Dm Eb Eb Dm'.split(' '), tune: `D4 . . . A4 . . . | G4 . F4 . D4 . . . | D#4 . . . G4 . A#4 . | A4 . . . . . . .
+| D5 . . . A4 . F4 . | A#4 . . . D5 . . . | D#5 . . . A#4 . G4 . | A4 . . . D4 . . .
+| G4 . A#4 . D5 . . . | A4 . . . F4 . . . | F4 . A#4 . D5 . F5 . | E5 . . . C5 . . .
+| D5 . . . A4 . . . | D#5 . D5 . A#4 . . . | G4 . . . D#4 . . . | D4 . . . . . . .`.split('|') });
+// ตอนจบ: อบอุ่น ขลุ่ยกับพิณ
+compose('music_end', { bpm: 74, lead: 'flute', loud: 0.26, bars: 'D A Bm G D G A D G A'.split(' '), tune: `F#4 . . A4 D5 . . . | C#5 . B4 . A4 . . . | B4 . . D5 F#5 . D5 . | B4 . . . G4 . . .
+| A4 . D5 . F#5 . . E5 | D5 . B4 . G4 . B4 . | C#5 . . E5 C#5 . A4 . | D5 . . . . . . .
+| B4 . D5 . G5 . F#5 . | E5 . . . C#5 . . .`.split('|') });

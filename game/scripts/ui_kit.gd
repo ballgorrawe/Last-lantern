@@ -101,6 +101,7 @@ static func image(parent: Node, path: String, size: Vector2) -> TextureRect:
 	return t
 
 const ICONS := {
+	"farmer": "characters/farmer", "lumberjack": "characters/lumberjack", "guard": "characters/guard",
 	"girl": "characters/girl", "refugee": "characters/refugee", "dwarf": "characters/dwarf", "bandit": "characters/bandit", "cursed": "characters/cursed",
 	"farm": "buildings/farm", "sawmill": "buildings/mill", "mine": "buildings/mine", "barracks": "buildings/barracks", "tower": "buildings/tower", "mage": "buildings/mage", "storehouse": "buildings/storehouse", "dragon": "characters/dragon", "trees": "buildings/trees", "tent": "buildings/tent",
 	"skeleton": "characters/skeleton", "goblin": "characters/goblin", "goblin_king": "characters/goblin_king", "goblin_king_attack": "characters/goblin_king_attack", "skeleton_general": "characters/skeleton_general", "skeleton_general_attack": "characters/skeleton_general_attack", "bandit_chief": "characters/bandit_chief", "bandit_chief_attack": "characters/bandit_chief_attack", "black_knight": "characters/black_knight", "black_knight_attack": "characters/black_knight_attack", "lair": "buildings/lair", "fire": "buildings/fire", "knight": "characters/knight",

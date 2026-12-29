@@ -56,6 +56,13 @@ const STAGES := [
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
+# ของติดตัวไปด่านนั้น ตามที่เลือกหลังล้มบอสด่านก่อน: [ไว้ชีวิต, เอาประโยชน์] ใจดีได้น้อยกว่าแต่นับไปเปิดตอนจบ
+const SPOILS := {
+	2: [{"gain": Vector3i(2, 0, 0)}, {"gain": Vector3i(3, 3, 0)}],
+	3: [{"gain": Vector3i(2, 0, 0)}, {"gain": Vector3i(0, 0, 3)}],
+	4: [{"gain": Vector3i(0, 2, 0)}, {"gain": Vector3i(2, 4, 0)}],
+	5: [{"gain": Vector3i(0, 0, 1)}, {"soldiers": 1}],
+}
 # บอสประจำด่าน ล้มได้คือชนะ power = พลังตอนเริ่ม ลดลง MIGHT ต่อรังที่ปราบ (มังกรลดด้วยการสู้แทน)
 # kind = แพ้ทางเหมือนศัตรูชนิดไหน
 const LAIR_LOCK := 12                 # ต้องปราบรังเท่านี้ ประตูถ้ำบอสจึงเปิด กันรีบล้มบอสโดยข้ามทั้งแมป
@@ -191,6 +198,24 @@ func start(new_seed: int, new_stage := 1) -> void:
 	diary = []
 	seconds = 0.0
 	_last_note = Time.get_ticks_msec() if logging else 0
+
+## รับของที่ติดมาจากด่านก่อน pick = ทางที่เลือก (-1 = ไม่เคยเลือก)
+func receive(pick: int) -> void:
+	if pick < 0 or not SPOILS.has(stage):
+		return
+	var got: Dictionary = SPOILS[stage][pick]
+	stock += got.get("gain", Vector3i.ZERO)
+	soldiers += got.get("soldiers", 0)
+	_note("spoils", {"pick": pick})
+
+static func spoils_text(to_stage: int, pick: int) -> String:
+	var got: Dictionary = SPOILS[to_stage][pick]
+	var gain: Vector3i = got.get("gain", Vector3i.ZERO)
+	var out := ""
+	for part: Array in [[gain.x, "bread"], [gain.y, "logs"], [gain.z, "iron"], [got.get("soldiers", 0), "helmet"]]:
+		if part[0]:
+			out += "+%d{%s}" % part
+	return out
 
 func _note(what: String, more := {}) -> void:
 	if not logging:

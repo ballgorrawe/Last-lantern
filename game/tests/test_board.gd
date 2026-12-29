@@ -69,6 +69,20 @@ func _init() -> void:
 			if not ResourceLoader.exists("res://assets/audio/voice/%s_%d.wav" % [scene, i]):
 				print("no voice for ", scene, " line ", i)
 				fails += 1
+	for scene in Story.CHOICES:
+		for pick in 2:
+			if not Story.TALES.has(scene + "ab"[pick]) or Game.spoils_text(int(scene.substr(1)) + 1, pick) == "":
+				print("choice without an answer or a gift ", scene, pick)
+				fails += 1
+	for film in Cutscene.FILMS:
+		for shot in Cutscene.FILMS[film]:
+			if not ResourceLoader.exists("res://assets/backgrounds/story_%s.jpg" % shot.place) or not Motes.KINDS.has(shot.motes):
+				print("broken shot in ", film)
+				fails += 1
+			for c: Array in shot.cast:
+				if c[0] != "spared" and not ResourceLoader.exists("res://assets/%s.png" % UiKit.ICONS.get(c[0], "icons/" + c[0])):
+					print("no picture for ", c[0], " in ", film)
+					fails += 1
 	print("FAILS=", fails)
 	quit(1 if fails else 0)
 

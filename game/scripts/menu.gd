@@ -97,6 +97,8 @@ func _ready() -> void:
 func close() -> void:
 	visible = false
 	Sound.hush()
+	Sound.around("")
+	Sound.song(game.stage)
 
 func _set_out() -> void:
 	close()
@@ -111,6 +113,7 @@ func _open(full_backdrop: bool, on_back: Callable) -> VBoxContainer:
 	if page:
 		page.queue_free()
 	Sound.hush()
+	Sound.around("")
 	visible = true
 	backdrop.visible = full_backdrop
 	back_action = on_back
@@ -135,6 +138,7 @@ func _heading(parent: Node, text: String, size := 28, color := UiKit.CREAM) -> v
 	l.add_theme_constant_override("outline_size", 6)
 
 func home() -> void:
+	Sound.song(1)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 70)
 	_open(true, Callable()).add_child(row)
@@ -216,15 +220,28 @@ func interlude(scene: String) -> void:
 	_story(scene, _set_out)
 
 func _story(scene: String, next: Callable) -> void:
-	_open(true, Callable())
 	var s := Story.new(scene)
-	page.add_sibling(s)
+	_show_scene(s, next)
+	s.alone.connect(_play_alone)
+	s.chosen.connect(func(pick: int):
+		save_setting("story", scene, pick)
+		_story(scene + "ab"[pick], next))
+	mist(Color.WHITE)
+
+## ฉากเต็มจอที่เล่นเอง (Story หรือ Cutscene) จบแล้วไป next
+func _show_scene(s: Control, next: Callable) -> void:
+	_open(true, Callable())
 	page.queue_free()
 	page = s
+	root.add_child(s)
 	back_action = s.advance
-	s.finished.connect(next)
-	s.alone.connect(_play_alone)
-	mist(Color.WHITE)
+	s.connect("finished", next)
+	Sound.song(game.stage)
+
+func _film(film: String, next: Callable) -> void:
+	_show_scene(Cutscene.new(film), next)
+	if film != "fall":
+		Sound.song(6)
 
 ## หมอกปิดจอแล้วแหวกออก ใช้คั่นตอนเปลี่ยนฉาก
 func mist(color: Color) -> void:
@@ -738,7 +755,7 @@ func victory() -> void:
 func ending() -> void:
 	in_run = false
 	_collect()
-	_story("end", _choose_fate)
+	_film("fall", _story.bind("end", _choose_fate))
 
 func _choose_fate() -> void:
 	var v := _open(true, Callable())
@@ -746,12 +763,28 @@ func _choose_fate() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	UiKit.picture_row(row, [["girl", 130]])
+	UiKit.picture_row(row, [["girl", 110]])
 	_heading(v, "เด็กหญิงคือเจ้าหญิงที่พระราชาชุบชีวิตไว้ด้วยหมอก\nถ้าหมอกหายไป นางจะหายไปด้วย", 15)
-	UiKit.button(v, "สลายหมอก คืนแสงให้แผ่นดิน", _story.bind("free", finished.bind("หมอกจางหาย เจ้าหญิงยิ้มลาในแสงเช้า")), WIDE)
-	if Journal.full():
-		UiKit.set_gold(UiKit.button(v, "ฝากหมอกไว้ในตะเกียง", _story.bind("dawn", finished.bind("ฟ้าสว่าง หมอกอยู่ในตะเกียง และไม่มีใครต้องจากไป")), WIDE), true)
-	UiKit.button(v, "เก็บหมอกไว้ เพื่อเจ้าหญิง", _story.bind("keep", finished.bind("หมอกยังอยู่ แต่ตะเกียงดวงนี้จะไม่มีวันดับ")), WIDE)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	v.add_child(grid)
+	_fate(grid, "free", "สลายหมอก คืนแสงให้แผ่นดิน", "หมอกจางหาย เจ้าหญิงยิ้มลาในแสงเช้า")
+	_fate(grid, "keep", "เก็บหมอกไว้ เพื่อเจ้าหญิง", "หมอกยังอยู่ แต่ตะเกียงดวงนี้จะไม่มีวันดับ")
+	var spared := Story.spared().size()
+	_fate(grid, "share", "แบ่งหมอกให้ทุกคนช่วยแบก", "ศัตรูเก่ากลายเป็นเพื่อน และไม่มีใครต้องแบกคนเดียว",
+		"" if spared >= Story.SPARE_NEED else "ไว้ชีวิตบอส %d/%d" % [spared, Story.SPARE_NEED])
+	_fate(grid, "dawn", "ฝากหมอกไว้ในตะเกียง", "ฟ้าสว่าง หมอกอยู่ในตะเกียง และไม่มีใครต้องจากไป",
+		"" if Journal.full() else "หาบันทึก %d/%d" % [Journal.found(), Journal.PAGES.size()])
+
+## ปุ่มตอนจบหนึ่งแบบ locked = เงื่อนไขที่ยังขาด
+func _fate(grid: Node, film: String, text: String, epilogue: String, locked := "") -> void:
+	var b := UiKit.button(grid, text, _story.bind(film, _film.bind(film, finished.bind(epilogue))), Vector2(300, 46))
+	if locked:
+		b.disabled = true
+		b.modulate = Color(1, 1, 1, 0.65)
+		b.text = "ยังเลือกไม่ได้ · " + locked
+	else:
+		UiKit.set_gold(b, film in ["share", "dawn"])
 
 ## again = กลับมาจากสมุดบันทึก ไม่ต้องเล่นเสียงและหมอกซ้ำ
 func finished(epilogue := "", again := false) -> void:

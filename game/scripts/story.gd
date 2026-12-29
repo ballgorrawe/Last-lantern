@@ -3,6 +3,7 @@ extends Control
 ## ฉากเล่าเรื่อง: ตัวละครเดินเข้าฉาก พูดพร้อมเสียงพากย์ ตัวหนังสือค่อย ๆ ขึ้น แตะที่ไหนก็ไปต่อ
 
 signal finished
+signal chosen(pick: int)   # เลือกทางแล้ว 0 = ใจดี 1 = เอาประโยชน์
 signal alone   # ขอเล่นเอง ไม่เรียนต่อ
 
 # รูป ชื่อ คำพูด (ขึ้นบรรทัดเอง เว็บตัดคำไทยไม่ได้) เสียงของบรรทัดที่ n คือ voice/<ชื่อฉาก>_<n>.wav
@@ -50,20 +51,52 @@ const TALES := {
 	],
 	# หลังล้มบอสแต่ละด่าน
 	"w1": [
-		["refugee", "ชาวบ้าน", "ราชาก็อบลินล้มแล้ว!\nคืนนี้พวกเราจะได้นอนหลับเสียที"],
+		["goblin_king", "ราชาก็อบลิน", "พอแล้ว! ข้ายอมแพ้\nข้าบุกพวกเจ้า เพราะข้าก็กลัวหมอก"],
+		["refugee", "ชาวบ้าน", "มันเผานาเราไปทั้งทุ่ง\nท่านจะเอายังไงกับมันดี"],
+	],
+	"w1a": [
+		["goblin_king", "ราชาก็อบลิน", "ข้าจะไม่ลืมบุญคุณนี้\nเอาอาหารนี่ไป แล้วข้าจะหลีกทางให้"],
 		["knight", "อัศวินเฝ้าตะเกียง", "หมอกถอยไปแล้ว แต่ข้างหน้ายังมืด\nพักให้พอ แล้วเราจะไปต่อ"],
 	],
+	"w1b": [
+		["refugee", "ชาวบ้าน", "นี่มันข้าวของพวกเราทั้งนั้น!\nขนกลับไปให้หมดเลย"],
+		["knight", "อัศวินเฝ้าตะเกียง", "ได้ของคืนมาแล้ว\nแต่ข้างหน้ายังมืด ไปต่อกันเถอะ"],
+	],
 	"w2": [
-		["dwarf", "ช่างตีเหล็กคนแคระ", "แม่ทัพกองเป็นกระดูกแล้ว!\nค้อนข้าได้พักเสียที"],
-		["girl", "เด็กหญิง", "ก่อนล้มลง เขาก้มหัวให้ข้า\nทำไมกันนะ"],
+		["skeleton_general", "แม่ทัพโครงกระดูก", "ในที่สุด ก็มีคนล้มข้าได้\nทหารของข้าเหนื่อยมานานเหลือเกิน"],
+		["girl", "เด็กหญิง", "เขาก้มหัวให้ข้า ทำไมกันนะ\nท่านอัศวิน เราช่วยเขาได้ไหม"],
+	],
+	"w2a": [
+		["skeleton_general", "แม่ทัพโครงกระดูก", "ขอบคุณ... ฝ่าบาทน้อย\nวันใดต้องการข้า จงเรียกหา"],
+		["girl", "เด็กหญิง", "ฝ่าบาทน้อย?\nเขาจำคนผิดหรือเปล่า"],
+	],
+	"w2b": [
+		["dwarf", "ช่างตีเหล็กคนแคระ", "เหล็กโบราณชั้นดี!\nหลอมแล้วใช้ได้อีกนาน"],
+		["girl", "เด็กหญิง", "แต่ก่อนล้มลง เขาเรียกข้าว่าฝ่าบาท\nข้าได้ยินจริง ๆ นะ"],
 	],
 	"w3": [
-		["refugee", "ชาวบ้าน", "หมู่บ้านเป็นของพวกเราอีกครั้ง\nขอบคุณท่านอัศวิน"],
-		["girl", "เด็กหญิง", "หัวหน้าโจรเห็นตราของข้า\nแล้วเขาก็หน้าซีด... เขารู้อะไรนะ"],
+		["bandit_chief", "หัวหน้าโจร", "จะทำอะไรก็ทำ ข้าปล้นมานาน\nจนลืมไปแล้วว่าเคยเป็นชาวนา"],
+		["refugee", "ชาวบ้าน", "เขาเคยเป็นเพื่อนบ้านข้า\nก่อนที่หมอกจะมา"],
+	],
+	"w3a": [
+		["bandit_chief", "หัวหน้าโจร", "ข้าจะซ่อมบ้านคืนให้ทุกหลัง\nเดี๋ยว... ตรานั่น นางตายไปแล้วนี่"],
+		["girl", "เด็กหญิง", "เขาหมายความว่ายังไง\nข้า... ตายไปแล้วหรือ"],
+	],
+	"w3b": [
+		["bandit_chief", "หัวหน้าโจร", "เอาไปให้หมด แต่ระวังเด็กนั่น\nเจ้าของตรานั้น ตายไปหลายปีแล้ว"],
+		["girl", "เด็กหญิง", "เขาโกหกใช่ไหม\nข้าก็ยังยืนอยู่ตรงนี้นี่นา"],
 	],
 	"w4": [
-		["cursed", "อัศวินต้องสาป", "อัศวินดำได้พักแล้ว\nแต่สัญญากับมังกรยังไม่จบ"],
-		["girl", "เด็กหญิง", "งั้นเราไปหามังกรกัน\nข้าอยากรู้ว่าข้าเป็นใคร"],
+		["black_knight", "อัศวินดำ", "ข้าเฝ้าประตูนี้มาทุกคืน\nรอให้เจ้าหญิงตื่นขึ้นมา"],
+		["girl", "เด็กหญิง", "ข้าอยู่นี่แล้ว...\nท่านจำข้าได้ไหม"],
+	],
+	"w4a": [
+		["black_knight", "อัศวินดำ", "งั้นข้าก็วางดาบได้เสียที\nเอาเหล็กของข้าไป ปราบมังกรเถิด"],
+		["cursed", "อัศวินต้องสาป", "สัญญากับมังกรยังไม่จบ\nรังของมันอยู่หลังหมอกผืนสุดท้าย"],
+	],
+	"w4b": [
+		["black_knight", "อัศวินดำ", "ดาบของข้ายังเป็นของท่าน\nข้าจะส่งคนที่เหลือไปกับท่าน"],
+		["cursed", "อัศวินต้องสาป", "สัญญากับมังกรยังไม่จบ\nรังของมันอยู่หลังหมอกผืนสุดท้าย"],
 	],
 	"end": [
 		["girl", "เจ้าหญิง", "มังกรล้มแล้ว...\nแต่ถ้าหมอกหายไป ข้าก็จะหายไปด้วย"],
@@ -71,17 +104,31 @@ const TALES := {
 	],
 	"free": [["girl", "เจ้าหญิง", "ขอบคุณนะ ท่านอัศวิน\nแสงเช้าอุ่นจัง"]],
 	"keep": [["girl", "เจ้าหญิง", "งั้นตะเกียงดวงนี้\nข้าจะช่วยท่านเฝ้าเอง"]],
+	"share": [
+		["knight", "อัศวินเฝ้าตะเกียง", "หมอกหนักเกินไปสำหรับคนเดียว\nแต่ถ้าแบ่งกัน ทุกคนก็แบกไหว"],
+		["girl", "เจ้าหญิง", "พวกเขามากันจริง ๆ ด้วย\nงั้นข้าจะอยู่... อยู่กับทุกคน"],
+	],
 	"dawn": [
 		["knight", "อัศวินเฝ้าตะเกียง", "ตะเกียงดวงนี้จุดจากไฟมังกร\nมันเก็บหมอกไว้ข้างในได้"],
 		["girl", "เจ้าหญิง", "ลมหายใจของข้า... อยู่ในตะเกียง\nข้ายังอยู่ และฟ้าก็สว่างแล้ว"],
 		["knight", "อัศวินเฝ้าตะเกียง", "งั้นเรากลับบ้านกันเถอะ\nครั้งนี้ไม่ต้องมีใครเฝ้าไฟอีก"],
 	],
 }
+# ทางเลือกท้ายฉากหลังล้มบอส ทางแรก = ไว้ชีวิต นับไปเปิดตอนจบ "แบ่งหมอก" ของที่ได้อยู่ใน Game.SPOILS
+const CHOICES := {
+	"w1": ["ไว้ชีวิตมัน", "ยึดคลังเสบียง"],
+	"w2": ["ให้เขาได้พัก", "เอาเกราะไปหลอม"],
+	"w3": ["ให้เริ่มต้นใหม่", "ยึดของที่ปล้นมา"],
+	"w4": ["บอกว่าหน้าที่จบแล้ว", "ขอให้สู้อีกครั้ง"],
+}
+const SPARE_NEED := 3   # ไว้ชีวิตบอสเท่านี้ ตอนจบ "แบ่งหมอก" จึงเปิด
 # สีของฉาก
 const MOOD := {"t1": Color("ff9a6b"), "l1": Color("a9b8ff"), "l2": Color("ffd59a"), "l3": Color("c8a6ff"), "t2": Color("a9b8ff"), "t3": Color("ffb27a"), "t4": Color("9a8cff"),
-	"t5": Color("ff8a7a"), "w1": Color("a9b8ff"), "w2": Color("a9b8ff"), "w3": Color("ffb27a"), "w4": Color("9a8cff"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8"), "dawn": Color("fff0c8")}
-# ภาพฉากหลัง ฉากที่ไม่มีในนี้ใช้หมอกย้อมสีตาม MOOD
+	"t5": Color("ff8a7a"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8"), "dawn": Color("fff0c8"), "share": Color("ffe9b0")}
+# ภาพฉากหลัง (w1a ใช้ของ w1) ฉากที่ไม่มีในนี้ใช้หมอกย้อมสีตาม MOOD
 const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "w1": "camp", "w2": "camp", "w3": "village", "w4": "castle", "keep": "camp"}
+# ของลอยและเสียงบรรยากาศตามภาพฉากหลัง
+const AIR := {"city": ["ember", "fire"], "camp": ["firefly", "wind"], "village": ["leaf", "wind"], "castle": ["wisp", "wind"], "": ["light", "wind"]}
 const FLOOR := 0.84            # เส้นที่ตัวละครยืน วัดจากบนลงล่างของภาพฉาก
 const DRAGON := ["t1", "t5"]   # ฉากที่มีเงามังกรบินอยู่ข้างหลัง
 const IN_LESSON := ["l1", "l2", "l3"]   # ฉากคั่นในบทสอน มีปุ่มให้เลิกเรียนได้
@@ -103,20 +150,34 @@ var dragon: TextureRect
 var who: Label
 var words: Label
 var next_button: Button
+var choices: VBoxContainer
+var place := ""
+var glow: TextureRect      # แสงตะเกียงของอัศวิน
+var bolt := ColorRect.new()   # ฟ้าแลบในปราสาท
+var next_bolt := 3.0
 
 func _init(name_of_scene: String) -> void:
 	scene = name_of_scene
+	place = PLACES.get(scene, PLACES.get(scene.left(2), ""))
+
+## ทางที่ผู้เล่นเคยเลือกหลังล้มบอสด่านนี้ -1 = ยังไม่เคย
+static func verdict(stage: int) -> int:
+	return Menu.setting("story", "w%d" % stage, -1)
+
+## รูปของบอสที่เคยไว้ชีวิต
+static func spared() -> Array:
+	return range(1, Game.LAST_STAGE).filter(func(n: int): return verdict(n) == 0).map(func(n: int): return Game.BOSSES[n].picture)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	clip_contents = true
-	if PLACES.has(scene):
+	if place:
 		var dark := ColorRect.new()
 		dark.color = Color("0b0a10")
 		dark.mouse_filter = MOUSE_FILTER_IGNORE
 		dark.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		add_child(dark)
-		sky = UiKit.image(self, "res://assets/backgrounds/story_%s.jpg" % PLACES[scene], Vector2.ZERO)
+		sky = UiKit.image(self, "res://assets/backgrounds/story_%s.jpg" % place, Vector2.ZERO)
 		sky.stretch_mode = TextureRect.STRETCH_SCALE
 		sky.mouse_filter = MOUSE_FILTER_IGNORE
 	else:
@@ -126,13 +187,26 @@ func _ready() -> void:
 		dragon.modulate = Color(0.12, 0.05, 0.1, 0.75)
 		dragon.mouse_filter = MOUSE_FILTER_IGNORE
 	for i in 2:
-		mists.append(_layer("res://assets/backgrounds/fog.png", Color(1, 1, 1, 0.22 if PLACES.has(scene) else 0.5)))
+		mists.append(_layer("res://assets/backgrounds/fog.png", Color(1, 1, 1, 0.22 if place else 0.5)))
+	glow = UiKit.image(self, "", Vector2.ZERO)
+	glow.texture = Motes.soft()
+	glow.modulate = Color("ffb04a")
+	glow.mouse_filter = MOUSE_FILTER_IGNORE
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
 	for a: TextureRect in [other, actor]:
 		a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		a.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		a.size = Vector2(TALL, TALL)
 		a.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(a)
+	add_child(Motes.new(AIR[place][0]))
+	Sound.around(AIR[place][1])
+	bolt.color = Color(0.8, 0.75, 1.0, 0.0)
+	bolt.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(bolt)
+	bolt.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiKit.box("window", 26, 28))
 	frame.mouse_filter = MOUSE_FILTER_IGNORE
@@ -153,7 +227,7 @@ func _ready() -> void:
 	row.add_child(text)
 	who = UiKit.label(text, 18, "", Color("b02a1a"))
 	words = UiKit.label(text, 19)
-	var choices := VBoxContainer.new()
+	choices = VBoxContainer.new()
 	choices.alignment = BoxContainer.ALIGNMENT_CENTER
 	choices.mouse_filter = MOUSE_FILTER_IGNORE
 	row.add_child(choices)
@@ -161,13 +235,13 @@ func _ready() -> void:
 	UiKit.set_gold(next_button, true)
 	if scene in IN_LESSON:
 		UiKit.button(choices, "ขอเล่นเอง", alone.emit, Vector2(130, 40))
-	var leave := UiKit.button(self, "ข้ามเรื่อง", finished.emit, Vector2(130, 42))
+	var leave := UiKit.button(self, "ข้ามเรื่อง", _leave, Vector2(130, 42))
 	leave.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	leave.offset_left = -142
 	leave.offset_right = -12
 	leave.offset_top = 10
 	leave.offset_bottom = 52
-	if scene.begins_with("t"):
+	if scene.begins_with("t"):   # t1 ถึง t5
 		_title(int(scene.substr(1)))
 	_say(0)
 
@@ -200,11 +274,31 @@ func _layer(path: String, color: Color) -> TextureRect:
 	t.modulate = color
 	return t
 
+## ข้ามเรื่อง แต่ทางเลือกข้ามไม่ได้
+func _leave() -> void:
+	if not CHOICES.has(scene):
+		finished.emit()
+		return
+	_say(TALES[scene].size() - 1)
+	advance()
+
+## บรรทัดสุดท้ายขึ้นครบแล้ว เปลี่ยนปุ่มต่อไปเป็นสองทางเลือก
+func _ask() -> void:
+	if choices.get_child_count() > 1:
+		return
+	next_button.hide()
+	for i in 2:
+		var b := UiKit.button(choices, "", chosen.emit.bind(i), Vector2(250, 44))
+		UiKit.fill(b, [CHOICES[scene][i] + "  "] + UiKit.parts(Game.spoils_text(int(scene.substr(1)) + 1, i), 24))
+
 ## แตะครั้งแรกให้ตัวหนังสือขึ้นครบ แตะอีกครั้งไปบรรทัดถัดไป
 func advance() -> void:
 	if words.visible_characters >= 0:   # ยังขึ้นไม่ครบ
 		typed = INF
 		words.visible_characters = -1
+		return
+	if CHOICES.has(scene) and at == TALES[scene].size() - 1:
+		_ask()
 		return
 	_say(at + 1)
 
@@ -237,11 +331,20 @@ func _process(delta: float) -> void:
 	clock += delta
 	typed += delta * LETTERS
 	words.visible_characters = -1 if typed >= words.text.length() else int(typed)
+	if words.visible_characters < 0 and CHOICES.has(scene) and at == TALES[scene].size() - 1:
+		_ask()
+	if place == "castle":
+		next_bolt -= delta
+		bolt.color.a = maxf(0.0, bolt.color.a - delta * 0.7)
+		if next_bolt < 0.0:
+			next_bolt = randf_range(7.0, 12.0)
+			bolt.color.a = 0.3
+			Sound.play("thunder")
 	var t := Time.get_ticks_msec() / 1000.0
 	shaking = maxf(0.0, shaking - delta)
 	var jolt := Vector2(randf_range(-9, 9), randf_range(-6, 6)) * shaking
 	# ฟ้าค่อย ๆ ซูม หมอกลอยสวนกัน
-	if PLACES.has(scene):
+	if place:
 		_camera(delta)
 	else:
 		sky.pivot_offset = size / 2
@@ -269,6 +372,17 @@ func _process(delta: float) -> void:
 	other.modulate = Color(0.42, 0.4, 0.55)
 	for a: TextureRect in [actor, other]:
 		a.position += jolt
+	# แสงตะเกียงวูบวาบตามเปลวไฟ อยู่ที่มือซ้ายของอัศวิน
+	var knight: TextureRect = null
+	for a: TextureRect in [other, actor]:
+		if a.texture == UiKit.trimmed("knight"):
+			knight = a
+	glow.visible = knight != null
+	if knight:
+		var wide := 230.0 + 14 * sin(t * 9.0) + 8 * sin(t * 23.0)
+		glow.size = Vector2(wide, wide)
+		glow.position = knight.position + Vector2(TALL * 0.24, TALL * 0.64) - glow.size / 2
+		glow.modulate.a = (0.5 if knight == actor else 0.25) * knight.modulate.a
 
 ## กล้องค่อย ๆ หันไปหาคนพูด พื้นในภาพตรงกับเท้าตัวละครเสมอ ไม่ว่าจออัตราส่วนไหน
 func _camera(delta: float) -> void:

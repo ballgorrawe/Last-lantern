@@ -17,6 +17,14 @@ const CAST = {
     words: ['ta', 'he', 'sa', 'pe', 'ki', 'ha', 'te', 'na', 'shi', 'pa'] },
   cursed: { pitch: 74, size: 0.82, pace: 3.4, breath: 0.2, sing: 0.06, rough: 0.2, echo: 0.35, end: -0.20,
     words: ['sho', 'zu', 'nor', 'ush', 'mor', 'hu', 'za', 'nul', 'shu', 'o'] },
+  goblin_king: { pitch: 86, size: 0.9, pace: 4.6, breath: 0.14, sing: 0.26, rough: 0.3, echo: 0.1, end: 0.08,
+    words: ['gra', 'zug', 'bo', 'gru', 'ka', 'mog', 'ug', 'na', 'gob', 'ro'] },
+  skeleton_general: { pitch: 92, size: 1.0, pace: 3.4, breath: 0.3, sing: 0.08, rough: 0.28, echo: 0.4, end: -0.2,
+    words: ['ka', 'rak', 'tor', 'e', 'kel', 'ta', 'os', 'ren', 'ek', 'dor'] },
+  bandit_chief: { pitch: 112, size: 0.94, pace: 5.0, breath: 0.14, sing: 0.18, rough: 0.16, echo: 0.08, end: -0.1,
+    words: ['ja', 'rek', 'to', 'va', 'sken', 'ro', 'da', 'mar', 'ke', 'so'] },
+  black_knight: { pitch: 66, size: 0.84, pace: 3.2, breath: 0.16, sing: 0.07, rough: 0.14, echo: 0.42, end: -0.22,
+    words: ['mor', 'va', 'dun', 'el', 'or', 'nah', 'lo', 'gar', 'um', 'the'] },
 }
 // เสียงสั้นนอกฉากเรื่อง: ตัวละคร, บท, เร่งจังหวะ
 const SHOUTS = {

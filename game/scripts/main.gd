@@ -391,6 +391,7 @@ func _mode_button(m: Mode, rect: Rect2) -> void:
 func _start(new_seed: int, stage := game.stage) -> void:
 	PlayLog.save(game)   # รอบเก่าที่เลิกกลางคัน
 	game.start(new_seed, stage)
+	game.receive(Story.verdict(stage - 1))
 	_show_run()
 	guide.stop()
 	if stage == 1 and new_seed == Guide.SEED and not Menu.setting("tutorial", "done", false):

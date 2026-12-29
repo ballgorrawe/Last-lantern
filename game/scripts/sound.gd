@@ -2,9 +2,11 @@ class_name Sound
 extends Node
 ## เสียงและเพลง เรียก Sound.play("build") จากที่ไหนก็ได้ ไฟล์สร้างจาก art_source/sound.js เสียงพูดจาก art_source/voice.js
 
-const NAMES := ["tap", "open", "build", "coin", "hit", "sword", "chime", "horn", "win", "lose", "roar"]
+const NAMES := ["tap", "open", "build", "coin", "hit", "sword", "chime", "horn", "win", "lose", "roar", "thunder"]
+const SONGS := ["music", "music_2", "music_3", "music_4", "music_5", "music_end"]   # หน้าแรกกับด่าน 1, ด่าน 2 ถึง 5, ตอนจบ
 const MUSIC_DB := -9.0    # ความดังเมื่อเลื่อนแถบสุด
 const SOUND_DB := -1.0
+const AIR_DB := -4.0      # เสียงบรรยากาศ ลมหรือกองไฟ
 const VOICE_DB := -1.0
 const DUCK := 9.0         # เพลงเบาลงเท่านี้ตอนมีคนพูด
 const DEFAULT := 0.7
@@ -13,6 +15,10 @@ static var it: Sound
 var volume := {"music": DEFAULT, "voice": DEFAULT, "effects": DEFAULT}   # 0 ถึง 1
 var music := AudioStreamPlayer.new()
 var voice := AudioStreamPlayer.new()
+var air := AudioStreamPlayer.new()
+var playing := "music"
+var wanted := "music"
+var heard := 1.0   # เพลงเก่าจางลงถึง 0 แล้วเพลงใหม่ค่อยดังขึ้น
 var duck := 0.0
 var turn := 0   # นับบทพูด บทเก่าที่รอเวลาอยู่จะไม่ดังทับ
 var players := {}
@@ -25,14 +31,34 @@ func _ready() -> void:
 		p.max_polyphony = 3
 		add_child(p)
 		players[n] = p
-	var song: AudioStreamWAV = load("res://assets/audio/music.wav")
-	song.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	song.loop_end = roundi(song.get_length() * song.mix_rate)
-	music.stream = song
+	music.stream = _looped(playing)
 	add_child(music)
 	add_child(voice)
+	add_child(air)
 	for what in volume:
 		set_volume(what, Menu.setting("sound", what, DEFAULT))
+
+static func _looped(n: String) -> AudioStreamWAV:
+	var s: AudioStreamWAV = load("res://assets/audio/%s.wav" % n)
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_end = roundi(s.get_length() * s.mix_rate)
+	return s
+
+## เพลงของด่าน 1 ถึง 5 หรือ 6 = ตอนจบ
+static func song(stage: int) -> void:
+	if it:
+		it.wanted = SONGS[stage - 1]
+
+## เสียงบรรยากาศของฉาก "" = เงียบ
+static func around(n: String) -> void:
+	if it == null:
+		return
+	if n == "":
+		it.air.stop()
+		it.air.stream = null
+	elif it.air.stream != load("res://assets/audio/%s.wav" % n):
+		it.air.stream = _looped(n)
+		it.air.play()
 
 func _exit_tree() -> void:
 	it = null
@@ -62,9 +88,14 @@ static func hush() -> void:
 
 func _process(delta: float) -> void:
 	var goal := DUCK if voice.playing else 0.0
-	if duck != goal:
-		duck = move_toward(duck, goal, delta * 30.0)
-		music.volume_db = MUSIC_DB + linear_to_db(maxf(volume.music, 0.001)) - duck
+	duck = move_toward(duck, goal, delta * 30.0)
+	heard = move_toward(heard, 1.0 if wanted == playing else 0.0, delta * 1.4)
+	if heard == 0.0:
+		playing = wanted
+		music.stream = _looped(playing)
+		if volume.music > 0.0:
+			music.play()
+	music.volume_db = MUSIC_DB + linear_to_db(maxf(volume.music * heard, 0.001)) - duck
 
 func set_volume(what: String, value: float) -> void:
 	volume[what] = clampf(value, 0.0, 1.0)
@@ -72,11 +103,11 @@ func set_volume(what: String, value: float) -> void:
 	if what == "effects":
 		for p in players.values():
 			p.volume_db = SOUND_DB + db
+		air.volume_db = AIR_DB + db
 		return
 	if what == "voice":
 		voice.volume_db = VOICE_DB + db
 		return
-	music.volume_db = MUSIC_DB + db - duck
 	if volume.music == 0.0:
 		music.stop()
 	elif not music.playing:
