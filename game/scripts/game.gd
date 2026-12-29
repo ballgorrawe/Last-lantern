@@ -65,6 +65,7 @@ const BOSSES := {
 	4: {"name": "อัศวินดำ", "picture": "black_knight", "power": 26, "needs": "mage"},
 	5: {"name": "มังกร", "picture": "dragon", "power": 26},
 }
+const MIGHT := 10                     # แสดงแรง 1 เป็นพลังเท่านี้ตอนสู้บอส กติกาข้างในยังนับทีละ 1
 const TOWN_CHEST := Vector3i(4, 4, 2)
 const LOOTS := {
 	CellData.Nest.GOBLIN: Vector3i(0, 3, 0), CellData.Nest.SKELETON: Vector3i(0, 3, 1),

@@ -62,7 +62,7 @@ const NEW_THINGS := [[], [], [
 	[["seal", 40], ["seal", 40], ["seal", 40]], "หาผนึก 3 ชิ้นในหมอก",
 	[["dragon", 50], ">", ["fire", 40]], "มังกรพ่นไฟทุก %d วัน" % Game.FIRE_EVERY,
 	[["seal", 36], "3/3", ">", ["dragon", 50]], "ผนึกครบ จึงสู้มังกรได้",
-	[["helmet", 34], ["tower", 44], ["swords", 28], ["dragon", 50]], "ทหารและหอ ลดแรงมังกร",
+	[["helmet", 34], ["tower", 44], ["swords", 28], ["dragon", 50]], "ทหารและหอ ลดพลังมังกร",
 ]]
 
 var game: Game
@@ -451,8 +451,8 @@ func boss_fight(next: Callable) -> void:
 	var duel := game.duel
 	var slain: bool = duel.lost == 0
 	var boss: String = duel.boss.name
-	_battle_page("สู้%s!  เรา %d ต่อ %d" % [boss, duel.power, duel.before], Duel.new(duel), "ทหารและหอ ให้แรงเราอย่างละ 1",
-		"%sล้มแล้ว!" % boss if slain else "%sเหลือแรง %d เอาคืน! เสียทหาร %d คน" % [boss, duel.before - duel.power, duel.lost], slain, next)
+	_battle_page("สู้%s!  เรา %d ต่อ %d" % [boss, duel.power * Game.MIGHT, duel.before * Game.MIGHT], Duel.new(duel), "ทหารและหอ ให้พลังเราอย่างละ %d" % Game.MIGHT,
+		"%sล้มแล้ว!" % boss if slain else "%sเหลือพลัง %d เอาคืน! เสียทหาร %d คน" % [boss, (duel.before - duel.power) * Game.MIGHT, duel.lost], slain, next)
 
 ## ก่อนสู้บอส บอกแรงสองฝั่งและผลที่จะเกิด ไม่มีเซอร์ไพรส์
 func ask_boss(fight: Callable) -> void:
@@ -468,8 +468,8 @@ func ask_boss(fight: Callable) -> void:
 	var us := [["soldier", 60]]
 	if game.dwarves > 0:
 		us.append(["dwarf", 60])
-	UiKit.picture_row(box, us + ["เรา %d  " % game.power(), ["swords", 36], "  บอส %d" % game.foe(), [boss.picture, 110]], 22)
-	var outcome := "แรงเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "แรงเรายังไม่พอ ถ้าสู้ตอนนี้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
+	UiKit.picture_row(box, us + ["พลังเรา %d  " % (game.power() * Game.MIGHT), ["swords", 36], "  พลังบอส %d" % (game.foe() * Game.MIGHT), [boss.picture, 110]], 22)
+	var outcome := "พลังเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "พลังเรายังไม่พอ ถ้าสู้ตอนนี้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
 	var lack := game.boss_lacks()
 	if lack:
 		outcome = "%sแพ้ค้อนเท่านั้น ต้องมีคนแคระก่อน" % boss.name if lack == "dwarf" else "%sมีคำสาปคุ้มกัน ต้องมีหอจอมเวทก่อน" % boss.name
@@ -479,9 +479,9 @@ func ask_boss(fight: Callable) -> void:
 	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 and not lack and locks == 0 else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if boss.get("needs") == "dwarf" and game.dwarves > 0:
 		UiKit.picture_row(box, [["dwarf", 24], "มีคนแคระ %d คนแล้ว จึงสู้%sได้" % [game.dwarves, boss.name]], 14, Color("2f6b1f"))
-	var how := "ทหาร%s หรือหอ ให้แรงเราอย่างละ 1" % (" คนแคระ" if game.dwarves > 0 else "")
+	var how := "ทหาร%s หรือหอ ให้พลังเราอย่างละ %d" % [" คนแคระ" if game.dwarves > 0 else "", Game.MIGHT]
 	if not game.board.boss:
-		how += "\nตีฐานแตก 1 แห่ง บอสอ่อนลง 1 ถ้าสู้ไม่ชนะ บอสจะหายดี"
+		how += "\nตีฐานแตก 1 แห่ง พลังบอสลด %d ถ้าสู้ไม่ชนะ บอสจะหายดี" % Game.MIGHT
 		if not game.reached(game.board.lair()):
 			how += "\nต้องเปิดหมอกทำทางไปให้ถึงถ้ำของมันก่อน จึงสู้ได้"
 	UiKit.label(box, 14, how).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

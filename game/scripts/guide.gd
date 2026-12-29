@@ -158,12 +158,8 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		return "เปิดร้านค้าสิ ฟาร์มหลังแรกฟรี ได้อาหารทุกวัน"
 	if game.can_scavenge() and game.stock.x == 0:
 		return "อาหารหมดแล้ว กดเก็บของป่าหรือจบวันเพื่อหาอาหาร"
-	if game.can_slay() and game.slay_loss() == 0:
-		return "แรงเราพอล้มบอสแล้ว\nกดปุ่มสู้บอสใต้ร้านค้าเลย!"
-	if game.board.boss and game.can_slay():
-		return "ผนึกแตกครบ! มังกรแรง %d เราแรง %d เพิ่มทหารหรือหอ" % [game.dragon, game.power()]
-	if not game.board.boss and game.can_slay():
-		return "ประตูถ้ำเปิดแล้ว! บอสแรง %d เราแรง %d จ้างทหารเพิ่ม" % [game.foe(), game.power()]
+	if game.can_slay():
+		return "%s กดปุ่มใต้ร้านค้า ดูพลังบอสก่อนสู้" % ("ผนึกแตกครบ!" if game.board.boss else "ประตูถ้ำเปิดแล้ว!")
 	if game.board.boss and game.days_to_fire() == 0:
 		return "คืนนี้มังกรพ่นไฟในเขตแดง! ที่ว่างจะมีหมอกกลับมา"
 	if game.stage >= 2:

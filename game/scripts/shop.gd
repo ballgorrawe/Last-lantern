@@ -22,7 +22,7 @@ const GOODS := {
 		"gives": ["ล้างคำสาป +1", ["lantern", 20]], "no_room": "ต้องมีที่ว่าง"},
 	"storehouse": {"kind": CellData.Building.STOREHOUSE, "stage": 1, "name": "คลังเก็บของ",
 		"gives": ["เก็บเพิ่ม +%d" % Game.HOUSE_STORE.x, ["bread", 18], ["logs", 18]], "no_room": "ต้องมีที่ว่าง"},
-	SOLDIER: {"stage": 1, "name": "ทหาร", "gives": ["สู้ศัตรูได้ 1", ["goblin", 20]]},
+	SOLDIER: {"stage": 1, "name": "ทหาร", "gives": []},
 	DWARF: {"stage": 2, "name": "คนแคระ", "gives": ["ปราบ", ["skeleton", 20], "ได้"]},
 }
 const CARD := Vector2(154, 138)
@@ -122,7 +122,7 @@ func _fill(id: String) -> void:
 	if why:
 		UiKit.label(v, 13, why, SHORT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
-		UiKit.picture_row(v, GOODS[id].gives, 13)
+		UiKit.picture_row(v, GOODS[id].gives if id != SOLDIER else ["ทุกคนกินวันละ %d" % game.upkeep(), ["bread", 18]], 13)
 	var tag := PanelContainer.new()
 	tag.size_flags_horizontal = SIZE_SHRINK_CENTER
 	tag.custom_minimum_size = Vector2(118, 30)

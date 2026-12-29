@@ -920,21 +920,20 @@ func _refresh() -> void:
 	goal_panel.tooltip_text = "ตีฐานศัตรูให้หมดคือชนะ"
 	view.boss_text = ""
 	if board.lair() != Game.NOWHERE:
-		progress.max_value = Game.BOSSES[game.stage].power
-		progress.value = game.foe()
-		title.text = "บอส %d" % game.foe()
-		goal_panel.tooltip_text = "ล้มบอสคือชนะ ตีฐานแตก 1 แห่ง บอสอ่อนลง 1"
-		view.boss_text = "บอส %d" % game.foe()
+		# พลังบอสดูได้ในหน้าบอสเท่านั้น ผู้เล่นจึงต้องไปดูและคิดเอง
+		progress.max_value = Game.LAIR_LOCK
+		progress.value = game.cleared()
+		title.text = "ล้มบอส"
+		goal_panel.tooltip_text = "ล้มบอสคือชนะ แตะถ้ำเพื่อดูพลังของมัน"
+		view.boss_text = "แตะดูบอส"
 		if game.lair_locks() > 0:
-			progress.max_value = Game.LAIR_LOCK
-			progress.value = game.cleared()
 			title.text = "ฐาน %d/%d" % [game.cleared(), Game.LAIR_LOCK]
 			goal_panel.tooltip_text = "ตีฐานศัตรูให้แตก %d แห่ง ประตูถ้ำบอสจึงเปิด" % Game.LAIR_LOCK
 			view.boss_text = "ประตูปิด"
 	if board.boss:
 		var seals := board.seals().size()
-		title.text = "ผนึก %d/%d" % [Game.SEALS - seals, Game.SEALS] if seals else "มังกร %d" % game.dragon
-		goal_panel.tooltip_text = "ทำลายผนึก 3 ชิ้น แล้วสู้มังกร ทหารกับหอลดแรงมันได้อย่างละ 1"
+		title.text = "ผนึก %d/%d" % [Game.SEALS - seals, Game.SEALS] if seals else "ล้มมังกร"
+		goal_panel.tooltip_text = "ทำลายผนึก 3 ชิ้น แล้วสู้มังกร ทหารกับหอลดพลังมันได้อย่างละ %d" % Game.MIGHT
 	if board.lost:
 		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
