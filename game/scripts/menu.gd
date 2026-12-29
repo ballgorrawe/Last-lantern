@@ -7,6 +7,7 @@ signal replay
 signal seed_chosen(seed: int)
 signal tutorial
 signal play_alone
+signal show_danger
 signal day_started
 
 const RESOLUTIONS: Array[Vector2i] = [
@@ -289,6 +290,50 @@ func primer(n: int, from: Callable) -> void:
 			play_alone.emit()
 			_set_out(), Vector2(150, 44))
 		UiKit.set_gold(UiKit.button(row, "สอนเล่นทีละขั้น", _set_out, Vector2(200, 44)), true)
+
+## แตะกล่องเตือนภัย: จะเกิดอะไร เลขมาจากไหน และเปลี่ยนเพราะอะไร
+func why_danger() -> void:
+	var next := game.next_attack()
+	var camp: bool = next.cells.is_empty()
+	var when: String = "คืนนี้" if next.nights == 0 else "อีก %d คืน" % next.nights
+	var lines := []
+	if camp:
+		var need := game.safe_army()
+		var lost := game.raid_loss()
+		var end := "ทหารพอแล้ว ไม่เสียใครเลย"
+		if lost > 0:
+			end = "ถ้าไม่จ้างเพิ่ม จะเสียทหาร %d คน%s" % [lost, " หมดค่ายแล้วแพ้" if lost >= game.army() else ""]
+		lines = [
+			["goblin", "%s มอน %d ตัวจะมาตีค่าย เรามีทหาร %d คน\n%s" % [when, next.monsters, game.army(), end]],
+			["soldier", "ต้องมีทหาร %d คน ถึงจะไม่เสียใคร\nใช้ %d คนสู้มอนตัวต่อตัว และเผื่ออีก %d คน (มอนทุก %d ตัวล้มเราได้ 1)" % [
+				need, next.monsters, need - next.monsters, Game.KILLS_PER]],
+			["swords", "มอนมาจากรังที่เหลือในหมอก ยิ่งปราบรังมาก มอนยิ่งมาน้อย%s" % (
+				"\nหอสังเกตการณ์ลดได้อีกหลังละ 1 ตัว" if game.stage >= 3 else "")],
+		]
+	else:
+		lines = [
+			["goblin", "%s มอน %d ตัวจะออกมาพังตึกที่มีกรอบแดงบนแมป\nตึกที่พังจะหยุดทำงาน จนกว่าจะซ่อมด้วยไม้ %d" % [when, next.monsters, Game.REPAIR_COST.y]],
+			["tent", "เพราะมีรังอยู่ติดกับตึก พอมอนในรังครบ %d ตัวก็จะออกมา\nทหารในค่ายกันให้ไม่ได้" % Game.NEST_FULL],
+			["swords", "ป้องกันได้ โดยปราบรังที่อยู่ติดตึกก่อนถึงคืนนั้น"],
+		]
+	lines.append(["moon", "กล่องนี้บอกเฉพาะการโจมตีที่มาถึงก่อน จึงสลับไปมาระหว่างค่ายกับตึกได้\nเลขมอนก็เปลี่ยนตามว่าเป็นการโจมตีครั้งไหน"])
+	var v := _open(false, close)
+	_heading(v, "มอนจะตีค่าย" if camp else "มอนจะพังตึก", 24, UiKit.GOLD)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 26, 28))
+	v.add_child(frame)
+	var box := _column(frame, 6)
+	for line in lines:
+		var row := UiKit.picture_row(box, [[line[0], 40], "  ", line[1]], 14)
+		row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(buttons)
+	if not camp:
+		UiKit.button(buttons, "ดูตึกที่จะโดน", func():
+			close()
+			show_danger.emit(), Vector2(160, 44))
+	UiKit.set_gold(UiKit.button(buttons, "เข้าใจแล้ว", close, Vector2(180, 44)), true)
 
 ## ตัวอย่าง 3×3: เลข 2 ตรงกลาง มีรังสองช่อง
 func _number_example(parent: Node) -> void:
