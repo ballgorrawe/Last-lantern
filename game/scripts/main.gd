@@ -481,6 +481,8 @@ func _on_tapped(p: Vector2i) -> void:
 		Sound.play("sword")
 	if game.board.won:
 		view.say(p, "ตีฐานศัตรูแตกครบแล้ว!", GOOD)
+	elif game.board.nests_left() < nests and game.cleared() == Game.LAIR_LOCK and game.board.lair() != Game.NOWHERE:
+		view.say(p, "ประตูถ้ำบอสเปิดแล้ว!", GOOD)
 	elif game.board.nests_left() < nests:
 		view.say(p, ("ผนึกแตกแล้ว! " if kind == CellData.Nest.SEAL else "ตีฐานแตกแล้ว! ") + _got(loot)
 			+ (" +1{helmet}" if kind == CellData.Nest.CURSED else ""), GOOD)
@@ -923,6 +925,12 @@ func _refresh() -> void:
 		title.text = "บอส %d" % game.foe()
 		goal_panel.tooltip_text = "ล้มบอสคือชนะ ตีฐานแตก 1 แห่ง บอสอ่อนลง 1"
 		view.boss_text = "บอส %d" % game.foe()
+		if game.lair_locks() > 0:
+			progress.max_value = Game.LAIR_LOCK
+			progress.value = game.cleared()
+			title.text = "ฐาน %d/%d" % [game.cleared(), Game.LAIR_LOCK]
+			goal_panel.tooltip_text = "ตีฐานศัตรูให้แตก %d แห่ง ประตูถ้ำบอสจึงเปิด" % Game.LAIR_LOCK
+			view.boss_text = "ประตูปิด"
 	if board.boss:
 		var seals := board.seals().size()
 		title.text = "ผนึก %d/%d" % [Game.SEALS - seals, Game.SEALS] if seals else "มังกร %d" % game.dragon

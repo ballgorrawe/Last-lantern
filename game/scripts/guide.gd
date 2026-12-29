@@ -28,7 +28,7 @@ const LESSON := [
 	["look", "raid_day", "ศัตรูจะออกมาตีเรา กล่องนี้เตือนล่วงหน้า\nว่าจะโดนอะไร อีกกี่คืน และต้องทำอะไร\nแตะกล่องเมื่อไรก็ได้ เพื่อดูว่าเลขมาจากไหน"],
 	["press", "shop", "ศัตรูที่มาตีค่ายจะมากขึ้นทุก %d วัน\nทหาร 1 คน สู้ศัตรูได้ 1 ตัว จึงต้องจ้างเพิ่มไว้\nกดเปิดร้านค้า" % Game.RAID_EVERY],
 	["press", "hire", "จ้างทหารด้วยอาหาร\nระวัง ถ้าทหารหมดเมื่อไรคือแพ้\nกดจ้าง 1 คน"],
-	["look", "goal", "นี่คือแรงของราชาก็อบลิน เรายังสู้ไม่ไหว\nทุกฐานที่ตีแตก มันอ่อนลง 1 ทหารทุกคนเพิ่มแรงเรา 1\nไม่รู้จะทำอะไรต่อ ดูคำแนะนำที่มุมซ้ายล่าง"],
+	["look", "goal", "ฐานศัตรูปิดประตูถ้ำของราชาก็อบลินไว้\nตีฐานให้แตก %d แห่ง ประตูจึงเปิด แล้วไปล้มมัน\nไม่รู้จะทำอะไรต่อ ดูคำแนะนำที่มุมซ้ายล่าง" % Game.LAIR_LOCK],
 ]
 # เล่าเรื่องคั่นก่อนขั้นนี้ {ขั้น: ฉากใน story.gd}
 const SCENES := {5: "l1", 12: "l2", 16: "l3"}
@@ -162,6 +162,8 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		return "แรงเราพอล้มบอสแล้ว\nกดปุ่มสู้บอสใต้ร้านค้าเลย!"
 	if game.board.boss and game.can_slay():
 		return "ผนึกแตกครบ! มังกรแรง %d เราแรง %d เพิ่มทหารหรือหอ" % [game.dragon, game.power()]
+	if not game.board.boss and game.can_slay():
+		return "ประตูถ้ำเปิดแล้ว! บอสแรง %d เราแรง %d จ้างทหารเพิ่ม" % [game.foe(), game.power()]
 	if game.board.boss and game.days_to_fire() == 0:
 		return "คืนนี้มังกรพ่นไฟในเขตแดง! ที่ว่างจะมีหมอกกลับมา"
 	if game.stage >= 2:
@@ -170,7 +172,7 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		if game.count(BARRACKS) == 0 and game.can_pay(Game.BUILD_COST[BARRACKS]):
 			return "ของพอสร้างค่ายทหารแล้ว ต้องมีที่ว่าง 2×2 ช่อง"
 		if game.stage >= 4 and game.count(MAGE) == 0 and game.count(BARRACKS) > 0 and game.can_pay(Game.BUILD_COST[MAGE]):
-			return "สร้างหอจอมเวท ไว้ล้างคำสาปอัศวินดำ"
+			return "สร้างหอจอมเวท ไว้ล้างคำสาปและล้มอัศวินดำ"
 		if game.count(BARRACKS) > 0 and game.dwarves == 0:
 			return "ฝึกคนแคระไว้สักคน โครงกระดูกแพ้ค้อนเท่านั้น"
 	if game.board.cells.any(func(c: CellData): return c.scouted and not c.nest and not c.opened):

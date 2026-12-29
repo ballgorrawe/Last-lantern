@@ -160,7 +160,7 @@ func _soldiers() -> void:
 		g.stock.x = 99
 		g.soldiers = 99
 		g.raid(p)
-	check(not g.over() and g.foe() == 1, "clearing every other nest leaves a weak boss")
+	check(not g.over() and g.foe() == Game.BOSSES[1].power - Board.NEST_COUNT + 1, "clearing every other nest leaves a weak boss")
 
 ## บอสด่าน 1: เห็นตั้งแต่แรก ต้องเดินไปถึง ปราบรังแล้วอ่อนลง และแรงไม่พอเสียทหาร
 func _boss() -> void:
@@ -176,36 +176,51 @@ func _boss() -> void:
 	check(g.foe() == power - 1, "each nest cleared weakens the boss")
 	walk(g, g.board.lair())
 	g.stock = Vector3i(40, 0, 0)
+	g.soldiers = 99
+	check(g.lair_locks() == Game.LAIR_LOCK - 1 and not g.can_slay() and not g.slay(), "a big army cannot skip the map")
+	_unlock(g)
+	power = g.foe()
+	check(g.lair_locks() == 0 and power == Game.BOSSES[1].power - Game.LAIR_LOCK, "enough nests open the gate")
 	check(g.can_slay() and not g.can_raid(g.board.lair()) and g.raid(g.board.lair()).is_empty(), "the boss is fought, not raided")
-	g.soldiers = power - 5
+	g.soldiers = power - 4
 	var loss := g.slay_loss()
-	check(loss == 2 and g.slay() and g.soldiers == power - 7 and not g.over() and g.foe() == power - 1, "a short army loses soldiers and the boss recovers")
-	g.soldiers = power - 1
-	check(g.slay() and g.board.won and g.soldiers == power - 1, "beating the boss wins the stage")
+	check(loss == 2 and g.slay() and g.soldiers == power - 6 and not g.over() and g.foe() == power, "a short army loses soldiers and the boss recovers")
+	g.soldiers = power
+	check(g.slay() and g.board.won and g.soldiers == power, "beating the boss wins the stage")
 	g.start(1)
 	walk(g, g.board.lair())
+	_unlock(g)
 	g.stock = Vector3i(40, 0, 0)
 	check(g.slay() and g.board.lost, "rushing the boss is a loss")
-	g.start(1, 2)
-	check(g.board.lair() != Game.NOWHERE and g.foe() == Game.BOSSES[2].power, "stage two has its own boss")
-	walk(g, g.board.lair())
-	g.stock = Vector3i(40, 0, 0)
-	g.soldiers = 40
-	check(g.boss_needs_dwarf() and not g.can_slay() and not g.slay(), "the skeleton general needs a dwarf")
-	g.dwarves = 1
-	check(g.slay() and g.board.won, "with a dwarf the general falls")
+	for n in [2, 3, 4]:
+		g.start(1, n)
+		check(g.board.lair() != Game.NOWHERE and g.foe() == Game.BOSSES[n].power, "stage %d has its own boss" % n)
+		walk(g, g.board.lair())
+		_unlock(g)
+		g.stock = Vector3i(40, 0, 0)
+		g.soldiers = 40
+		var needs: String = Game.BOSSES[n].get("needs", "")
+		check(g.boss_lacks() == needs and g.can_slay() == needs.is_empty(), "the boss of stage %d needs the right help" % n)
+		if needs == "dwarf":
+			g.dwarves = 1
+		elif needs == "mage":
+			g.board.at(Vector2i(Board.CAMP.x + 1, Board.CAMP.y)).building = MAGE
+		check(g.slay() and g.board.won, "the boss of stage %d falls" % n)
+
+func _unlock(g: Game) -> void:
+	while g.lair_locks() > 0:
+		g.board.clear_nest(nests(g)[0])
 
 ## มอนที่ตีค่ายเริ่มน้อยแล้วเพิ่ม และไม่มีใครพังตึกช่วงต้น
 func _pressure() -> void:
 	var g := Game.new()
-	var sizes := [[], [2, 4, 6, 8], [2, 5, 8, 11], [3, 7, 11, 15], [3, 7, 11, 15], [2, 6, 10, 14]]
 	for n in range(1, Game.LAST_STAGE + 1):
 		g.start(4, n)
 		var waves := []
 		for d in [1, 6, 11, 16]:
 			g.day = d
 			waves.append(g.raid_force())
-		check(waves == sizes[n], "raids grow with the days in stage %d" % n)
+		check(waves == ([2, 3, 4, 5] if n == 1 else [2, 4, 6, 8]), "raids grow with the days in stage %d" % n)
 	for s in 20:
 		g.start(s)
 		for p in plots(g, FARM).slice(0, 5):
@@ -642,6 +657,12 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	if careful and g.soldiers < 2:
 		g.hire()
 	# บอส: คนระวังรอจนแรงพอ มือใหม่ใจร้อนขาดอีกนิดก็สู้
+	# หน้าบอสบอกแรงสองฝั่ง ใกล้ประตูเปิดทุกคนจึงเริ่มสะสมทหาร
+	if not g.board.boss and g.lair_locks() <= 2 and g.power() < g.foe():
+		while g.stock.x >= 9 and g.hire():
+			pass
+		if g.room() == 0 and not plots(g, BARRACKS).is_empty() and g.build(plots(g, BARRACKS)[0], BARRACKS):
+			return
 	if g.can_slay() and not g.board.boss:
 		var lack := g.foe() - g.power()
 		if lack * Game.HIRE_COST.x + Game.SLAY_COST.x <= g.stock.x:
@@ -672,7 +693,7 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		else:
 			g.end_day()
 		return
-	var goals: Array = known.nests.filter(func(q: Vector2i): return g.reached(q) and not (g.board.at(q).scouted and g.missing(q)))
+	var goals: Array = known.nests.filter(func(q: Vector2i): return q != g.board.lair() and g.reached(q) and not (g.board.at(q).scouted and g.missing(q)))
 	if not goals.is_empty():
 		var p: Vector2i = goals[0]
 		if not g.board.at(p).flagged:

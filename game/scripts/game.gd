@@ -18,6 +18,7 @@ const BUILD_COST := {
 	CellData.Building.MAGE: Vector3i(0, 4, 3),
 	CellData.Building.STOREHOUSE: Vector3i(0, 4, 0),
 }
+const FARM_TOP := 5                   # ฟาร์มแพงขึ้นหลังละ 1 ไม้ แต่ไม่เกินเท่านี้
 const BUILD_ON := {
 	CellData.Building.FARM: CellData.Terrain.GRASS,
 	CellData.Building.SAWMILL: CellData.Terrain.FOREST,
@@ -44,21 +45,25 @@ const HOUSE_STORE := Vector3i(6, 6, 3)    # คลังหนึ่งหลั
 # raid = มอนที่บุกค่ายครั้งแรก และจำนวนที่เพิ่มทุกครั้งถัดไป
 const STAGES := [
 	{},
-	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "raid": Vector2i(2, 2), "nests": {CellData.Nest.BOSS: 1}},
-	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 3), "nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 8}},
-	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(3, 4),
-		"nests": {CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
-	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(3, 4),
-		"nests": {CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
-	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 4),
+	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "raid": Vector2i(2, 1), "nests": {CellData.Nest.BOSS: 1}},
+	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2), "nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 8}},
+	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2),
+		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
+	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(2, 2),
+		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
+	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 2),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
 # บอสประจำด่าน ล้มได้คือชนะ power = แรงตอนเริ่ม ลดลง 1 ต่อรังที่ปราบ (มังกรลดด้วยการสู้แทน)
+# needs = สิ่งที่ต้องมีจึงสู้ได้ ใช้คำเดียวกับ missing()
+const LAIR_LOCK := 12                 # ต้องปราบรังเท่านี้ ประตูถ้ำบอสจึงเปิด กันรีบล้มบอสโดยข้ามทั้งแมป
 const BOSSES := {
-	1: {"name": "ราชาก็อบลิน", "picture": "goblin_king", "power": 20},
-	2: {"name": "แม่ทัพโครงกระดูก", "picture": "skeleton_general", "power": 20, "dwarf": true},   # dwarf = ต้องมีคนแคระจึงสู้ได้
-	5: {"name": "มังกร", "picture": "dragon", "power": 18},
+	1: {"name": "ราชาก็อบลิน", "picture": "goblin_king", "power": 26},
+	2: {"name": "แม่ทัพโครงกระดูก", "picture": "skeleton_general", "power": 26, "needs": "dwarf"},
+	3: {"name": "หัวหน้าโจร", "picture": "bandit_chief", "power": 26},
+	4: {"name": "อัศวินดำ", "picture": "black_knight", "power": 26, "needs": "mage"},
+	5: {"name": "มังกร", "picture": "dragon", "power": 26},
 }
 const TOWN_CHEST := Vector3i(4, 4, 2)
 const LOOTS := {
@@ -249,6 +254,8 @@ func chest() -> Vector3i:
 func build_cost(kind: int) -> Vector3i:
 	if kind == CellData.Building.FARM and count(kind) == 0:
 		return Vector3i.ZERO
+	if kind == CellData.Building.FARM:
+		return Vector3i(0, mini(count(kind) + 1, FARM_TOP), 0)
 	return BUILD_COST[kind]
 
 static func multiplier(number: int) -> int:
@@ -458,11 +465,7 @@ func reached(p: Vector2i) -> bool:
 ## สิ่งที่ยังขาดเพื่อปราบรังนี้ ว่าง = พร้อม
 func missing(p: Vector2i) -> String:
 	var kind := board.at(p).kind
-	if kind == CellData.Nest.SKELETON and dwarves == 0:
-		return "dwarf"
-	if kind == CellData.Nest.CURSED and working(CellData.Building.MAGE) == 0:
-		return "mage"
-	return ""
+	return _lacking({CellData.Nest.SKELETON: "dwarf", CellData.Nest.CURSED: "mage"}.get(kind, ""))
 
 ## บุกช่องที่ปักธง (รังโครงกระดูกต้องมีคนแคระ): มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียแค่เสบียง
 func raid(p: Vector2i) -> Array[Vector2i]:
@@ -661,11 +664,20 @@ func _burn() -> void:
 func can_slay() -> bool:
 	if over():
 		return false
-	return board.seals().is_empty() if board.boss else board.lair() != NOWHERE and reached(board.lair()) and not boss_needs_dwarf()
+	return board.seals().is_empty() if board.boss else board.lair() != NOWHERE and lair_locks() == 0 and reached(board.lair()) and not boss_lacks()
 
-## บอสด่านนี้แพ้ค้อนคนแคระ แต่เรายังไม่มีคนแคระ
-func boss_needs_dwarf() -> bool:
-	return BOSSES[stage].has("dwarf") and dwarves == 0
+## ต้องปราบรังอีกกี่แห่ง ประตูถ้ำบอสจึงเปิด
+func lair_locks() -> int:
+	return maxi(0, LAIR_LOCK - cleared())
+
+## สิ่งที่ยังขาดก่อนสู้บอสด่านนี้: "dwarf", "mage" หรือ "" = ไม่ขาด
+func boss_lacks() -> String:
+	return _lacking(BOSSES[stage].get("needs", ""))
+
+func _lacking(what: String) -> String:
+	if what == "dwarf" and dwarves == 0 or what == "mage" and working(CellData.Building.MAGE) == 0:
+		return what
+	return ""
 
 ## แรงบอสตอนนี้
 func foe() -> int:

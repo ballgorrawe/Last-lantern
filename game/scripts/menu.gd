@@ -36,7 +36,8 @@ const PRIMER := [
 	["หนึ่งวันทำได้ 3 อย่าง", [["bolt", 40], ["bolt", 40], ["bolt", 40], "  ", ["spyglass", 52], ["farm", 72], ["swords", 52]],
 		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก ตีฐาน ใช้ครั้งละ 1\nใช้หมดแล้วจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
 	["ชนะและแพ้ยังไง", [["soldier", 60], ["swords", 44], ["goblin_king", 88], "     ", ["goblin", 56], ["goblin", 56], ">", ["tent", 76]],
-		"ชนะ เมื่อล้มราชาก็อบลิน มันแข็งมาก แต่ทุกฐานที่เราตีแตกทำให้มันอ่อนลง\nศัตรูจะมาตีค่ายทุก %d วัน และมากขึ้นทุกครั้ง มีกล่องเตือนล่วงหน้าเสมอ\nแพ้ เมื่อทหารหมด" % Game.RAID_EVERY],
+		"ชนะ เมื่อล้มราชาก็อบลิน ต้องตีฐานให้แตก %d แห่งก่อน ประตูถ้ำของมันจึงเปิด\n" % Game.LAIR_LOCK
+			+ "ศัตรูจะมาตีค่ายทุก %d วัน และมากขึ้นทุกครั้ง มีกล่องเตือนล่วงหน้าเสมอ\nแพ้ เมื่อทหารหมด" % Game.RAID_EVERY],
 ]
 
 # เปิดด่าน 2 ขึ้นไป: เนื้อเรื่องหนึ่งบรรทัด กับของใหม่สี่อย่าง
@@ -51,12 +52,12 @@ const NEW_THINGS := [[], [], [
 	[["tower", 46], ["swords", 28], ["goblin", 40]], "หอหนึ่งหลังกันศัตรู 1 ตัว",
 	[["bandit", 44], ">", ["bread", 30], ["logs", 30]], "เผลอโดนโจร ของหาย",
 	[["swords", 30], ["bandit", 44], ">", ["bread", 30], ["iron", 30]], "ปราบโจร ได้ของเยอะ",
-	[["dwarf", 44], ["swords", 28], ["skeleton", 44]], "โครงกระดูกยังตามมา",
+	[["lair", 48], ["swords", 28], ["bandit_chief", 52]], "ล้มหัวหน้าโจรคือชนะ",
 ], [
 	[["mage", 46], ["swords", 28], ["cursed", 44]], "หอจอมเวทล้างคำสาป",
 	[["cursed", 44], ">", ["soldier", 44], "+1"], "พ้นคำสาปแล้วมาช่วยเรา",
 	[["mage", 46], ">", ["lantern", 36], "+1"], "สร้างหอ ได้ตะเกียงเพิ่ม",
-	[["goblin", 38], ["bandit", 40], ["skeleton", 40]], "ศัตรูบุกหนักขึ้น เตรียมทหาร",
+	[["mage", 46], ["swords", 28], ["black_knight", 52]], "ล้มอัศวินดำคือชนะ ใช้หอ",
 ], [
 	[["seal", 40], ["seal", 40], ["seal", 40]], "หาผนึก 3 ชิ้นในหมอก",
 	[["dragon", 50], ">", ["fire", 40]], "มังกรพ่นไฟทุก %d วัน" % Game.FIRE_EVERY,
@@ -260,7 +261,7 @@ func _briefing() -> void:
 	row.add_child(frame)
 	var text := _column(frame, 4)
 	UiKit.label(text, 14, "มังกรเผาเมืองหลวง หมอกคำสาปกลืนทั้งแผ่นดิน\nท่านคืออัศวินฝึกหัดคนสุดท้าย กับกองไฟกองเดียว")
-	for goal in [["characters/goblin_king", "ชนะเมื่อ ล้มราชาก็อบลิน ตีฐานแตก 1 แห่ง มันอ่อนลง 1"],
+	for goal in [["characters/goblin_king", "ชนะเมื่อ ล้มราชาก็อบลิน ตีฐานแตก %d แห่ง ประตูถ้ำจึงเปิด" % Game.LAIR_LOCK],
 			["icons/helmet", "แพ้เมื่อ ทหารหมดค่าย"],
 			["icons/pennant", "ศัตรูบุกทุก %d วัน และมากขึ้นทุกครั้ง" % Game.RAID_EVERY]]:
 		var line := HBoxContainer.new()
@@ -469,10 +470,14 @@ func ask_boss(fight: Callable) -> void:
 		us.append(["dwarf", 60])
 	UiKit.picture_row(box, us + ["เรา %d  " % game.power(), ["swords", 36], "  บอส %d" % game.foe(), [boss.picture, 110]], 22)
 	var outcome := "แรงเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "แรงเรายังไม่พอ ถ้าสู้ตอนนี้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
-	if game.boss_needs_dwarf():
-		outcome = "%sแพ้ค้อนเท่านั้น ต้องมีคนแคระก่อน" % boss.name
-	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 and not game.boss_needs_dwarf() else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if boss.has("dwarf") and game.dwarves > 0:
+	var lack := game.boss_lacks()
+	if lack:
+		outcome = "%sแพ้ค้อนเท่านั้น ต้องมีคนแคระก่อน" % boss.name if lack == "dwarf" else "%sมีคำสาปคุ้มกัน ต้องมีหอจอมเวทก่อน" % boss.name
+	var locks := 0 if game.board.boss else game.lair_locks()
+	if locks > 0:
+		outcome = "ประตูถ้ำยังปิด ตีฐานให้แตกอีก %d แห่งจึงเปิด" % locks
+	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 and not lack and locks == 0 else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if boss.get("needs") == "dwarf" and game.dwarves > 0:
 		UiKit.picture_row(box, [["dwarf", 24], "มีคนแคระ %d คนแล้ว จึงสู้%sได้" % [game.dwarves, boss.name]], 14, Color("2f6b1f"))
 	var how := "ทหาร%s หรือหอ ให้แรงเราอย่างละ 1" % (" คนแคระ" if game.dwarves > 0 else "")
 	if not game.board.boss:
