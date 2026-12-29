@@ -464,12 +464,17 @@ func ask_boss(fight: Callable) -> void:
 	frame.add_theme_stylebox_override("panel", UiKit.box("window", 26, 28))
 	v.add_child(frame)
 	var box := _column(frame, 6)
-	UiKit.picture_row(box, [["soldier", 60], "เรา %d  " % game.power(), ["swords", 36], "  บอส %d" % game.foe(), [boss.picture, 110]], 22)
+	var us := [["soldier", 60]]
+	if game.dwarves > 0:
+		us.append(["dwarf", 60])
+	UiKit.picture_row(box, us + ["เรา %d  " % game.power(), ["swords", 36], "  บอส %d" % game.foe(), [boss.picture, 110]], 22)
 	var outcome := "แรงเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "แรงเรายังไม่พอ ถ้าสู้ตอนนี้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
 	if game.boss_needs_dwarf():
 		outcome = "%sแพ้ค้อนเท่านั้น ต้องมีคนแคระก่อน" % boss.name
 	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 and not game.boss_needs_dwarf() else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var how := "ทหาร 1 คน หรือหอ 1 หลัง ให้แรงเรา 1"
+	if boss.has("dwarf") and game.dwarves > 0:
+		UiKit.picture_row(box, [["dwarf", 24], "มีคนแคระ %d คนแล้ว จึงสู้%sได้" % [game.dwarves, boss.name]], 14, Color("2f6b1f"))
+	var how := "ทหาร%s หรือหอ ให้แรงเราอย่างละ 1" % (" คนแคระ" if game.dwarves > 0 else "")
 	if not game.board.boss:
 		how += "\nตีฐานแตก 1 แห่ง บอสอ่อนลง 1 ถ้าสู้ไม่ชนะ บอสจะหายดี"
 		if not game.reached(game.board.lair()):
