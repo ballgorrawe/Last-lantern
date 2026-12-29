@@ -155,7 +155,8 @@ func _soldiers() -> void:
 	g.stock = Vector3i(9, 9, 0)
 	var nest := nests(g)[0]
 	walk(g, nest)
-	check(g.raid(nest).is_empty() and g.points == 3, "raid needs a flag")
+	check(g.can_raid(nest) and not g.board.at(nest).flagged, "a flag is not needed to raid")
+	check(not g.can_raid(Board.CAMP), "open land cannot be raided")
 	g.stock.x = 11
 	g.explore(nest)
 	check(g.soldiers == 2 and g.hurt and g.points == 2 and not g.over(), "hitting a nest costs one soldier")
@@ -519,10 +520,7 @@ func _lesson() -> void:
 				ok = p != Guide.NOWHERE
 			"nest":
 				ok = p != Guide.NOWHERE and g.board.at(p).nest
-				if ok and g.board.at(p).flagged:
-					ok = not g.raid(p).is_empty()
-				elif ok:
-					g.board.toggle_flag(p)
+				ok = ok and not g.raid(p).is_empty()
 			"end":
 				ok = g.points == 0
 				g.end_day()

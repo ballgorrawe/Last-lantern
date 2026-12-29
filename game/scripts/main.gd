@@ -625,14 +625,13 @@ func _finish() -> void:
 func _on_flag(p: Vector2i) -> void:
 	if busy or game.over() or game.board.at(p).opened:
 		return
-	if guide.teaching() and (p != guide.cell or mode != Mode.FLAG):
+	if guide.teaching():
 		return
 	game.board.toggle_flag(p)
 	if game.board.at(p).scouted:
 		view.say(p, "รู้อยู่แล้วว่า" + ("มีฐานศัตรู" if game.board.at(p).nest else "ปลอดภัย"), UiKit.CREAM)
 	else:
 		view.say(p, "{pennant}" if game.board.at(p).flagged else "เอาธงออก", UiKit.CREAM)
-	_taught()
 	_refresh()
 
 ## บอกล่วงหน้าว่าแตะช่องนี้แล้วจะเกิดอะไร
@@ -653,8 +652,8 @@ func _update_hint() -> void:
 		view.hint = "เอาธงออก" if c.flagged else "{pennant}"
 	elif mode == Mode.RAID and game.can_raid(view.hover):
 		view.hint = "{swords} จัดทัพ"
-	elif mode == Mode.RAID and c.flagged:
-		view.hint = "ยังเดินไปไม่ถึง"
+	elif mode == Mode.RAID and not c.opened:
+		view.hint = "ปลอดภัย" if c.scouted and not c.nest else "ยังเดินไปไม่ถึง"
 	elif mode == Mode.LANTERN:
 		view.hint = "{lantern}"
 	elif BUILD_KIND.has(mode) and view.hover == asked:
@@ -801,8 +800,6 @@ func _lesson_rect(what: String) -> Rect2:
 			return mode_buttons[Mode.EXPLORE].get_global_rect()
 		"end":
 			return end_button.get_global_rect()
-		"flag":
-			return mode_buttons[Mode.FLAG].get_global_rect()
 		"raid":
 			return mode_buttons[Mode.RAID].get_global_rect()
 		"lantern":
@@ -973,7 +970,7 @@ func _refresh() -> void:
 			var p := Vector2i(x, y)
 			if board.at(p).scouted and game.will_sally(p):
 				view.warn.append(p)
-			if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode])) or (mode == Mode.RAID and game.can_raid(p)):
+			if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode])) or (mode == Mode.RAID and board.at(p).flagged and game.can_raid(p)):
 				view.highlight.append(p)
 	_update_hint()
 	_show_lesson()

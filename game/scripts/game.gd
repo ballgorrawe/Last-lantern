@@ -544,8 +544,12 @@ func _tell_nest() -> Vector2i:
 		board.reveal_nest(best)
 	return best
 
+## บุกหมอกช่องไหนก็ได้ที่เดินถึง ธงเป็นแค่เครื่องหมายกันลืม
 func can_raid(p: Vector2i) -> bool:
-	return not over() and board.inside(p) and board.at(p).flagged and board.at(p).kind != CellData.Nest.BOSS and reached(p)
+	return not over() and board.inside(p) and not board.at(p).opened and p != board.lair() and not _known_safe(p) and reached(p)
+
+func _known_safe(p: Vector2i) -> bool:
+	return board.at(p).scouted and not board.at(p).nest
 
 ## เสบียงของกองนี้ ถ้าไปตีรังตอนนี้
 func raid_cost(party: Vector2i) -> Vector3i:
@@ -634,7 +638,7 @@ func reached(p: Vector2i) -> bool:
 				next.append(n)
 	return false
 
-## บุกช่องที่ปักธงด้วยกองนี้ (ไม่ระบุ = กองที่พอดี): มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียแค่เสบียง
+## บุกช่องหมอกด้วยกองนี้ (ไม่ระบุ = กองที่พอดี): มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียแค่เสบียง
 func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 	hurt = false
 	fell = 0
@@ -642,7 +646,11 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 	spilled = Vector3i.ZERO
 	var newly: Array[Vector2i] = []
 	if not can_raid(p):
-		message = "ยังเดินไปไม่ถึง เปิดทางไปก่อน" if board.inside(p) and board.at(p).flagged else "ปักธงช่องที่คิดว่ามีฐานศัตรูก่อน แล้วค่อยบุก"
+		message = "ยังเดินไปไม่ถึง เปิดทางไปก่อน"
+		if board.inside(p) and board.at(p).opened:
+			message = "ไม่มีศัตรูตรงนี้ แตะหมอกที่คิดว่ามีฐาน"
+		elif board.inside(p) and _known_safe(p):
+			message = "ช่องนี้ปลอดภัย กดกล้องแล้วเปิดได้เลย"
 		return newly
 	if party == Vector2i.ZERO:
 		party = crew(worst(p), camp_force(p))
