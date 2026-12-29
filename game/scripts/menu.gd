@@ -462,7 +462,7 @@ func settings(from: Callable) -> void:
 func raid_night(line: String) -> void:
 	var report := game.report
 	var through: bool = report.raid > report.soldiers
-	_battle_page("ศัตรูบุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "ศัตรูทุก %d ตัวล้มทหาร 1 คน ถ้าทหารน้อยกว่าจะเสียเพิ่ม" % Game.KILLS_PER,
+	_battle_page("ศัตรูบุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report, game.stage), "ศัตรูทุก %d ตัวล้มทหาร 1 คน ถ้าทหารน้อยกว่าจะเสียเพิ่ม" % Game.KILLS_PER,
 		"ต้านไว้ได้! ไม่เสียใครเลย" if report.lost == 0 else "ศัตรูทะลวงเข้าเมือง! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
 		not through, finished if game.over() else day_end.bind(line))
 	Sound.speak("raid", 0.7)
@@ -471,7 +471,7 @@ func boss_fight(next: Callable) -> void:
 	var duel := game.duel
 	var slain: bool = duel.lost == 0
 	var boss: String = duel.boss.name
-	_battle_page("สู้%s!  เรา %d ต่อ %d" % [boss, duel.power, duel.before], Duel.new(duel), "หอช่วยยิง +%d" % game.towers() if game.towers() else "บุก!",
+	_battle_page("สู้%s!  เรา %d ต่อ %d" % [boss, duel.power, duel.before], Duel.new(duel, game.stage), "หอช่วยยิง +%d" % game.towers() if game.towers() else "บุก!",
 		"%sล้มแล้ว!" % boss if slain else "%sเหลือพลัง %d เอาคืน! เสียทหาร %d คน" % [boss, duel.before - duel.power, duel.lost], slain, next)
 
 const NAMES := {
@@ -593,25 +593,72 @@ func _picker(parent: Node, picture: String, now: int, most: int, each: int, chos
 		b.add_theme_font_size_override("font_size", 28)
 	UiKit.label(col, 13, "พลังคนละ %d" % each, Color("2f6b1f") if each > Game.MIGHT else RED if each < Game.MIGHT else UiKit.INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-## หน้าฉากสู้: กดข้ามได้ จบฉากแล้วบอกผล
+## หน้าฉากสู้เต็มจอ: กดข้ามได้ จบฉากแล้วบอกผล
 func _battle_page(heading: String, battle: Battle, before: String, after: String, good: bool, next: Callable) -> void:
 	var go := func():
 		if battle.over:
 			next.call()
 		else:
 			battle.skip()
-	var v := _open(false, go)
-	_heading(v, heading, 26, Color("ff9c8a"))
-	v.add_child(battle)
-	var words := UiKit.label(v, 17, before, UiKit.CREAM)
-	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var button := UiKit.button(v, "ข้าม", go, WIDE)
-	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_open(false, go)
+	page.queue_free()
+	page = Control.new()
+	page.clip_contents = true
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(page)
+	page.add_child(battle)
+	# แถบดำบนล่างแบบภาพยนตร์ ตัวหนังสืออยู่บนแถบ ไม่ทับคนสู้
+	var bars := []
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color(0.04, 0.03, 0.05, 0.88)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(bar)
+		bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+		if top:
+			bar.offset_bottom = 46
+		else:
+			bar.offset_top = -46
+		bars.append(bar)
+	var title := UiKit.label(bars[0], 22, heading, Color("ff9c8a"))
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if battle is Duel:
+		_boss_bar(battle)
+	var words := UiKit.label(bars[1], 17, before, UiKit.CREAM)
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.offset_right = -130
+	words.offset_left = 20
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var button := UiKit.button(page, "ข้าม", go, Vector2(116, 40))
+	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.offset_left = -124
+	button.offset_right = -8
+	button.offset_top = -43
+	button.offset_bottom = -3
 	battle.finished.connect(func():
 		words.text = after
 		words.add_theme_color_override("font_color", Color("b8f28a") if good else Color("ff9c8a"))
 		button.text = "ต่อไป"
 		UiKit.set_gold(button, true))
+
+## แถบพลังบอสใต้ชื่อ ลดตามจังหวะที่โดนฟัน
+func _boss_bar(duel: Duel) -> void:
+	var back := ColorRect.new()
+	back.color = Color("2a1b10")
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(back)
+	back.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	back.offset_left = -170
+	back.offset_right = 170
+	back.offset_top = 52
+	back.offset_bottom = 66
+	var fill := ColorRect.new()
+	fill.color = Color("d8452e")
+	fill.position = Vector2(2, 2)
+	back.add_child(fill)
+	duel.draw.connect(func(): fill.size = Vector2(336 * duel.health(), 10))
 
 ## เหตุการณ์ที่เจอตอนเปิดช่อง ต้องเลือกก่อน จึงไม่มีทางย้อนกลับ
 func meet(event: Dictionary, chosen: Callable) -> void:
