@@ -72,7 +72,7 @@ const BOSSES := {
 	2: {"name": "แม่ทัพโครงกระดูก", "picture": "skeleton_general", "power": 300, "kind": CellData.Nest.SKELETON},
 	3: {"name": "หัวหน้าโจร", "picture": "bandit_chief", "power": 300, "kind": CellData.Nest.BANDIT},
 	4: {"name": "อัศวินดำ", "picture": "black_knight", "power": 300, "kind": CellData.Nest.CURSED},
-	5: {"name": "มังกร", "picture": "dragon", "power": 190, "kind": CellData.Nest.GOBLIN},
+	5: {"name": "มังกร", "picture": "dragon", "power": 250, "kind": CellData.Nest.GOBLIN},
 	6: {"name": "ราชาน้ำแข็ง", "picture": "frost_king", "power": 340, "kind": CellData.Nest.TROLL},
 }
 const MIGHT := 10                     # พลังของคนหนึ่งคนตามปกติ ของหอหนึ่งหลัง และที่บอสเสียต่อรังที่ปราบ
