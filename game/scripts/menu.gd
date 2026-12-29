@@ -387,6 +387,8 @@ func day_end(line: String) -> void:
 		_result(rows, "tiles/forest", "เก็บของป่า", Game.gain_text(found))
 	if report.eaten > 0:
 		_result(rows, "icons/helmet", "ทหารกินเสบียง", "อาหาร -%d" % report.eaten, RED)
+	if report.spilled:
+		_result(rows, "buildings/storehouse", "คลังเต็ม เก็บไม่ลง", Game.gain_text(report.spilled).replace("+", "-"), RED)
 	if report.broken:
 		var names := {}
 		for kind in report.broken:

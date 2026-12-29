@@ -161,8 +161,16 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		return "ช่องกรอบเขียวปลอดภัยแน่ เปิดได้เลย"
 	if game.count(SAWMILL) == 0 and game.stock.x >= 3:
 		return "ยังไม่มีไม้เข้าเลย สร้างโรงเลื่อยบนป่าสักหลังสิ"
-	if game.stock.x >= Game.RAID_COST.x and not _sure_nests(true).is_empty():
-		return "เจอรังแล้ว กดบุกรังเพื่อยึดพื้นที่ก่อนมันโต"
+	if game.stage < 2 or game.count(MINE) > 0:
+		for axis in 3:
+			if game.days_to_full(axis) in [0, 1] and game.income()[axis] > 0:
+				return "%sจะล้นคลัง รีบใช้\nหรือสร้างคลังเก็บของเพิ่ม" % ["อาหาร", "ไม้", "เหล็ก"][axis]
+	var flagged := _sure_nests(true)
+	if flagged.any(game.can_raid):
+		if game.can_pay(game.raid_cost()):
+			return "เจอรังแล้ว กดบุกรังเพื่อยึดพื้นที่ก่อนมันโต"
+	elif not flagged.is_empty():
+		return "เห็นรังแล้วแต่ยังไปไม่ถึง\nเปิดหมอกทำทางไปก่อน"
 	var known := game.board.deduce()
 	if not known.safe.is_empty():
 		return "ดูตัวเลขดี ๆ มีช่องที่รู้แน่ว่าปลอดภัยอยู่"

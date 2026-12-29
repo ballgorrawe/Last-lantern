@@ -7,8 +7,11 @@ const MINE := CellData.Building.MINE
 const BARRACKS := CellData.Building.BARRACKS
 const TOWER := CellData.Building.TOWER
 const MAGE := CellData.Building.MAGE
+const STOREHOUSE := CellData.Building.STOREHOUSE
 const GAMES := 40
 var fails := 0
+var rush := false   # สร้างฟาร์ม 5 หลังก่อนแล้วไล่บุก
+var sweeps := 0
 var stage := int(OS.get_cmdline_user_args()[0].trim_prefix("stage")) if OS.get_cmdline_user_args() else 1   # แยกด่านจะได้รันพร้อมกันได้
 
 func check(ok: bool, what: String) -> void:
@@ -33,10 +36,27 @@ func nests(g: Game) -> Array[Vector2i]:
 func closed_safe(g: Game) -> Array[Vector2i]:
 	return cells_where(g, func(h: Game, p: Vector2i): return not h.board.at(p).opened and not h.board.at(p).nest)
 
+## ทำทางจากแคมป์ไปถึงข้างช่องนี้
+func walk(g: Game, p: Vector2i) -> void:
+	var from := {Board.CAMP: Board.CAMP}
+	var next: Array[Vector2i] = [Board.CAMP]
+	while not next.is_empty():
+		var at: Vector2i = next.pop_front()
+		if at in g.board.neighbors(p):
+			while at != Board.CAMP:
+				g.board.at(at).opened = true
+				at = from[at]
+			return
+		for n in g.board.neighbors(at):
+			if n != p and not g.board.at(n).nest and not from.has(n):
+				from[n] = at
+				next.append(n)
+
 func _init() -> void:
 	if stage == 1:
 		_economy()
 		_soldiers()
+		_store()
 		_raids()
 		_lesson()
 		_events()
@@ -52,6 +72,11 @@ func _init() -> void:
 		_save()
 	var careful := _simulate(true)
 	var novice := _simulate(false)
+	if stage == 1:
+		rush = true
+		var rushed := _simulate(true)
+		print("RUSH ", rushed, " days with three raids ", sweeps)
+		check(rushed.days >= 15 and sweeps <= GAMES / 4, "many farms cannot sweep the map")
 	print("CAREFUL ", careful, "\nNOVICE ", novice)
 	check(careful.stuck == 0 and novice.stuck == 0, "every game ends")
 	check(careful.won > GAMES * 0.6, "careful play usually wins")
@@ -89,6 +114,7 @@ func _soldiers() -> void:
 	g.start(3)
 	g.stock = Vector3i(9, 9, 0)
 	var nest := nests(g)[0]
+	walk(g, nest)
 	check(g.raid(nest).is_empty() and g.points == 3, "raid needs a flag")
 	g.stock.x = 11
 	g.explore(nest)
@@ -98,10 +124,12 @@ func _soldiers() -> void:
 	check(not g.raid(nest).is_empty() and g.stock == stock + Game.LOOTS[CellData.Nest.GOBLIN] - Game.RAID_COST, "raid gives land and loot")
 	check(g.board.nests_left() == Board.NEST_COUNT - 1 and g.soldiers == 2 and g.board.at(nest).opened, "nest is gone for good")
 	var wrong := closed_safe(g)[0]
+	walk(g, wrong)
 	g.board.toggle_flag(wrong)
 	g.stock = Vector3i(2, 9, 0)
 	check(g.raid(wrong).is_empty() and g.soldiers == 2, "raid needs supplies")
 	g.stock.x = 9
+	check(g.raid_cost() == Game.RAID_COST + Game.RAID_MORE, "the second raid of the day costs more")
 	g.raid(wrong)
 	check(g.soldiers == 1 and g.board.at(wrong).opened, "raiding a safe cell costs one soldier")
 	g.stock = Vector3i(3, 0, 0)
@@ -119,12 +147,54 @@ func _soldiers() -> void:
 			break
 	check(g.over() and g.board.lost, "no soldiers left is a loss")
 	g.start(3)
-	for p in nests(g):
+	for p in closed_safe(g):
+		g.board.at(p).opened = true
+	while g.board.nests_left() > 0:
+		var p: Vector2i = nests(g).filter(g.reached)[0]
 		if not g.board.at(p).flagged:
 			g.board.toggle_flag(p)
-		g.stock.x = 9
+		g.stock.x = 99
+		g.soldiers = 99
 		g.raid(p)
 	check(g.board.won and g.over() and not g.board.lost, "clearing every nest wins")
+
+func _store() -> void:
+	var g := Game.new()
+	g.start(3)
+	g.stock = Vector3i(15, 0, 0)
+	g._gain(Vector3i(4, 3, 0))
+	check(g.stock == Vector3i(Game.CAMP_STORE.x, 3, 0) and g.spilled == Vector3i(3, 0, 0), "a full store loses the rest")
+	g.stock = Vector3i(30, 4, 0)
+	g._gain(Vector3i(1, 0, 0))
+	check(g.stock.x == 30, "nothing already owned is thrown away")
+	var spot := plots(g, STOREHOUSE)[0]
+	check(g.build(spot, STOREHOUSE) and g.stock.y == 0 and g.capacity() == Game.CAMP_STORE + Game.HOUSE_STORE, "a storehouse holds more")
+	g._damage(spot)
+	check(g.capacity() == Game.CAMP_STORE, "a broken storehouse holds nothing")
+	g.start(3)
+	g.build(plots(g, FARM)[0], FARM)
+	g.day = 6
+	g.soldiers = 99
+	g.stock = Vector3i(4, 0, 0)
+	g.soldiers = 1
+	var days := g.days_to_full(0)
+	for i in days:
+		check(g.days_to_full(0) == days - i, "the full warning counts down")
+		g.points = 3
+		var left := g.capacity().x - g.stock.x
+		g.stock.x += mini(left, g.income().x - g.upkeep())
+	check(days > 0 and g.days_to_full(0) == 0, "full on the day it said")
+	# ธงไกล ๆ ที่ส่องเจอ บุกไม่ได้จนกว่าจะทำทางไปถึง
+	g.start(3)
+	g.stock = Vector3i(16, 0, 0)
+	var far: Vector2i = nests(g).filter(func(p: Vector2i): return not g.reached(p))[0]
+	g.board.reveal_nest(far)
+	check(g.raid(far).is_empty() and g.points == 3 and g.stock.x == 16 and g.board.at(far).nest, "a nest out of reach cannot be raided and costs nothing")
+	walk(g, far)
+	g.raid(far)
+	check(not g.board.at(far).nest and g.raid_cost() == Game.RAID_COST + Game.RAID_MORE, "a path makes it possible")
+	g.end_day()
+	check(g.raid_cost() == Game.RAID_COST, "a new day resets the raid price")
 
 func _raids() -> void:
 	var g := Game.new()
@@ -281,8 +351,12 @@ func _simulate(careful: bool) -> Dictionary:
 		rng.seed = s
 		var g := Game.new()
 		g.start(s, stage)
+		var last_nests := g.board.nests_left()
 		while not g.over() and g.day < 80:
+			var raids_before := g.raids_today
 			_turn(g, rng, careful)
+			sweeps += int(raids_before == 2 and g.day > 1 and g.points == 3 and g.board.nests_left() < last_nests)
+			last_nests = g.board.nests_left()
 			check(g.stock.x >= 0 and g.stock.y >= 0 and g.stock.z >= 0, "stock never negative")
 		if g.board.won:
 			out.won += 1
@@ -301,10 +375,10 @@ func _events() -> void:
 	for e in Game.EVENTS:
 		for choice in e.choices:
 			g.start(3)
-			g.stock = Vector3i(9, 9, 0)
+			g.stock = Vector3i(6, 6, 0)
 			var hidden := g.board.cells.filter(func(c: CellData): return c.nest and not c.scouted).size()
 			var nest := g.choose(choice)
-			check(g.stock == Vector3i(9, 9, 0) + choice.get("gain", Vector3i.ZERO) - choice.get("cost", Vector3i.ZERO), "event stock " + e.text)
+			check(g.stock == Vector3i(6, 6, 0) + choice.get("gain", Vector3i.ZERO) - choice.get("cost", Vector3i.ZERO), "event stock " + e.text)
 			check(g.soldiers == Game.START_SOLDIERS + choice.get("soldiers", 0), "event soldiers " + e.text)
 			check(g.lanterns == Game.START_LANTERNS + choice.get("lanterns", 0), "event lanterns " + e.text)
 			if choice.has("scout"):
@@ -340,7 +414,7 @@ func _barracks() -> void:
 	check(g.build(plots(g, MINE)[0], MINE) and g.income().z >= 1, "mine gives iron")
 	g.stock = Vector3i(99, 99, 99)
 	check(not g.train_dwarf() and g.dwarves == 0, "dwarves need barracks")
-	check(g.hire() and not g.hire() and g.army() == Game.CAMP_BEDS, "camp has limited beds")
+	check(g.hire() and not g.hire() and g.army() == Game.CAMP_BEDS and g.room() == 0, "camp has limited beds")
 	for p in closed_safe(g):
 		g.board.open(p)
 	g.points = 3
@@ -370,6 +444,7 @@ func _skeletons() -> void:
 	var bones := nests(g).filter(func(p: Vector2i): return g.board.at(p).kind == CellData.Nest.SKELETON)
 	check(bones.size() == 8, "skeleton nests placed")
 	var p: Vector2i = bones[0]
+	walk(g, p)
 	g.board.toggle_flag(p)
 	g.stock = Vector3i(50, 0, 0)
 	g.raid(p)
@@ -408,6 +483,7 @@ func _cursed() -> void:
 	var g := Game.new()
 	g.start(2, 4)
 	var p: Vector2i = of_kind(g, CellData.Nest.CURSED)[0]
+	walk(g, p)
 	g.board.reveal_nest(p)
 	g.stock = Vector3i(30, 30, 30)
 	g.raid(p)
@@ -478,6 +554,13 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	if not careful and rng.randf() < 0.3:
 		g.end_day()
 		return
+	if rush and g.count(FARM) < 5:
+		var good := plots(g, FARM)
+		good.sort_custom(func(a: Vector2i, b: Vector2i): return g.board.at(a).number > g.board.at(b).number)
+		if not good.is_empty() and g.build(good[0], FARM):
+			return
+	if rush and g.count(STOREHOUSE) < 2 and not plots(g, STOREHOUSE).is_empty() and g.build(plots(g, STOREHOUSE)[0], STOREHOUSE):
+		return
 	var known := g.board.deduce()
 	if not careful and rng.randf() < 0.15:
 		var any := cells_where(g, func(h: Game, p: Vector2i): return not h.board.at(p).opened and not h.board.at(p).flagged)
@@ -486,7 +569,7 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		else:
 			g.end_day()
 		return
-	var goals: Array = known.nests.filter(func(q: Vector2i): return not (g.board.at(q).scouted and g.missing(q)))
+	var goals: Array = known.nests.filter(func(q: Vector2i): return g.reached(q) and not (g.board.at(q).scouted and g.missing(q)))
 	if not goals.is_empty():
 		var p: Vector2i = goals[0]
 		if not g.board.at(p).flagged:

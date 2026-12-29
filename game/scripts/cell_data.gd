@@ -3,7 +3,7 @@ extends RefCounted
 ## ข้อมูลของช่องหนึ่งช่องบนกระดาน
 
 enum Terrain { GRASS, FOREST, HILL }
-enum Building { NONE, FARM, SAWMILL, MINE, BARRACKS, TOWER, MAGE }
+enum Building { NONE, FARM, SAWMILL, MINE, BARRACKS, TOWER, MAGE, STOREHOUSE }
 enum Nest { GOBLIN, SKELETON, BANDIT, CURSED, SEAL }
 
 var terrain := Terrain.GRASS

@@ -51,12 +51,13 @@ func _ready() -> void:
 	tex["seal"] = load("res://assets/icons/seal.png")
 	for n in ["goblin", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
-	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage"]:
+	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage", "storehouse"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 
 const BUILDINGS := {CellData.Building.FARM: "farm", CellData.Building.SAWMILL: "mill",
 	CellData.Building.MINE: "mine", CellData.Building.BARRACKS: "barracks",
-	CellData.Building.TOWER: "tower", CellData.Building.MAGE: "mage"}
+	CellData.Building.TOWER: "tower", CellData.Building.MAGE: "mage",
+	CellData.Building.STOREHOUSE: "storehouse"}
 const DWELLERS := {CellData.Nest.GOBLIN: "goblin", CellData.Nest.SKELETON: "skeleton",
 	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal"}
 const FADE := 0.35

@@ -20,12 +20,14 @@ const GOODS := {
 		"gives": ["กันมอนได้ 1", ["goblin", 20]], "no_room": "ต้องมีที่ว่าง"},
 	"mage": {"kind": CellData.Building.MAGE, "stage": 4, "name": "หอจอมเวท",
 		"gives": ["ล้างคำสาป +1", ["lantern", 20]], "no_room": "ต้องมีที่ว่าง"},
+	"storehouse": {"kind": CellData.Building.STOREHOUSE, "stage": 1, "name": "คลังเก็บของ",
+		"gives": ["เก็บเพิ่ม +%d" % Game.HOUSE_STORE.x, ["bread", 18], ["logs", 18]], "no_room": "ต้องมีที่ว่าง"},
 	SOLDIER: {"stage": 1, "name": "ทหาร", "gives": ["สู้มอนได้ 1", ["goblin", 20]]},
 	DWARF: {"stage": 2, "name": "คนแคระ", "gives": ["ปราบ", ["skeleton", 20], "ได้"]},
 }
-const CARD := Vector2(182, 138)
+const CARD := Vector2(154, 138)
 const GAP := 6.0
-const COLUMNS := 4
+const COLUMNS := 5
 const HEAD := 56.0   # ความสูงกันสาดกับป้ายชื่อร้าน
 const SHORT := Color("b02a1a")
 
@@ -84,8 +86,8 @@ func problem(id: String) -> String:
 			return GOODS[id].no_room
 	elif id == DWARF and game.working(CellData.Building.BARRACKS) == 0:
 		return "ต้องมีค่ายทหาร"
-	elif game.army() >= game.beds():
-		return "ที่พักเต็ม"
+	elif game.room() == 0:
+		return "เต็ม %d คน สร้างค่ายเพิ่ม" % game.beds()
 	return "" if game.can_pay(cost(id)) else "ของไม่พอ"
 
 func _owned(id: String) -> int:
@@ -133,6 +135,9 @@ func _fill(id: String) -> void:
 	if _owned(id) > 0:
 		var have := UiKit.label(b, 13, "มี %d" % _owned(id), Color("5a3a18"))
 		have.position = Vector2(16, 10)
+		if not GOODS[id].has("kind"):
+			have.text += "\nไม่จำกัด" if game.stage == 1 else "\nรับอีก %d" % game.room()
+			have.add_theme_font_size_override("font_size", 12)
 
 static func name_of(kind: int) -> String:
 	return GOODS[id_of(kind)].name
