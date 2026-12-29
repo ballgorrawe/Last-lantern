@@ -77,7 +77,7 @@ static func text(game: Game) -> String:
 
 static func copy(game: Game) -> void:
 	var out := text(game)
-	if OS.has_feature("web"):   # บางเบราว์เซอร์ไม่ให้คัดลอกเอง จึงเปิดกล่องให้คัดลอกด้วยมือ
-		JavaScriptBridge.eval("(function(t){var p=function(){window.prompt('คัดลอกข้อความนี้',t)};navigator.clipboard?navigator.clipboard.writeText(t).catch(p):p()})(%s)" % JSON.stringify(out))
+	if OS.has_feature("web"):   # บางเบราว์เซอร์ไม่ให้คัดลอกเอง จึงบันทึกเป็นไฟล์ให้แนบแทน
+		JavaScriptBridge.eval("(function(t){var p=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='last-lantern-log.txt';a.click()};navigator.clipboard?navigator.clipboard.writeText(t).catch(p):p()})(%s)" % JSON.stringify(out))
 	else:
 		DisplayServer.clipboard_set(out)
