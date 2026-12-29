@@ -53,6 +53,8 @@ func _ready() -> void:
 		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage", "storehouse"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
+		if n != "tent":
+			tex[n + "_broken"] = load("res://assets/buildings/%s_broken.png" % n)
 
 const BUILDINGS := {CellData.Building.FARM: "farm", CellData.Building.SAWMILL: "mill",
 	CellData.Building.MINE: "mine", CellData.Building.BARRACKS: "barracks",
@@ -194,8 +196,9 @@ func _draw_mark(p: Vector2i) -> void:
 		else:
 			_text(str(c.number), top_of(p), 21, color)
 	if c.damaged and not c.part():
-		_sprite("fire", top_of(p) + Vector2(sin(clock * 9.0), 0), 40, -4)
-		_tag(top_of(p) + Vector2(0, -20), "ซ่อม %d{logs}" % Game.REPAIR_COST.y, Color("5a3a18"))
+		# ไฟดวงเล็กมุมตึก รูปตึกพังจะได้ไม่ถูกบัง
+		_sprite("fire", top_of(p) + Vector2(15 + sin(clock * 9.0), 0), 22, -6)
+		_tag(top_of(p) + Vector2(0, -26), "-%d{logs}" % Game.REPAIR_COST.y, Color("5a3a18"))
 	if c.opened or not c.scouted or board.lost:
 		return
 	if c.nest:
@@ -278,8 +281,8 @@ func _draw_cell(p: Vector2i) -> void:
 				if pop.has(p):
 					var t: float = 1.0 - pop[p] / POP
 					size *= t * (1.0 + 0.9 * sin(t * PI))
-				_sprite(BUILDINGS[c.building], top, size, 12 if big else 4,
-					Color(0.45, 0.35, 0.35) if c.damaged else Color.WHITE)
+				_sprite(BUILDINGS[c.building] + ("_broken" if c.damaged else ""), top, size, 12 if big else 4,
+					Color(0.82, 0.74, 0.72) if c.damaged else Color.WHITE)
 		if reveal.has(p):
 			var k: float = reveal[p] / FADE
 			_fog(c, top, (1.0 - k) * 30.0, k)
