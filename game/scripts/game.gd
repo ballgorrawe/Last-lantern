@@ -36,16 +36,16 @@ const WHERE := {
 	CellData.Building.MAGE: "หอจอมเวทสร้างบนที่ว่าง ไม่ใช่ภูเขา",
 }
 const CHEST := Vector3i(4, 4, 0)
-# nests = รังพิเศษเรียงจากไกลแคมป์สุด ที่เหลือเป็นก็อบลิน, per_force = มอนกี่ตัวนับเป็นแรงบุก 1
+# nests = รังพิเศษเรียงจากไกลแคมป์สุด ที่เหลือเป็นก็อบลิน
 const STAGES := [
 	{},
-	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "per_force": 8.0, "nests": {}},
-	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "per_force": 8.0, "nests": {CellData.Nest.SKELETON: 8}},
-	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "per_force": 5.5,
+	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "nests": {}},
+	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "nests": {CellData.Nest.SKELETON: 8}},
+	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0),
 		"nests": {CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
-	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "per_force": 6.0,
+	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0),
 		"nests": {CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
-	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "per_force": 5.0,
+	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
@@ -69,7 +69,11 @@ const START_LANTERNS := 3
 const HIRE_COST := Vector3i(3, 0, 0)
 const RAID_COST := Vector3i(4, 0, 0)     # เสบียงบุกรังหนึ่งครั้ง
 const RAID_EVERY := 5
+const PER_FORCE := 8.0                # มอนในรังทั้งแมปทุกกี่ตัวส่งมาบุกค่าย 1 ตัว
 const GROW_EVERY := 3
+const KILLS_PER := 4                  # มอนที่บุกค่ายทุกกี่ตัวล้มทหารได้ 1 คน
+const REPAIR_COST := Vector3i(0, 2, 0)   # ซ่อมตึกหนึ่งหลัง ไม่ใช้แรง
+const LOOKAHEAD := 10                 # มองการโจมตีล่วงหน้ากี่คืน
 const NEST_FULL := 3
 
 const EVENT_CHANCE := 0.2             # โอกาสเจอเหตุการณ์เมื่อเปิดช่องปลอดภัย
@@ -124,7 +128,7 @@ func start(new_seed: int, new_stage := 1) -> void:
 	soldiers = START_SOLDIERS
 	lanterns = START_LANTERNS
 	hurt = false
-	report = {}
+	report = {"broken": []}
 	message = ""
 
 ## บันทึกรอบที่เล่นค้าง ใช้ค่าสุ่มต่อจากเดิม ปิดแล้วเปิดใหม่จึงเปลี่ยนโชคไม่ได้
@@ -217,17 +221,78 @@ func upkeep() -> int:
 func days_to_raid() -> int:
 	return posmod(-day, RAID_EVERY)
 
-## แรงบุกถ้ามอนสเตอร์มาตอนนี้ ต้องมีทหารอย่างน้อยเท่านี้จึงไม่เสียใคร
+## มอนที่จะมาบุกค่ายในวันบุกครั้งหน้า นับที่รังจะโตขึ้นก่อนถึงวันนั้นด้วย
 func raid_force() -> int:
+	var beside := _nests_beside_buildings()
 	var monsters := 0
-	for c in board.cells:
-		monsters += c.monsters
-	return maxi(0, ceili(monsters / float(STAGES[stage].per_force)) - working(CellData.Building.TOWER))
+	for i in board.cells.size():
+		if not board.cells[i].nest:
+			continue
+		var inside: int = board.cells[i].monsters
+		var sallies := beside.has(Vector2i(i % Board.SIZE, i / Board.SIZE))
+		for date in range(day, day + days_to_raid()):
+			if date % GROW_EVERY == 0:
+				inside = mini(inside + 1, NEST_FULL)
+			if sallies and inside >= NEST_FULL:
+				inside = 1
+		monsters += inside
+	return maxi(0, ceili(monsters / PER_FORCE) - working(CellData.Building.TOWER))
+
+## ทหารที่ต้องมีจึงไม่เสียใครในวันบุก: ทหารที่เกินมอนช่วยเพื่อนได้คนละ 1
+func safe_army() -> int:
+	var force := raid_force()
+	return force + ceili(force / float(KILLS_PER))
+
+## ทหารที่จะเสียถ้าถูกบุกตอนนี้
+func raid_loss() -> int:
+	return clampi(safe_army() - army(), 0, army())
 
 ## คืนนี้รังนี้จะออกมาตีตึกข้าง ๆ (คืนวันบุกไม่ออก เพราะไปบุกค่ายแทน)
 func will_sally(p: Vector2i) -> bool:
 	var grown := board.at(p).monsters + int(day % GROW_EVERY == 0)
 	return days_to_raid() != 0 and grown >= NEST_FULL and _nests_beside_buildings().has(p)
+
+## ตึกที่จะโดนตี เรียงจากใกล้สุด: [{cell, kind, nights, monsters}] nights 0 = คืนนี้
+func threats() -> Array:
+	var out := []
+	for c in board.cells:
+		if c.building != CellData.Building.NONE and not c.part() and not c.damaged:
+			var next := _next_attack(c.front)
+			if next:
+				out.append({"cell": c.front, "kind": c.building, "nights": next[0], "monsters": next[1]})
+	out.sort_custom(func(a: Dictionary, b: Dictionary): return a.nights < b.nights)
+	return out
+
+## เดินวันไปข้างหน้าด้วยกติกาเดียวกับ _finish_day คืน [อีกกี่คืน, มอนกี่ตัว] หรือว่าง
+func _next_attack(front: Vector2i) -> Array:
+	var nests := {}
+	for q in board.neighbors(front) + [front]:
+		if board.at(q).front == front:
+			for n in board.neighbors(q):
+				if board.at(n).nest:
+					nests[n] = board.at(n).monsters
+	for night in LOOKAHEAD:
+		var date := day + night
+		var coming := 0
+		for n in nests:
+			if date % RAID_EVERY == 0:
+				nests[n] = mini(nests[n], 1)
+				continue
+			nests[n] = mini(nests[n] + int(date % GROW_EVERY == 0), NEST_FULL)
+			if nests[n] >= NEST_FULL:
+				coming += nests[n]
+		if coming > 0:
+			return [night, coming]
+	return []
+
+func repair(p: Vector2i) -> bool:
+	if over() or not board.at(p).damaged or not _pay(REPAIR_COST):
+		return false
+	var front := board.at(p).front
+	for c in board.cells:
+		if c.building != CellData.Building.NONE and c.front == front:
+			c.damaged = false
+	return true
 
 ## สำรวจช่อง คืนรายการช่องที่เพิ่งเปิด
 func explore(p: Vector2i) -> Array[Vector2i]:
@@ -441,21 +506,18 @@ func _finish_day(found := Vector3i.ZERO) -> void:
 	stock += got
 	var eaten := mini(upkeep(), stock.x)
 	stock.x -= eaten
-	report = {"found": found, "got": got, "eaten": eaten, "raid": -1, "lost": 0, "soldiers": army(), "dwarves": dwarves}
-	for c in board.cells:
-		c.damaged = false
-	if day % GROW_EVERY == 0:
-		for c in board.cells:
-			if c.nest:
-				c.monsters = mini(c.monsters + 1, NEST_FULL)
-	if days_to_raid() == 0:
+	report = {"found": found, "got": got, "eaten": eaten, "raid": -1, "lost": 0, "soldiers": army(), "dwarves": dwarves, "broken": []}
+	if days_to_raid() == 0:   # คืนบุกรังไม่โต จำนวนมอนจึงตรงกับที่เตือนไว้
 		_night_raid()
 	else:
+		if day % GROW_EVERY == 0:
+			for c in board.cells:
+				if c.nest:
+					c.monsters = mini(c.monsters + 1, NEST_FULL)
 		_sally()
 	report.burned = board.boss and not over() and days_to_fire() == 0
 	if report.burned:
 		_burn()
-	report.damaged = board.cells.filter(func(c: CellData): return c.damaged and not c.part()).size()
 	day += 1
 	points = POINTS_PER_DAY
 
@@ -518,14 +580,15 @@ func _sally() -> void:
 			board.at(p).monsters = 1
 			board.reveal_nest(p)
 
-## วันบุก: ทหารน้อยกว่าแรงบุกเท่าไร เสียทหารเท่านั้น และตึกที่ติดรังเสียหาย
+## วันบุก: สู้แล้วมีคนล้มเสมอ เว้นแต่ทหารเกินมอนพอ
 func _night_raid() -> void:
 	var force := raid_force()
 	report.raid = force
-	report.lost = mini(army(), maxi(0, force - army()))
-	if report.lost > 0:
+	report.lost = raid_loss()
+	if force > army():   # มอนเกินทหาร ทะลวงเข้าไปพังตึก
 		for p in _nests_beside_buildings():
 			_damage_beside(p)
+	if report.lost > 0:
 		_lose_soldiers(report.lost)
 	for c in board.cells:
 		c.monsters = mini(c.monsters, 1)
@@ -547,6 +610,8 @@ func _damage_beside(p: Vector2i) -> void:
 
 ## ตึกเสียหายทั้งหลัง แม้โดนแค่ช่องเดียว
 func _damage(p: Vector2i) -> void:
+	if not board.at(p).damaged:
+		report.broken.append(board.at(p).building)
 	for c in board.cells:
 		if c.building != CellData.Building.NONE and c.front == board.at(p).front:
 			c.damaged = true

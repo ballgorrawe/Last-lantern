@@ -142,7 +142,16 @@ func _raids() -> void:
 	var force := g.raid_force()
 	g.soldiers = force - 1
 	g.end_day()
-	check(g.report.lost == 1 and g.soldiers == force - 2, "a gap of one costs one soldier")
+	var toll := ceili(force / float(Game.KILLS_PER))
+	check(g.report.lost == mini(force - 1, toll + 1) and g.soldiers == force - 1 - g.report.lost, "a short army loses more")
+	for extra in [0, toll]:
+		g.board.lost = false
+		g.day = Game.RAID_EVERY
+		g.soldiers = force + extra
+		for c in g.board.cells:
+			c.monsters = 3 if c.nest else 0
+		g.end_day()
+		check(g.report.lost == toll - extra, "an even fight has a price, spare soldiers remove it")
 	# รังโตเต็มตีฟาร์มที่ติดกัน แล้วฟาร์มกลับมาผลิตวันถัดไป
 	for s in 50:
 		g.start(s)
@@ -155,12 +164,52 @@ func _raids() -> void:
 			c.monsters = 3 if c.nest else 0
 		check(nests(g).any(g.will_sally), "the player is warned before a nest attacks")
 		g.end_day()
-		check(g.income() == Vector3i.ZERO and g.report.damaged == 1, "full nest damages the farm beside it")
+		check(g.income() == Vector3i.ZERO and g.report.broken == [FARM], "full nest damages the farm beside it")
 		g.end_day()
-		check(g.income() == normal, "farm recovers after a day")
+		check(g.income() == Vector3i.ZERO, "a broken farm stays broken")
+		g.stock = Vector3i(5, 1, 0)
+		check(not g.repair(near[0]) and g.board.at(near[0]).damaged, "repair needs wood")
+		g.stock = Vector3i(5, 2, 0)
+		var points := g.points
+		check(g.repair(near[0]) and g.income() == normal and g.stock.y == 0 and g.points == points, "repair brings the farm back")
+		_forecast()
 		return
 	check(false, "no farm plot beside a nest")
 
+
+## คำเตือนต้องตรงกับที่เกิดจริงทุกคืน
+func _forecast() -> void:
+	var hits := 0
+	for s in 40:
+		var g := Game.new()
+		g.start(s)
+		for p in closed_safe(g):
+			g.board.open(p)
+		for p in plots(g, FARM).slice(0, 6):
+			g.stock = Vector3i(50, 50, 50)
+			g.points = 3
+			g.build(p, FARM)
+		var seen := {}
+		var coming := g.raid_force()
+		for night in 12:
+			g.soldiers = 99
+			if g.days_to_raid() == Game.RAID_EVERY - 1:
+				coming = g.raid_force()
+			var tonight := g.threats().filter(func(t: Dictionary): return t.nights == 0)
+			for t in tonight:
+				hits += 1
+				check(not seen.has(t.cell) or seen[t.cell] == 1, "the count goes down by one a night")
+			seen.clear()
+			for t in g.threats():
+				seen[t.cell] = t.nights
+			g.end_day()
+			check(g.report.raid in [-1, coming], "the raid is as big as the first warning")
+			check(g.report.broken.size() == tonight.size() and tonight.all(func(t: Dictionary): return g.board.at(t.cell).damaged), "forecast matches the night")
+			for t in tonight:
+				g.stock.y = 9
+				g.repair(t.cell)
+				seen.erase(t.cell)
+	check(hits > 20, "forecast was exercised")
 
 ## บันทึกกลางรอบแล้วเปิดใหม่ ต้องได้เกมเดิมทุกค่า และสุ่มต่อเหมือนเดิม
 func _save() -> void:
@@ -220,7 +269,7 @@ func _lesson() -> void:
 		if not ok:
 			return
 		guide.next()
-	check(g.soldiers >= g.raid_force(), "lesson ends ready for the raid")
+	check(g.raid_loss() < g.army() and g.days_to_raid() > 0, "lesson ends with an army that survives the raid")
 
 ## ผู้เล่นจำลอง ใช้เฉพาะข้อมูลที่คนเห็น careful = จ้างทหาร ใช้ตะเกียง และไม่พลาด
 func _simulate(careful: bool) -> Dictionary:
@@ -404,14 +453,19 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	if g.event:
 		var open: Array = g.event.choices.filter(g.can_choose)
 		g.choose(open[0 if careful else rng.randi_range(0, open.size() - 1)])
+	for c in g.board.cells:
+		if c.damaged and not c.part() and (careful or rng.randf() < 0.5):
+			g.repair(c.front)
 	if g.count(FARM) == 0 and not plots(g, FARM).is_empty() and g.build(plots(g, FARM)[0], FARM):
 		return
 	if careful and g.days_to_raid() <= 2:
-		while g.army() < g.raid_force() + 1 and g.hire():
+		# เหลืออาหารไว้บุกรัง ไม่งั้นจ้างจนหมดแล้วไม่มีวันชนะ
+		while g.raid_loss() > 0 and (g.raid_loss() >= g.army() or g.stock.x >= Game.RAID_COST.x + Game.HIRE_COST.x) and g.hire():
 			pass
-	# มือใหม่จ้างทหารเฉพาะคืนที่มอนสเตอร์จะบุก
-	if not careful and g.days_to_raid() == 0 and g.soldiers < g.raid_force():
-		g.hire()
+	# มือใหม่จ้างทหารเฉพาะคืนที่มอนสเตอร์จะบุก ตามที่กล่องเตือนบอก แต่พอแค่เท่ามอน
+	if not careful and g.days_to_raid() == 0:
+		while g.army() < g.raid_force() and g.hire():
+			pass
 	if careful and g.soldiers < 2:
 		g.hire()
 	if g.stage >= 2 and _town(g, careful):

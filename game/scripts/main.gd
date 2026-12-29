@@ -41,8 +41,6 @@ var holding_price: Button
 var dragon_button: Button
 var day_label: Label
 var soldier_label: Label
-var raid_label: Label
-var force_label: Label
 var points: Array[TextureRect] = []
 var progress: ProgressBar
 var speech: Label
@@ -58,7 +56,8 @@ var end_button: Button
 var zoom := 1.0
 var focus := Vector2.ZERO   # จุดบนกระดานที่อยู่กลางจอ
 var gear: TextureButton
-var raid_box: Control
+var danger := PanelContainer.new()   # ใครจะโดนตี เมื่อไร กี่ตัว
+var danger_rows := VBoxContainer.new()
 
 func _ready() -> void:
 	var back := CanvasLayer.new()
@@ -132,6 +131,13 @@ func _build_ui() -> void:
 	var knight := UiKit.image(ui, "res://assets/characters/knight.png", Vector2(60, 60))
 	_place(knight, Rect2(8, 236, 60, 60))
 	advice = [knight, talk.get_parent()]
+
+	danger.add_theme_stylebox_override("panel", UiKit.box("panel", 18, 24))
+	danger.gui_input.connect(_look_at_danger)
+	danger_rows.add_theme_constant_override("separation", -2)
+	danger_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	danger.add_child(danger_rows)
+	ui.add_child(danger)
 
 	flash = ColorRect.new()
 	flash.color = Color(0.8, 0.1, 0.05)
@@ -274,13 +280,9 @@ func _build_top_bar() -> void:
 	for i in Game.POINTS_PER_DAY:
 		var bolt := UiKit.picture_row(today, [["bolt", 27]]).get_child(0)
 		points.append(bolt)
-	# ทหารกับมอนที่จะมาบุกอยู่ป้ายเดียวกัน จะได้เห็นว่าพอไหม
-	var war := UiKit.picture_row(_plaque(row), [["helmet", 25], "", ["dwarf", 25], "", "สู้", ["goblin", 25], "", ["hourglass", 23], ""], 17, UiKit.CREAM)
+	var war := UiKit.picture_row(_plaque(row, "ทหารของเรา หมดเมื่อไรแพ้"), [["helmet", 25], "", ["dwarf", 25], ""], 17, UiKit.CREAM)
 	soldier_label = war.get_child(1)
 	dwarf_label = war.get_child(3)
-	force_label = war.get_child(6)
-	raid_label = war.get_child(8)
-	raid_box = _box_of(raid_label)
 	var goal := _plaque(row, "ปราบรังให้หมดคือชนะ")
 	goal_panel = goal.get_parent()
 	title = UiKit.picture_row(goal, [["swords", 25], ""], 17, UiKit.CREAM).get_child(1)
@@ -395,6 +397,15 @@ func _on_tapped(p: Vector2i) -> void:
 		return
 	if mode == Mode.LANTERN:
 		_light(p)
+		return
+	if game.board.at(p).damaged and (mode == Mode.EXPLORE or mode == Mode.RAID):
+		if game.repair(p):
+			Sound.play("build")
+			view.pop_building(game.board.at(p).front)
+			view.say(p, "ซ่อมแล้ว " + Game.icons(Game.REPAIR_COST, "-"), GOOD)
+		else:
+			view.say(p, game.message, BAD)
+		_refresh()
 		return
 	var was_raid := mode == Mode.RAID
 	var was_explore := mode == Mode.EXPLORE
@@ -593,7 +604,7 @@ func _update_hint() -> void:
 		view.plan = game.footprint(asked, BUILD_KIND[mode])
 		view.hint = "แตะซ้ำ " + _yield_text(BUILD_KIND[mode], c.number)
 	elif c.damaged:
-		view.hint = "เสียหาย ซ่อมเสร็จเมื่อจบวัน"
+		view.hint = "แตะเพื่อซ่อม " + Game.icons(Game.REPAIR_COST, "-")
 	elif BUILD_KIND.has(mode) and game.can_build(view.hover, BUILD_KIND[mode]):
 		view.plan = game.footprint(view.hover, BUILD_KIND[mode])
 		view.hint = _yield_text(BUILD_KIND[mode], c.number)
@@ -675,7 +686,7 @@ func _lesson_rect(what: String) -> Rect2:
 		"hire":
 			return shop.cards[Shop.SOLDIER].get_global_rect()
 		"raid_day":
-			return raid_box.get_global_rect()
+			return danger.get_global_rect()
 		"goal":
 			return goal_panel.get_global_rect()
 		"clue":
@@ -686,6 +697,34 @@ func _cell_rect(p: Vector2i) -> Rect2:
 	var top := view.top_of(p)
 	var from := view.to_global(top - Vector2(BoardView.HALF_W, 24))   # เผื่อธงที่สูงกว่าช่อง
 	return Rect2(from, view.to_global(top + Vector2(BoardView.HALF_W, BoardView.HALF_H * 2)) - from)
+
+## กล่องเตือนภัย: ค่ายกับตึกสองหลังที่จะโดนก่อน เรียงตามคืน
+func _show_danger() -> void:
+	for old in danger_rows.get_children():
+		danger_rows.remove_child(old)
+		old.queue_free()
+	UiKit.label(danger_rows, 14, "ใครจะโดนตี", Color("7a2a14"))
+	var list := [{"picture": "tent", "name": "ค่าย", "nights": game.days_to_raid(), "monsters": game.raid_force()}]
+	view.threats.clear()
+	for t in game.threats():
+		view.threats[t.cell] = [t.nights, t.monsters]
+		if list.size() < 3:
+			list.append({"picture": Shop.id_of(t.kind), "name": "", "nights": t.nights, "monsters": t.monsters})
+	list.sort_custom(func(a: Dictionary, b: Dictionary): return a.nights < b.nights)
+	for t in list:
+		var when: String = "คืนนี้!" if t.nights == 0 else "อีก %d คืน" % t.nights
+		UiKit.picture_row(danger_rows, [[t.picture, 25], t.name, ["goblin", 23], "%d ตัว " % t.monsters, when], 15,
+			Color("b02a1a") if t.nights == 0 else UiKit.INK).alignment = BoxContainer.ALIGNMENT_BEGIN
+	UiKit.label(danger_rows, 13, "จะเสียทหาร %d จ้างเพิ่ม %d" % [game.raid_loss(), game.safe_army() - game.army()] if game.raid_loss() > 0 else "ทหารพอ ไม่เสียใคร",
+		Color("b02a1a") if game.raid_loss() > 0 else Color("2f6b1f"))
+	_place(danger, Rect2(8, 48, 204, 58 + 25 * list.size()))
+	danger.visible = not game.over()
+
+## แตะกล่องเตือนภัย แมปเลื่อนไปตึกที่จะโดนก่อน
+func _look_at_danger(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and not guide.teaching() and view.threats:
+		focus = _center_of(view.threats.keys()[0])
+		_place_board()
 
 func _set_stock(l: Label, text: String) -> void:
 	if l.text != text:
@@ -722,17 +761,10 @@ func _refresh() -> void:
 	goal_panel.get_parent().add_theme_constant_override("separation", 3 if town else 10)
 	progress.visible = not town   # ที่บนแถบไม่พอสำหรับหลอดกับเหล็ก
 	_set_stock(soldier_label, str(game.soldiers))
-	var nights := game.days_to_raid()
-	var short := game.raid_force() - game.army()
-	force_label.text = str(game.raid_force())
-	force_label.add_theme_color_override("font_color", Color("ff8f78") if short > 0 else GOOD)
-	raid_label.text = "บุกคืนนี้!" if nights == 0 else "บุกอีก %d วัน" % nights
-	raid_label.add_theme_color_override("font_color", Color("ff8f78") if nights <= 2 else UiKit.CREAM)
-	raid_box.tooltip_text = "%s มอน %d ตัวจะบุก %s" % ["คืนนี้" if nights == 0 else "อีก %d วัน" % nights,
-		game.raid_force(), "ขาดทหารอีก %d คน" % short if short > 0 else "ทหารเราพอแล้ว"]
+	_show_danger()
 	for i in points.size():
 		points[i].modulate = Color.WHITE if i < game.points else Color(0.3, 0.25, 0.22, 0.7)
-	view.modulate = Color(1.0, 0.72, 0.68) if nights == 0 and not game.over() else Color.WHITE   # คืนบุก แมปแดงเตือน
+	view.modulate = Color(1.0, 0.72, 0.68) if game.days_to_raid() == 0 and not game.over() else Color.WHITE   # คืนบุก แมปแดงเตือน
 	day_label.text = "วันที่ %d" % game.day
 	progress.value = progress.max_value - board.nests_left()
 	title.text = "รัง %d/%d" % [progress.value, progress.max_value]

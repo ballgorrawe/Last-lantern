@@ -150,12 +150,31 @@ func _help_and_sound(parent: Node, from: Callable) -> void:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
 	UiKit.button(row, "วิธีเล่น", help.bind(from), Vector2(148, 44))
-	var b := UiKit.button(row, Sound.LEVEL_NAMES[Sound.it.level], _next_sound, Vector2(148, 44))
-	b.pressed.connect(func(): b.text = Sound.LEVEL_NAMES[Sound.it.level])
+	UiKit.button(row, "ปรับเสียง", sound.bind(from), Vector2(148, 44))
 
-func _next_sound() -> void:
-	Sound.it.set_level((Sound.it.level + 1) % Sound.LEVEL_NAMES.size())
-	save_setting("sound", "level", Sound.it.level)
+func sound(from: Callable) -> void:
+	var v := _open(backdrop.visible, from)
+	_heading(v, "ปรับเสียง")
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 28, 28))
+	v.add_child(frame)
+	var rows := _column(frame, 10)
+	for what in ["music", "effects"]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		rows.add_child(row)
+		UiKit.label(row, 17, "เพลง" if what == "music" else "เสียงในเกม").custom_minimum_size.x = 100
+		var bar := UiKit.slider(row, Sound.it.volume[what])
+		var shown := UiKit.label(row, 17, "%d" % roundi(bar.value))
+		shown.custom_minimum_size.x = 40
+		bar.value_changed.connect(func(value: float):
+			shown.text = "%d" % roundi(value)
+			Sound.it.set_volume(what, value / 100.0))
+		bar.drag_ended.connect(func(_changed: bool):
+			save_setting("sound", what, bar.value / 100.0)
+			if what == "effects":   # ลองฟังความดังใหม่
+				Sound.play("sword"))
+	UiKit.button(v, "กลับ", from, Vector2(160, 44)).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 ## เริ่มรอบใหม่ทับรอบที่ค้างอยู่ ต้องถามก่อน
 func _new_run(start: Callable) -> void:
@@ -296,8 +315,9 @@ func settings(from: Callable) -> void:
 func raid_night(line: String) -> void:
 	var report := game.report
 	var held: bool = report.lost == 0
-	_battle_page("มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "ทหาร 1 คน รับมอนสเตอร์ได้ 1 ตัว",
-		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนสเตอร์เกินมา %d ตัว เสียทหาร %d คน" % [report.raid - report.soldiers, report.lost],
+	var through: bool = report.raid > report.soldiers
+	_battle_page("มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "มอนทุก %d ตัวล้มทหาร 1 คน ทหารที่เกินมอนช่วยเพื่อนได้" % Game.KILLS_PER,
+		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนทะลวงค่าย! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
 		held, finished if game.over() else day_end.bind(line))
 
 func dragon_fight(next: Callable) -> void:
@@ -371,8 +391,11 @@ func day_end(line: String) -> void:
 		_result(rows, "tiles/forest", "เก็บของป่า", Game.gain_text(found))
 	if report.eaten > 0:
 		_result(rows, "icons/helmet", "ทหารกินเสบียง", "อาหาร -%d" % report.eaten, RED)
-	if report.damaged > 0:
-		_result(rows, "characters/goblin", "มอนสเตอร์ตีตึกเสียหาย", "%d หลัง" % report.damaged, RED)
+	if report.broken:
+		var names := {}
+		for kind in report.broken:
+			names[Shop.name_of(kind)] = true
+		_result(rows, "buildings/fire", " ".join(names.keys()) + " พัง!", "แตะตึกเพื่อซ่อม", RED)
 	if report.burned:
 		_result(rows, "characters/dragon", "มังกรพ่นไฟ หมอกกลับมา", "", RED)
 	if farms + mills + mines == 0:

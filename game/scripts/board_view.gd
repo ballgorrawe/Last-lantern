@@ -13,7 +13,7 @@ const HALF_H := 18.0
 const ORIGIN := Vector2(422, 66)   # มุมบนสุดของกระดาน
 const TILE_W := 73.0
 const DEPTH := 13.0
-const SHADOW := Color("6f86a8")   # สีเงาภูมิประเทศในหมอก
+const FOGS := {CellData.Terrain.GRASS: "fog1", CellData.Terrain.FOREST: "fog_forest", CellData.Terrain.HILL: "fog_hill"}
 const NUMBER_COLORS := [Color("fff1c4"), Color("ffc857"), Color("ff8367"), Color("e7a6ff")]
 
 var board: Board
@@ -23,6 +23,7 @@ var reveal := {}   # ช่อง -> เวลาที่เหลือขอ�
 
 var pop := {}      # ช่อง -> เวลาที่เหลือของตึกที่กำลังเด้งขึ้น
 var floats: Array[Dictionary] = []   # ข้อความที่ลอยขึ้นจากช่อง
+var threats := {}                     # ตึกที่จะโดนตี: ช่อง -> [อีกกี่คืน, มอนกี่ตัว]
 var warn: Array[Vector2i] = []       # รังที่คืนนี้จะออกมาตีตึก
 var target := Vector2i(-1, -1)       # ช่องที่บทสอนชี้
 var hover := Vector2i(-1, -1)
@@ -43,9 +44,10 @@ var touches := {}       # นิ้วที่แตะจออยู่ -> �
 var tex := {}
 
 func _ready() -> void:
-	for n in ["grass", "flower", "path", "fog1", "forest", "hill", "nest"]:
+	for n in ["grass", "flower", "path", "fog1", "fog_forest", "fog_hill", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	tex["flag"] = load("res://assets/buildings/flag.png")
+	tex["fire"] = load("res://assets/buildings/fire.png")
 	tex["seal"] = load("res://assets/icons/seal.png")
 	for n in ["goblin", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
@@ -118,11 +120,7 @@ func _tile(name: String, top: Vector2, lift := 0.0, color := Color.WHITE) -> voi
 
 ## หมอกกับเงาภูมิประเทศ ให้รู้ค่าเปิดก่อนจ่าย
 func _fog(c: CellData, top: Vector2, lift := 0.0, alpha := 1.0) -> void:
-	if c.terrain == CellData.Terrain.GRASS:
-		_tile("fog1", top, lift, Color(1, 1, 1, alpha))
-	else:
-		var shape := "forest" if c.terrain == CellData.Terrain.FOREST else "hill"
-		_tile(shape, top, lift, Color(SHADOW, alpha))
+	_tile(FOGS[c.terrain], top, lift, Color(1, 1, 1, alpha))
 
 func _sprite(name: String, top: Vector2, size: float, dy := 0.0, color := Color.WHITE) -> void:
 	draw_texture_rect(tex[name], Rect2(top.x - size / 2, top.y + 27 - size + dy, size, size), false, color)
@@ -191,12 +189,17 @@ func _draw_mark(p: Vector2i) -> void:
 		else:
 			_text(str(c.number), top_of(p), 21, color)
 	if c.damaged and not c.part():
-		_caption(top_of(p) + Vector2(0, 6), "เสียหาย", 12, Color("ff9c8a"))
+		_sprite("fire", top_of(p) + Vector2(sin(clock * 9.0), 0), 40, -4)
+		_tag(top_of(p) + Vector2(0, -20), "พัง! ซ่อม %d{logs}" % Game.REPAIR_COST.y, Color("5a3a18"))
+	elif threats.has(p) and threats[p][0] <= 2:   # ไกลกว่านี้ดูในกล่องเตือนภัย
+		var t: Array = threats[p]
+		_tag(top_of(p) + Vector2(0, -24), "{goblin}%d %s" % [t[1], "คืนนี้!" if t[0] == 0 else "อีก %d คืน" % t[0]],
+			Color("a3231a").lerp(Color("e04a30"), 0.5 + 0.5 * sin(clock * 6.0)) if t[0] == 0 else Color("7a4a14"))
 	if c.opened or not c.scouted or board.lost:
 		return
 	if c.nest:
 		if warn.has(p):
-			_caption(top_of(p) + Vector2(0, 34), "คืนนี้ตีตึก!", 12, Color("ffb09a"))
+			_caption(top_of(p) + Vector2(0, 34), "ออกตีคืนนี้!", 12, Color("ffb09a"))
 	else:
 		_outline(p, Color("9be36a"), 1.5)
 
@@ -218,6 +221,13 @@ func _bubble(center: Vector2, s: String) -> void:
 	var w := _rich_width(s, 14) + 16
 	draw_rect(Rect2(center.x - w / 2, center.y - 15, w, 27), Color(0.12, 0.07, 0.03, 0.88))
 	_rich(center + Vector2(0, 4), s, 14, Color("ffeccb"), 0)
+
+## ป้ายสีบนตึก
+func _tag(center: Vector2, s: String, color: Color) -> void:
+	var w := _rich_width(s, 13) + 12
+	draw_rect(Rect2(center.x - w / 2 - 1, center.y - 15, w + 2, 23), Color("ffe1b0"))
+	draw_rect(Rect2(center.x - w / 2, center.y - 14, w, 21), color)
+	_rich(center + Vector2(0, 2), s, 13, Color.WHITE, 0)
 
 func _rich_width(s: String, size: int) -> float:
 	var w := 0.0

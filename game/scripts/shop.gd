@@ -134,6 +134,15 @@ func _fill(id: String) -> void:
 		var have := UiKit.label(b, 13, "มี %d" % _owned(id), Color("5a3a18"))
 		have.position = Vector2(16, 10)
 
+static func name_of(kind: int) -> String:
+	return GOODS[id_of(kind)].name
+
+static func id_of(kind: int) -> String:
+	for id in GOODS:
+		if GOODS[id].get("kind") == kind:
+			return id
+	return ""
+
 static func price(c: Vector3i) -> Array:
 	var parts := []
 	for pair in [[c.x, "bread"], [c.y, "logs"], [c.z, "iron"]]:

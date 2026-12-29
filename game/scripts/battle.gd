@@ -62,7 +62,7 @@ func _draw() -> void:
 			shake = Vector2(randf_range(-5, 5), randf_range(-4, 4))
 	draw_set_transform(shake)
 	draw_texture_rect(UiKit.icon("tent"), Rect2(0, 56, 120, 120), false)
-	if lost > 0 and clock > _strike(monsters - 1):
+	if monsters > soldiers and clock > _strike(monsters - 1):
 		draw_texture_rect(UiKit.icon("fire"), Rect2(46, 76 - 5 * sin(clock * 14.0), 92, 92 + 5 * sin(clock * 14.0)), false)
 	# แถวหลังวาดก่อน
 	for row in 4:
@@ -88,7 +88,8 @@ func _draw_soldier(i: int, shake: Vector2) -> void:
 		at = at.lerp(_meeting(i) - Vector2(24, 0), _lunge(i))
 	else:
 		at.y -= absf(sin(clock * 5.0 + i)) * 3
-	var fallen := clock - _strike(soldiers + i) if i < lost else -1.0
+	var felled_by := soldiers + i if i < monsters - soldiers else mini(i, monsters - 1)
+	var fallen := clock - _strike(felled_by) if i < lost else -1.0
 	var k := clampf(fallen / FALL, 0.0, 1.0)
 	var pose := "soldier_attack" if i < monsters and _lunge(i) > 0.0 else "soldier"
 	if i >= soldiers - dwarves:

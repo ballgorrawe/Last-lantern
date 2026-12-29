@@ -67,6 +67,29 @@ static func button(parent: Node, text: String, action: Callable, min_size := Vec
 	parent.add_child(b)
 	return b
 
+## แถบเลื่อน 0 ถึง 100 หัวเลื่อนเป็นตะเกียง ใหญ่พอให้นิ้วลาก
+static func slider(parent: Node, value: float) -> HSlider:
+	var s := HSlider.new()
+	s.custom_minimum_size = Vector2(260, 46)
+	s.step = 5
+	s.value = value * 100
+	s.focus_mode = Control.FOCUS_NONE
+	for part in [["slider", Color("5a4230")], ["grabber_area", GOLD], ["grabber_area_highlight", GOLD]]:
+		var track := StyleBoxFlat.new()
+		track.bg_color = part[1]
+		track.set_corner_radius_all(6)
+		track.content_margin_top = 6
+		track.content_margin_bottom = 6
+		s.add_theme_stylebox_override(part[0], track)
+	var knob := icon("lantern").get_image()
+	knob.decompress()
+	knob.resize(40, 40, Image.INTERPOLATE_LANCZOS)
+	var grip := ImageTexture.create_from_image(knob)
+	for n in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		s.add_theme_icon_override(n, grip)
+	parent.add_child(s)
+	return s
+
 static func image(parent: Node, path: String, size: Vector2) -> TextureRect:
 	var t := TextureRect.new()
 	if path != "":
