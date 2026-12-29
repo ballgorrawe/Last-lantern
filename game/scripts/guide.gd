@@ -3,12 +3,12 @@ extends RefCounted
 ## อัศวินเฝ้าตะเกียง: บทสอนทีละขั้น แล้วเปลี่ยนเป็นคำแนะนำตามสถานการณ์
 
 const SEED := 280        # กระดานสอนตายตัว ทุกขั้นต้องมีช่องให้ชี้ (มีทดสอบใน test_game.gd)
-const SUPPLIES := Vector2i(14, 4)   # เสบียงแถมในบทสอน
+const SUPPLIES := Vector3i(14, 4, 0)   # เสบียงแถมในบทสอน
 # press = กดปุ่ม, tap = แตะช่อง, look = ดูเฉย ๆ
 const LESSON := [
 	["press", "farm", "มาสร้างฟาร์มกัน!"],
 	["tap", "farm_plot", "วางตรงนี้ เลขสูงได้เยอะ"],
-	["tap", "safe", "แตะหมอก เพื่อสำรวจ"],
+	["tap", "safe", "แตะหมอก เพื่อสำรวจ ใช้สายฟ้า 1"],
 	["look", "clue", "เลข 1 แต่เหลือหมอกช่องเดียว รังอยู่ตรงนั้นแน่!"],
 	["press", "flag", "หยิบธง"],
 	["tap", "nest", "ปักไว้ที่รัง"],
@@ -25,6 +25,8 @@ const LESSON := [
 const NOWHERE := Vector2i(-1, -1)
 const FARM := CellData.Building.FARM
 const SAWMILL := CellData.Building.SAWMILL
+const MINE := CellData.Building.MINE
+const BARRACKS := CellData.Building.BARRACKS
 const NIGHT_LINES := [
 	"คืนนี้หมอกเงียบผิดปกติ รีบขยายแสงไฟกันเถอะ",
 	"ได้กลิ่นขนมปังจากในค่าย ชาวบ้านเริ่มมีหวังแล้ว",
@@ -113,19 +115,28 @@ func _sure_nests(flagged: bool) -> Array:
 
 func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: bool) -> String:
 	if build_mode != CellData.Building.NONE:
-		return "แตะช่องกรอบเหลืองเพื่อสร้าง"
+		return "ค่ายทหารกินที่ 2×2 ช่อง แตะช่องกรอบเหลือง" if build_mode == BARRACKS else "แตะช่องกรอบเหลืองเพื่อสร้าง"
 	if flag_mode:
 		return "แตะช่องหมอกที่คิดว่ามีรัง แตะซ้ำเพื่อเอาธงออก"
 	if raid_mode:
 		return "แตะช่องธงเพื่อบุก ถ้าไม่มีรังจริงจะเสียทหาร 1"
 	if lantern_mode:
 		return "แตะช่องที่อยากส่อง จะเห็นรังรอบช่องนั้น 3×3"
-	if game.days_to_raid() <= 2 and game.soldiers < game.raid_force():
-		return "มอนสเตอร์ใกล้บุก! ขาดทหารอีก %d คน จ้างเพิ่มหรือปราบรัง" % (game.raid_force() - game.soldiers)
+	if game.days_to_raid() <= 2 and game.army() < game.raid_force():
+		if game.army() >= game.beds():
+			return "มอนใกล้บุก ที่พักเต็มแล้ว สร้างค่ายทหารเพิ่ม!"
+		return "มอนสเตอร์ใกล้บุก! ขาดทหารอีก %d คน จ้างเพิ่มหรือปราบรัง" % (game.raid_force() - game.army())
 	if game.count(FARM) == 0:
 		return "ฟาร์มหลังแรกฟรี สร้างไว้ก่อนจะได้มีอาหารทุกวัน"
 	if game.can_scavenge() and game.stock.x == 0:
 		return "อาหารหมดแล้ว กดเก็บของป่าหรือจบวันเพื่อหาอาหาร"
+	if game.stage == 2:
+		if game.count(MINE) == 0:
+			return "สร้างเหมืองบนภูเขาข้างค่าย จะได้เหล็กทุกวัน"
+		if game.count(BARRACKS) == 0 and game.can_pay(Game.BUILD_COST[BARRACKS]):
+			return "ของพอสร้างค่ายทหารแล้ว ต้องมีที่ว่าง 2×2 ช่อง"
+		if game.count(BARRACKS) > 0 and game.dwarves == 0:
+			return "ฝึกคนแคระไว้สักคน โครงกระดูกแพ้ค้อนเท่านั้น"
 	if game.board.cells.any(func(c: CellData): return c.scouted and not c.nest and not c.opened):
 		return "ช่องกรอบเขียวปลอดภัยแน่ เปิดได้เลย"
 	if game.count(SAWMILL) == 0 and game.stock.x >= 3:

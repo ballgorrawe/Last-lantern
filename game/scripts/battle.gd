@@ -12,6 +12,7 @@ const FIGHTER := 66.0
 
 var soldiers := 0
 var monsters := 0
+var dwarves := 0
 var lost := 0
 var clock := 0.0
 var over := false
@@ -19,6 +20,7 @@ var over := false
 func _init(report: Dictionary) -> void:
 	soldiers = report.soldiers
 	monsters = report.raid
+	dwarves = report.dwarves
 	lost = report.lost
 	custom_minimum_size = Vector2(760, 206)
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -82,6 +84,8 @@ func _draw_soldier(i: int, shake: Vector2) -> void:
 	var fallen := clock - _strike(soldiers + i) if i < lost else -1.0
 	var k := clampf(fallen / FALL, 0.0, 1.0)
 	var pose := "soldier_attack" if i < monsters and _lunge(i) > 0.0 else "soldier"
+	if i >= soldiers - dwarves:
+		pose = "dwarf"
 	_fighter(pose, at + Vector2(-26, 8) * k, -1.5 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
 
 func _draw_monster(i: int, shake: Vector2) -> void:
@@ -112,7 +116,7 @@ func _lunge(i: int) -> float:
 func _fighter(picture: String, at: Vector2, turn: float, color: Color, shake: Vector2) -> void:
 	draw_set_transform(at + shake, turn)
 	# รูปชุดใหม่มีขอบว่างมากกว่า ขยายให้ตัวเท่ากัน โดยเท้าอยู่ที่เดิม
-	var size := FIGHTER if picture == "goblin" else FIGHTER * 1.3
+	var size := FIGHTER if picture in ["goblin", "dwarf"] else FIGHTER * 1.3
 	draw_texture_rect(UiKit.icon(picture), Rect2(-size / 2, FIGHTER / 2 - size, size, size), false, color)
 
 func _slash(at: Vector2, t: float) -> void:

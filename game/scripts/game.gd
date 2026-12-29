@@ -5,30 +5,48 @@ extends RefCounted
 const POINTS_PER_DAY := 3
 const START_FOOD := 6
 const START_WOOD := 2
-# x = อาหาร, y = ไม้
+# x = อาหาร, y = ไม้, z = เหล็ก
 const OPEN_COST := {
-	CellData.Terrain.GRASS: Vector2i(1, 0),
-	CellData.Terrain.FOREST: Vector2i(2, 0),
-	CellData.Terrain.HILL: Vector2i(2, 3),
+	CellData.Terrain.GRASS: Vector3i(1, 0, 0),
+	CellData.Terrain.FOREST: Vector3i(2, 0, 0),
+	CellData.Terrain.HILL: Vector3i(2, 3, 0),
 }
 const BUILD_COST := {
-	CellData.Building.FARM: Vector2i(0, 2),
-	CellData.Building.SAWMILL: Vector2i(3, 0),
+	CellData.Building.FARM: Vector3i(0, 2, 0),
+	CellData.Building.SAWMILL: Vector3i(3, 0, 0),
+	CellData.Building.MINE: Vector3i(0, 3, 0),
+	CellData.Building.BARRACKS: Vector3i(0, 4, 2),
 }
 const BUILD_ON := {
 	CellData.Building.FARM: CellData.Terrain.GRASS,
 	CellData.Building.SAWMILL: CellData.Terrain.FOREST,
+	CellData.Building.MINE: CellData.Terrain.HILL,
 }
 const OUTPUT := {
-	CellData.Building.FARM: Vector2i(2, 0),
-	CellData.Building.SAWMILL: Vector2i(0, 1),
+	CellData.Building.FARM: Vector3i(2, 0, 0),
+	CellData.Building.SAWMILL: Vector3i(0, 1, 0),
+	CellData.Building.MINE: Vector3i(0, 0, 1),
 }
-const CHEST := Vector2i(4, 4)
+const WHERE := {
+	CellData.Building.FARM: "ฟาร์มสร้างบนทุ่งหญ้าว่าง",
+	CellData.Building.SAWMILL: "โรงเลื่อยสร้างบนป่าที่เปิดแล้ว",
+	CellData.Building.MINE: "เหมืองสร้างบนภูเขาที่เปิดแล้ว",
+	CellData.Building.BARRACKS: "ค่ายทหารใช้พื้นที่ว่าง 2×2 ช่อง",
+}
+const CHEST := Vector3i(4, 4, 0)
+# ด่าน 2: เหล็ก ค่ายทหาร 2x2 และโครงกระดูกที่ต้องใช้คนแคระ
+const STAGE2_STOCK := Vector3i(8, 6, 0)
+const STAGE2_CHEST := Vector3i(4, 4, 2)
+const SKELETONS := 8
+const BONE_LOOT := Vector3i(0, 3, 1)
+const DWARF_COST := Vector3i(3, 0, 2)
+const CAMP_BEDS := 4                  # แคมป์รับคนได้เท่านี้
+const BARRACKS_BEDS := 4              # ค่ายทหารหนึ่งหลังรับเพิ่มเท่านี้
 const START_SOLDIERS := 3
 const START_LANTERNS := 3
-const HIRE_COST := Vector2i(3, 0)
-const RAID_COST := Vector2i(4, 0)     # เสบียงบุกรังหนึ่งครั้ง
-const LOOT := Vector2i(0, 3)          # รางวัลยึดรัง
+const HIRE_COST := Vector3i(3, 0, 0)
+const RAID_COST := Vector3i(4, 0, 0)     # เสบียงบุกรังหนึ่งครั้ง
+const LOOT := Vector3i(0, 3, 0)          # รางวัลยึดรัง
 const RAID_EVERY := 5
 const GROW_EVERY := 3
 const NEST_FULL := 3
@@ -37,21 +55,24 @@ const MONSTERS_PER_FORCE := 8.0       # มอนสเตอร์กี่ต�
 const EVENT_CHANCE := 0.2             # โอกาสเจอเหตุการณ์เมื่อเปิดช่องปลอดภัย
 # ทางเลือก: cost จ่าย, gain ได้, soldiers/lanterns บวกลบ, scout บอกที่ซ่อนรัง, {} = ไม่เอา
 const EVENTS := [
-	{"picture": "refugee", "text": "ผู้ลี้ภัยขอเข้าค่าย", "choices": [{"cost": Vector2i(2, 0), "soldiers": 1}, {}]},
+	{"picture": "refugee", "text": "ผู้ลี้ภัยขอเข้าค่าย", "choices": [{"cost": Vector3i(2, 0, 0), "soldiers": 1}, {}]},
 	{"picture": "dwarf", "text": "พ่อค้าเร่ขอแลกของ", "choices": [
-		{"cost": Vector2i(0, 3), "gain": Vector2i(5, 0)}, {"cost": Vector2i(3, 0), "gain": Vector2i(0, 4)}, {}]},
+		{"cost": Vector3i(0, 3, 0), "gain": Vector3i(5, 0, 0)}, {"cost": Vector3i(3, 0, 0), "gain": Vector3i(0, 4, 0)}, {}]},
 	{"picture": "bandit", "text": "โจรดักปล้น! จ่าย หรือสู้?", "choices": [
-		{"cost": Vector2i(3, 0)}, {"soldiers": -1, "gain": Vector2i(0, 5)}]},
-	{"picture": "house", "text": "เจอบ้านร้างกลางหมอก", "choices": [{"gain": Vector2i(3, 2)}]},
+		{"cost": Vector3i(3, 0, 0)}, {"soldiers": -1, "gain": Vector3i(0, 5, 0)}]},
+	{"picture": "house", "text": "เจอบ้านร้างกลางหมอก", "choices": [{"gain": Vector3i(3, 2, 0)}]},
 	{"picture": "lantern", "text": "เจอน้ำมันตะเกียง", "choices": [{"lanterns": 1}]},
-	{"picture": "cursed", "text": "วิญญาณรู้ที่ซ่อนของรัง", "choices": [{"cost": Vector2i(2, 0), "scout": true}, {}]},
+	{"picture": "cursed", "text": "วิญญาณรู้ที่ซ่อนของรัง", "choices": [{"cost": Vector3i(2, 0, 0), "scout": true}, {}]},
 ]
 
 var board := Board.new()
 var event := {}        # เหตุการณ์ที่รอผู้เล่นเลือก
 var event_chance := EVENT_CHANCE
 var luck := RandomNumberGenerator.new()
-var stock := Vector2i.ZERO
+var stage := 1
+var dwarves := 0       # ทหารพิเศษ นับเป็นทหารคนหนึ่งตอนกันค่าย
+var repelled := false  # บุกรังโครงกระดูกโดยไม่มีคนแคระ จึงต้องถอย
+var stock := Vector3i.ZERO
 var day := 1
 var points := POINTS_PER_DAY
 var soldiers := START_SOLDIERS
@@ -60,12 +81,15 @@ var message := ""
 var hurt := false      # การกดล่าสุดทำให้เสียทหาร
 var report := {}       # ผลของวันที่เพิ่งจบ ให้หน้าสรุปใช้
 
-func start(new_seed: int) -> void:
-	board.setup(new_seed)
+func start(new_seed: int, new_stage := 1) -> void:
+	stage = new_stage
+	dwarves = 0
+	repelled = false
+	board.setup(new_seed, SKELETONS if stage == 2 else 0)
 	luck.seed = new_seed   # กระดานเดิมเจอเหตุการณ์ลำดับเดิม
 	event = {}
 	event_chance = EVENT_CHANCE
-	stock = Vector2i(START_FOOD, START_WOOD)
+	stock = Vector3i(START_FOOD, START_WOOD, 0) if stage == 1 else STAGE2_STOCK
 	day = 1
 	points = POINTS_PER_DAY
 	soldiers = START_SOLDIERS
@@ -80,28 +104,39 @@ func over() -> bool:
 func count(kind: int) -> int:
 	var n := 0
 	for c in board.cells:
-		if c.building == kind:
+		if c.building == kind and not c.part():
 			n += 1
 	return n
 
-func build_cost(kind: int) -> Vector2i:
+## ทุกคนที่ถืออาวุธได้
+func army() -> int:
+	return soldiers + dwarves
+
+## รับทหารได้กี่คน (ด่านแรกไม่จำกัด)
+func beds() -> int:
+	return 999 if stage == 1 else CAMP_BEDS + BARRACKS_BEDS * count(CellData.Building.BARRACKS)
+
+func chest() -> Vector3i:
+	return CHEST if stage == 1 else STAGE2_CHEST
+
+func build_cost(kind: int) -> Vector3i:
 	if kind == CellData.Building.FARM and count(kind) == 0:
-		return Vector2i.ZERO
+		return Vector3i.ZERO
 	return BUILD_COST[kind]
 
 static func multiplier(number: int) -> int:
 	return clampi(number, 1, 3)
 
-func income() -> Vector2i:
-	var total := Vector2i.ZERO
+func income() -> Vector3i:
+	var total := Vector3i.ZERO
 	for c in board.cells:
-		if c.building != CellData.Building.NONE and not c.damaged:
+		if OUTPUT.has(c.building) and not c.damaged:
 			total += OUTPUT[c.building] * multiplier(c.number)
 	return total
 
 ## ทหารทุก 3 คนกินอาหาร 1 ต่อวัน
 func upkeep() -> int:
-	return soldiers / 3
+	return army() / 3
 
 ## เหลืออีกกี่คืนมอนสเตอร์จะบุก (0 = คืนนี้)
 func days_to_raid() -> int:
@@ -122,6 +157,7 @@ func will_sally(p: Vector2i) -> bool:
 ## สำรวจช่อง คืนรายการช่องที่เพิ่งเปิด
 func explore(p: Vector2i) -> Array[Vector2i]:
 	hurt = false
+	repelled = false
 	var none: Array[Vector2i] = []
 	if over() or not board.inside(p):
 		return none
@@ -138,7 +174,7 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 	if c.nest:
 		_lose_soldiers(1)
 	elif c.terrain == CellData.Terrain.HILL:
-		stock += CHEST
+		stock += chest()
 	_use_point()
 	if c.opened and c.terrain != CellData.Terrain.HILL and not over() and luck.randf() < event_chance:
 		_start_event()
@@ -150,15 +186,15 @@ func _start_event() -> void:
 
 ## ไม่ให้เลือกทางที่ของไม่พอ หรือเสียทหารคนสุดท้าย
 func can_choose(choice: Dictionary) -> bool:
-	var cost: Vector2i = choice.get("cost", Vector2i.ZERO)
-	return stock.x >= cost.x and stock.y >= cost.y and soldiers + choice.get("soldiers", 0) > 0
+	var change: int = choice.get("soldiers", 0)
+	return can_pay(choice.get("cost", Vector3i.ZERO)) and soldiers + change >= 0 and army() + change > 0
 
 ## ทำตามทางเลือก คืนช่องรังที่เพิ่งรู้ หรือ (-1, -1)
 func choose(choice: Dictionary) -> Vector2i:
 	event = {}
 	if not can_choose(choice):
 		return Vector2i(-1, -1)
-	stock += choice.get("gain", Vector2i.ZERO) - choice.get("cost", Vector2i.ZERO)
+	stock += choice.get("gain", Vector3i.ZERO) - choice.get("cost", Vector3i.ZERO)
 	soldiers += choice.get("soldiers", 0)
 	lanterns += choice.get("lanterns", 0)
 	return _tell_nest() if choice.has("scout") else Vector2i(-1, -1)
@@ -178,17 +214,25 @@ func _tell_nest() -> Vector2i:
 func can_raid(p: Vector2i) -> bool:
 	return not over() and board.inside(p) and board.at(p).flagged
 
-## บุกช่องที่ปักธง: มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียทหาร 1
+## บุกช่องที่ปักธง (รังโครงกระดูกต้องมีคนแคระ): มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียทหาร 1
 func raid(p: Vector2i) -> Array[Vector2i]:
 	hurt = false
+	repelled = false
 	var newly: Array[Vector2i] = []
 	if not can_raid(p):
 		message = "ปักธงช่องที่คิดว่ามีรังก่อน แล้วค่อยบุก"
 		return newly
+	var tough := board.at(p).bones and dwarves == 0
+	if tough and board.at(p).scouted:
+		message = "โครงกระดูก! ต้องมี{dwarf}"
+		return newly
 	if not _pay(RAID_COST):
 		return newly
-	if board.at(p).nest:
-		stock += LOOT
+	if tough:
+		repelled = true
+		board.reveal_nest(p)
+	elif board.at(p).nest:
+		stock += loot(p)
 		newly = board.clear_nest(p)
 	else:
 		board.at(p).flagged = false
@@ -197,12 +241,33 @@ func raid(p: Vector2i) -> Array[Vector2i]:
 	_use_point()
 	return newly
 
+func loot(p: Vector2i) -> Vector3i:
+	return BONE_LOOT if board.at(p).bones else LOOT
+
 ## จ้างทหารไม่ใช้แต้ม
 func hire() -> bool:
-	if over() or not _pay(HIRE_COST):
+	if over() or _full() or not _pay(HIRE_COST):
 		return false
 	soldiers += 1
 	return true
+
+## ฝึกคนแคระไม่ใช้แต้ม แต่ต้องมีค่ายทหารที่ไม่เสียหาย
+func train_dwarf() -> bool:
+	if over():
+		return false
+	if not board.cells.any(func(c: CellData): return c.building == CellData.Building.BARRACKS and not c.damaged):
+		message = "ต้องมีค่ายทหารที่ใช้งานได้"
+		return false
+	if _full() or not _pay(DWARF_COST):
+		return false
+	dwarves += 1
+	return true
+
+func _full() -> bool:
+	if army() >= beds():
+		message = "ที่พักเต็ม %d คน สร้างค่ายทหารเพิ่ม" % beds()
+		return true
+	return false
 
 ## ส่องตะเกียงไม่ใช้แต้ม
 func use_lantern(p: Vector2i) -> bool:
@@ -217,25 +282,47 @@ func use_lantern(p: Vector2i) -> bool:
 
 func _lose_soldiers(n: int) -> void:
 	hurt = true
-	soldiers = maxi(0, soldiers - n)
-	if soldiers == 0:
+	var gone := mini(n, soldiers)   # ทหารธรรมดายืนแถวหน้า ล้มก่อนคนแคระ
+	soldiers -= gone
+	dwarves = maxi(0, dwarves - (n - gone))
+	if army() == 0:
 		board.lost = true
 
 func can_build(p: Vector2i, kind: int) -> bool:
-	if over() or not board.inside(p) or p == Board.CAMP:
+	return not over() and not footprint(p, kind).is_empty()
+
+## ช่องทั้งหมดที่ตึกจะกินเมื่อแตะช่องนี้ ช่องหน้าสุดอยู่ท้าย ว่าง = วางไม่ได้
+func footprint(p: Vector2i, kind: int) -> Array[Vector2i]:
+	var side := 2 if kind == CellData.Building.BARRACKS else 1
+	for shift in side * side:
+		var front := p + Vector2i(shift % side, shift / side)
+		var spots: Array[Vector2i] = []
+		for i in range(side * side - 1, -1, -1):
+			spots.append(front - Vector2i(i % side, i / side))
+		if spots.all(_is_plot.bind(kind)):
+			return spots
+	return []
+
+func _is_plot(p: Vector2i, kind: int) -> bool:
+	if not board.inside(p) or p == Board.CAMP:
 		return false
 	var c := board.at(p)
-	return c.opened and c.building == CellData.Building.NONE and c.terrain == BUILD_ON[kind]
+	var ground: bool = c.terrain == BUILD_ON[kind] if BUILD_ON.has(kind) else c.terrain != CellData.Terrain.HILL
+	return c.opened and c.building == CellData.Building.NONE and ground
 
 func build(p: Vector2i, kind: int) -> bool:
 	if over():
 		return false
 	if not can_build(p, kind):
-		message = "ฟาร์มสร้างบนทุ่งหญ้าว่าง" if kind == CellData.Building.FARM else "โรงเลื่อยสร้างบนป่าที่เปิดแล้ว"
+		message = WHERE[kind]
 		return false
 	if not _pay(build_cost(kind)):
 		return false
-	board.at(p).building = kind
+	var spots := footprint(p, kind)
+	for q in spots:
+		board.at(q).building = kind
+		board.at(q).front = spots[-1]
+		board.at(q).cell = q
 	_use_point()
 	return true
 
@@ -243,10 +330,10 @@ func can_scavenge() -> bool:
 	return not over() and (stock.x == 0 or stock.y == 0)
 
 ## ทางออกเมื่อของหมด: ได้ของที่เหลือศูนย์อย่างละ 1 แล้วจบวันทันที
-func scavenge() -> Vector2i:
+func scavenge() -> Vector3i:
 	if not can_scavenge():
-		return Vector2i.ZERO
-	var found := Vector2i(int(stock.x == 0), int(stock.y == 0))
+		return Vector3i.ZERO
+	var found := Vector3i(int(stock.x == 0), int(stock.y == 0), 0)
 	stock += found
 	_finish_day(found)
 	return found
@@ -256,12 +343,12 @@ func end_day() -> void:
 		return
 	_finish_day()
 
-func _finish_day(found := Vector2i.ZERO) -> void:
+func _finish_day(found := Vector3i.ZERO) -> void:
 	var got := income()
 	stock += got
 	var eaten := mini(upkeep(), stock.x)
 	stock.x -= eaten
-	report = {"found": found, "got": got, "eaten": eaten, "raid": -1, "lost": 0, "soldiers": soldiers}
+	report = {"found": found, "got": got, "eaten": eaten, "raid": -1, "lost": 0, "soldiers": army(), "dwarves": dwarves}
 	for c in board.cells:
 		c.damaged = false
 	if day % GROW_EVERY == 0:
@@ -272,7 +359,7 @@ func _finish_day(found := Vector2i.ZERO) -> void:
 		_night_raid()
 	else:
 		_sally()
-	report.damaged = board.cells.filter(func(c: CellData): return c.damaged).size()
+	report.damaged = board.cells.filter(func(c: CellData): return c.damaged and not c.part()).size()
 	day += 1
 	points = POINTS_PER_DAY
 
@@ -288,7 +375,7 @@ func _sally() -> void:
 func _night_raid() -> void:
 	var force := raid_force()
 	report.raid = force
-	report.lost = mini(soldiers, maxi(0, force - soldiers))
+	report.lost = mini(army(), maxi(0, force - army()))
 	if report.lost > 0:
 		for p in _nests_beside_buildings():
 			_damage_beside(p)
@@ -309,27 +396,34 @@ func _nests_beside_buildings() -> Array[Vector2i]:
 func _damage_beside(p: Vector2i) -> void:
 	for n in board.neighbors(p):
 		if board.at(n).building != CellData.Building.NONE:
-			board.at(n).damaged = true
+			for c in board.cells:
+				if c.building != CellData.Building.NONE and c.front == board.at(n).front:
+					c.damaged = true
 
 func _use_point() -> void:
 	points -= 1
 	if points == 0 and not over():
 		_finish_day()
 
-func _pay(cost: Vector2i) -> bool:
-	if stock.x < cost.x or stock.y < cost.y:
+func can_pay(cost: Vector3i) -> bool:
+	return stock.x >= cost.x and stock.y >= cost.y and stock.z >= cost.z
+
+func _pay(cost: Vector3i) -> bool:
+	if not can_pay(cost):
 		message = "ต้องใช้ " + icons(cost)
 		return false
 	stock -= cost
 	return true
 
 ## ข้อความที่มีรูปแทนชื่อของ เช่น -2{bread} ใช้กับ BoardView
-static func icons(v: Vector2i, sign := "") -> String:
+static func icons(v: Vector3i, sign := "") -> String:
 	var parts: PackedStringArray = []
 	if v.x > 0:
 		parts.append("%s%d{bread}" % [sign, v.x])
 	if v.y > 0:
 		parts.append("%s%d{logs}" % [sign, v.y])
+	if v.z > 0:
+		parts.append("%s%d{iron}" % [sign, v.z])
 	return " ".join(parts)
 
 static func choice_text(choice: Dictionary) -> String:
@@ -346,11 +440,13 @@ static func choice_text(choice: Dictionary) -> String:
 		parts.append("{spyglass}{goblin}")
 	return "  ".join(parts)
 
-static func gain_text(v: Vector2i) -> String:
+static func gain_text(v: Vector3i) -> String:
 	var parts: PackedStringArray = []
 	if v.x > 0:
 		parts.append("อาหาร +%d" % v.x)
 	if v.y > 0:
 		parts.append("ไม้ +%d" % v.y)
+	if v.z > 0:
+		parts.append("เหล็ก +%d" % v.z)
 	return " ".join(parts)
 

@@ -26,9 +26,11 @@ var floats: Array[Dictionary] = []   # ข้อความที่ลอย�
 var warn: Array[Vector2i] = []       # รังที่คืนนี้จะออกมาตีตึก
 var target := Vector2i(-1, -1)       # ช่องที่บทสอนชี้
 var hover := Vector2i(-1, -1)
+var plan: Array[Vector2i] = []       # ช่องที่ตึกจะกินถ้าแตะตรงที่ชี้
 var hint := ""                       # ข้อความเหนือช่องที่เมาส์ชี้
 var clock := 0.0
 var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
+var clash_bones := false
 var held := false       # กดเมาส์ซ้ายค้างอยู่บนกระดาน
 var dragged := false
 var press_at := Vector2.ZERO
@@ -40,11 +42,13 @@ func _ready() -> void:
 	for n in ["grass", "flower", "path", "fog1", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	tex["flag"] = load("res://assets/buildings/flag.png")
-	for n in ["goblin", "soldier_attack"]:
+	for n in ["goblin", "soldier_attack", "skeleton", "dwarf"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
-	for n in ["tent", "farm", "mill"]:
+	for n in ["tent", "farm", "mill", "mine", "barracks"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 
+const BUILDINGS := {CellData.Building.FARM: "farm", CellData.Building.SAWMILL: "mill",
+	CellData.Building.MINE: "mine", CellData.Building.BARRACKS: "barracks"}
 const FADE := 0.35
 const POP := 0.4
 const FLOAT := 1.5
@@ -66,8 +70,9 @@ func pop_building(p: Vector2i) -> void:
 	pop[p] = POP
 
 ## ทหารพุ่งเข้าฟันมอนสเตอร์ในรังกระเด็น
-func fight(p: Vector2i) -> void:
+func fight(p: Vector2i, bones: bool) -> void:
 	clash[p] = CLASH
+	clash_bones = bones
 
 func say(p: Vector2i, text: String, color: Color) -> void:
 	floats.clear()   # ทีละข้อความ จะได้ไม่ทับกัน
@@ -130,6 +135,8 @@ func _draw() -> void:
 	if board.inside(target):
 		var glow := 0.5 + 0.5 * sin(clock * 6.0)
 		_outline(target, Color(1.0, 0.85, 0.3, 0.35 + 0.65 * glow), 4.0)
+	for p in plan:
+		_outline(p, Color("ffe27a"), 4.0)
 	if board.inside(hover) and not board.lost and not board.won:
 		_outline(hover, Color.WHITE, 2.0)
 		if hint != "":
@@ -138,8 +145,8 @@ func _draw() -> void:
 		var t: float = 1.0 - clash[p] / CLASH
 		var rush := minf(1.0, t / 0.35)
 		var fly := maxf(0.0, (t - 0.35) / 0.65)
-		_sprite("goblin", top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
-		_sprite("soldier_attack", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
+		_sprite("skeleton" if clash_bones else "goblin", top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
+		_sprite("dwarf" if clash_bones else "soldier_attack", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
 		if fly > 0.0 and fly < 0.3:
 			draw_arc(top_of(p) + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - fly * 3), 6.0)
 	for f in floats:
@@ -157,7 +164,7 @@ func _draw_mark(p: Vector2i) -> void:
 			_badge(top_of(p) + Vector2(0, HALF_H), str(c.number), 13, 23, color)
 		else:
 			_text(str(c.number), top_of(p), 21, color)
-	if c.damaged:
+	if c.damaged and not c.part():
 		_caption(top_of(p) + Vector2(0, 6), "เสียหาย", 12, Color("ff9c8a"))
 	if c.opened or not c.scouted or board.lost:
 		return
@@ -221,19 +228,20 @@ func _draw_cell(p: Vector2i) -> void:
 			var ground := "flower" if v == 2 or v == 7 else "grass"
 			if p == Board.CAMP:
 				ground = "path"
-			elif c.terrain == CellData.Terrain.HILL:
+			elif c.terrain == CellData.Terrain.HILL and c.building == CellData.Building.NONE:
 				ground = "hill"
 			elif c.terrain == CellData.Terrain.FOREST and c.building == CellData.Building.NONE:
 				ground = "forest"
 			_tile(ground, top)
 			if p == Board.CAMP:
 				_sprite("tent", top, 68, 4)
-			elif c.building != CellData.Building.NONE:
-				var size := 60.0
+			elif c.building != CellData.Building.NONE and not c.part():
+				var big := c.building == CellData.Building.BARRACKS
+				var size := 128.0 if big else 60.0
 				if pop.has(p):
 					var t: float = 1.0 - pop[p] / POP
 					size *= t * (1.0 + 0.9 * sin(t * PI))
-				_sprite("farm" if c.building == CellData.Building.FARM else "mill", top, size, 4,
+				_sprite(BUILDINGS[c.building], top, size, 12 if big else 4,
 					Color(0.45, 0.35, 0.35) if c.damaged else Color.WHITE)
 		if reveal.has(p):
 			var k: float = reveal[p] / FADE
@@ -241,7 +249,7 @@ func _draw_cell(p: Vector2i) -> void:
 	else:
 		_fog(c, top)
 		if c.scouted and c.nest:
-			_sprite("goblin", top, 46, 0)
+			_sprite("skeleton" if c.bones else "goblin", top, 46, 0)
 		elif c.flagged:
 			_sprite("flag", top, 42, -2)
 	if highlight.has(p):

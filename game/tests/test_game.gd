@@ -3,8 +3,11 @@ extends SceneTree
 
 const FARM := CellData.Building.FARM
 const SAWMILL := CellData.Building.SAWMILL
+const MINE := CellData.Building.MINE
+const BARRACKS := CellData.Building.BARRACKS
 const GAMES := 40
 var fails := 0
+var stage := 2 if "stage2" in OS.get_cmdline_user_args() else 1   # แยกด่านจะได้รันพร้อมกันได้
 
 func check(ok: bool, what: String) -> void:
 	if not ok:
@@ -29,11 +32,15 @@ func closed_safe(g: Game) -> Array[Vector2i]:
 	return cells_where(g, func(h: Game, p: Vector2i): return not h.board.at(p).opened and not h.board.at(p).nest)
 
 func _init() -> void:
-	_economy()
-	_soldiers()
-	_raids()
-	_lesson()
-	_events()
+	if stage == 1:
+		_economy()
+		_soldiers()
+		_raids()
+		_lesson()
+		_events()
+	else:
+		_barracks()
+		_skeletons()
 	var careful := _simulate(true)
 	var novice := _simulate(false)
 	print("CAREFUL ", careful, "\nNOVICE ", novice)
@@ -50,19 +57,19 @@ func _economy() -> void:
 	var before := g.stock
 	check(g.build(plots(g, FARM)[0], FARM) and g.stock == before, "first farm is free")
 	check(g.points == 2, "build uses a point")
-	check(g.build_cost(FARM) == Vector2i(0, 2), "second farm costs wood")
-	g.stock = Vector2i.ZERO
+	check(g.build_cost(FARM) == Vector3i(0, 2, 0), "second farm costs wood")
+	g.stock = Vector3i.ZERO
 	check(not g.build(plots(g, SAWMILL)[0], SAWMILL) and g.points == 2, "refused build is free")
 	var got := g.income()
 	g.scavenge()
-	check(g.stock == Vector2i(1, 1) + got - Vector2i(1, 0) and g.day == 2 and g.points == 3, "scavenge ends the day")
+	check(g.stock == Vector3i(1, 1, 0) + got - Vector3i(1, 0, 0) and g.day == 2 and g.points == 3, "scavenge ends the day")
 	check([0, 1, 2, 3, 5].map(Game.multiplier) == [1, 1, 2, 3, 3], "multiplier")
 	for s in 50:
 		g.start(s)
 		var hills := closed_safe(g).filter(func(p: Vector2i): return g.board.at(p).terrain == CellData.Terrain.HILL)
 		if hills.is_empty():
 			continue
-		g.stock = Vector2i(2, 3)
+		g.stock = Vector3i(2, 3, 0)
 		g.explore(hills[0])
 		check(g.stock == Game.CHEST, "hill costs 2 food 3 wood and gives a chest")
 		return
@@ -71,7 +78,7 @@ func _economy() -> void:
 func _soldiers() -> void:
 	var g := Game.new()
 	g.start(3)
-	g.stock = Vector2i(9, 9)
+	g.stock = Vector3i(9, 9, 0)
 	var nest := nests(g)[0]
 	check(g.raid(nest).is_empty() and g.points == 3, "raid needs a flag")
 	g.stock.x = 11
@@ -83,12 +90,12 @@ func _soldiers() -> void:
 	check(g.board.nests_left() == Board.NEST_COUNT - 1 and g.soldiers == 2 and g.board.at(nest).opened, "nest is gone for good")
 	var wrong := closed_safe(g)[0]
 	g.board.toggle_flag(wrong)
-	g.stock = Vector2i(2, 9)
+	g.stock = Vector3i(2, 9, 0)
 	check(g.raid(wrong).is_empty() and g.soldiers == 2, "raid needs supplies")
 	g.stock.x = 9
 	g.raid(wrong)
 	check(g.soldiers == 1 and g.board.at(wrong).opened, "raiding a safe cell costs one soldier")
-	g.stock = Vector2i(3, 0)
+	g.stock = Vector3i(3, 0, 0)
 	check(g.hire() and g.soldiers == 2 and not g.hire() and g.soldiers == 2, "hiring costs food")
 	g.points = 3
 	var spot := nests(g)[0]
@@ -96,7 +103,7 @@ func _soldiers() -> void:
 	g.lanterns = 0
 	check(not g.use_lantern(spot), "no lantern left")
 	g.soldiers = 1
-	g.stock = Vector2i(9, 9)
+	g.stock = Vector3i(9, 9, 0)
 	for p in nests(g):
 		if not g.board.at(p).flagged:
 			g.explore(p)
@@ -139,7 +146,7 @@ func _raids() -> void:
 			c.monsters = 3 if c.nest else 0
 		check(nests(g).any(g.will_sally), "the player is warned before a nest attacks")
 		g.end_day()
-		check(g.income() == Vector2i.ZERO and g.report.damaged == 1, "full nest damages the farm beside it")
+		check(g.income() == Vector3i.ZERO and g.report.damaged == 1, "full nest damages the farm beside it")
 		g.end_day()
 		check(g.income() == normal, "farm recovers after a day")
 		return
@@ -189,10 +196,10 @@ func _simulate(careful: bool) -> Dictionary:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = s
 		var g := Game.new()
-		g.start(s)
+		g.start(s, stage)
 		while not g.over() and g.day < 80:
 			_turn(g, rng, careful)
-			check(g.stock.x >= 0 and g.stock.y >= 0, "stock never negative")
+			check(g.stock.x >= 0 and g.stock.y >= 0 and g.stock.z >= 0, "stock never negative")
 		if g.board.won:
 			out.won += 1
 			out.days += g.day
@@ -210,20 +217,80 @@ func _events() -> void:
 	for e in Game.EVENTS:
 		for choice in e.choices:
 			g.start(3)
-			g.stock = Vector2i(9, 9)
+			g.stock = Vector3i(9, 9, 0)
 			var hidden := g.board.cells.filter(func(c: CellData): return c.nest and not c.scouted).size()
 			var nest := g.choose(choice)
-			check(g.stock == Vector2i(9, 9) + choice.get("gain", Vector2i.ZERO) - choice.get("cost", Vector2i.ZERO), "event stock " + e.text)
+			check(g.stock == Vector3i(9, 9, 0) + choice.get("gain", Vector3i.ZERO) - choice.get("cost", Vector3i.ZERO), "event stock " + e.text)
 			check(g.soldiers == Game.START_SOLDIERS + choice.get("soldiers", 0), "event soldiers " + e.text)
 			check(g.lanterns == Game.START_LANTERNS + choice.get("lanterns", 0), "event lanterns " + e.text)
 			if choice.has("scout"):
 				check(g.board.at(nest).nest and g.board.cells.filter(func(c: CellData): return c.nest and not c.scouted).size() == hidden - 1, "spirit tells one nest")
-	g.stock = Vector2i.ZERO
+	g.stock = Vector3i.ZERO
 	g.soldiers = 1
 	for i in 100:
 		g._start_event()
 		check(g.event.choices.any(g.can_choose), "event always has a way out")
 	check(not g.can_choose({"soldiers": -1}), "event never takes the last soldier")
+
+## ด่าน 2: เหมือง ค่ายทหาร แล้วคนแคระ คืน true ถ้าใช้แต้มไปแล้ว
+func _town(g: Game) -> bool:
+	if g.dwarves == 0:
+		g.train_dwarf()
+	for kind in [MINE, BARRACKS]:
+		if g.count(kind) < (1 if kind == MINE else 2) and not plots(g, kind).is_empty() and g.build(plots(g, kind)[0], kind):
+			return true
+	return false
+
+func _barracks() -> void:
+	var g := Game.new()
+	g.start(1, 2)
+	check(plots(g, BARRACKS).is_empty(), "no room for barracks at the start")
+	check(plots(g, MINE).size() == 1, "one ore hill beside the camp")
+	check(g.build(plots(g, MINE)[0], MINE) and g.income().z >= 1, "mine gives iron")
+	g.stock = Vector3i(99, 99, 99)
+	check(not g.train_dwarf() and g.dwarves == 0, "dwarves need barracks")
+	check(g.hire() and not g.hire() and g.army() == Game.CAMP_BEDS, "camp has limited beds")
+	for p in closed_safe(g):
+		g.board.open(p)
+	g.points = 3
+	var free := cells_where(g, func(h: Game, p: Vector2i): return h.board.at(p).building == BARRACKS).size()
+	var spot := plots(g, BARRACKS)[0]
+	check(g.build(spot, BARRACKS), "barracks built")
+	var used := cells_where(g, func(h: Game, p: Vector2i): return h.board.at(p).building == BARRACKS)
+	check(free == 0 and used.size() == 4 and used.has(spot) and g.count(BARRACKS) == 1, "barracks take four cells and count once")
+	check(used.all(func(p: Vector2i): return not g.can_build(p, FARM) and p != Board.CAMP), "covered cells are taken")
+	check(g.points == 2 and g.beds() == Game.CAMP_BEDS + Game.BARRACKS_BEDS, "barracks add beds")
+	check(g.train_dwarf() and g.dwarves == 1, "barracks train dwarves")
+	g.board.at(used[0]).damaged = false
+	for p in g.board.neighbors(used[0]):
+		if not used.has(p):
+			g._damage_beside(p)
+			break
+	check(used.all(func(p: Vector2i): return g.board.at(p).damaged) and not g.train_dwarf(), "damage stops the whole barracks")
+	g.soldiers = 1
+	g._lose_soldiers(1)
+	check(g.dwarves == 1 and not g.over(), "soldiers fall before dwarves")
+	g._lose_soldiers(1)
+	check(g.over() and g.board.lost, "losing everyone is a loss")
+
+func _skeletons() -> void:
+	var g := Game.new()
+	g.start(1, 2)
+	var bones := nests(g).filter(func(p: Vector2i): return g.board.at(p).bones)
+	check(bones.size() == Game.SKELETONS, "skeleton nests placed")
+	var p: Vector2i = bones[0]
+	g.board.toggle_flag(p)
+	g.stock = Vector3i(50, 0, 0)
+	g.raid(p)
+	check(g.repelled and g.board.at(p).nest and g.board.at(p).scouted and g.soldiers == 3 and g.points == 2, "soldiers alone are pushed back but learn the nest")
+	g.raid(p)
+	check(g.points == 2 and not g.repelled, "a known skeleton nest costs nothing to try")
+	g.dwarves = 1
+	g.stock = Vector3i(50, 0, 0)
+	g.raid(p)
+	check(not g.board.at(p).nest and g.stock.z == Game.BONE_LOOT.z and g.dwarves == 1, "a dwarf clears the skeletons")
+	g.start(1)
+	check(nests(g).all(func(q: Vector2i): return not g.board.at(q).bones), "stage one has no skeletons")
 
 func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	if g.event:
@@ -232,13 +299,15 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	if g.count(FARM) == 0 and g.build(plots(g, FARM)[0], FARM):
 		return
 	if careful and g.days_to_raid() <= 2:
-		while g.soldiers < g.raid_force() + 1 and g.hire():
+		while g.army() < g.raid_force() + 1 and g.hire():
 			pass
 	# มือใหม่จ้างทหารเฉพาะคืนที่มอนสเตอร์จะบุก
 	if not careful and g.days_to_raid() == 0 and g.soldiers < g.raid_force():
 		g.hire()
 	if careful and g.soldiers < 2:
 		g.hire()
+	if g.stage == 2 and _town(g):
+		return
 	if g.over():
 		return
 	# มือใหม่: บางทีจบวันทั้งที่แต้มเหลือ บางทีแตะมั่ว
@@ -253,8 +322,9 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		else:
 			g.end_day()
 		return
-	if not known.nests.is_empty():
-		var p: Vector2i = known.nests[0]
+	var goals: Array = known.nests.filter(func(q: Vector2i): return g.dwarves > 0 or not (g.board.at(q).scouted and g.board.at(q).bones))
+	if not goals.is_empty():
+		var p: Vector2i = goals[0]
 		if not g.board.at(p).flagged:
 			g.board.toggle_flag(p)
 		var had := g.stock

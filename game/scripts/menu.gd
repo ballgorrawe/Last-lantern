@@ -2,7 +2,7 @@ class_name Menu
 extends CanvasLayer
 ## หน้าแรก วิธีเล่น ตั้งค่า พักเกม และจบรอบ
 
-signal new_game
+signal new_game(stage: int)
 signal replay
 signal seed_chosen(seed: int)
 signal tutorial
@@ -23,6 +23,14 @@ const HELP := [
 	[["sawmill", 44], ">", ["logs", 34]], "โรงเลื่อยให้ไม้",
 	[["lantern", 36], ">", ["goblin", 38]], "ตะเกียงส่องหารัง",
 	[["helmet", 36], ">", ["goblin", 38]], "ทหารกันวันบุก",
+]
+
+# เปิดด่าน 2: บอกของใหม่สี่อย่าง
+const TOWN := [
+	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
+	[["barracks", 52], "=", "2×2"], "ค่ายทหารกินที่ 4 ช่อง",
+	[["barracks", 48], ">", ["helmet", 34], "+4"], "ยิ่งมีค่าย ยิ่งรับทหารได้",
+	[["dwarf", 44], ["swords", 28], ["skeleton", 44]], "โครงกระดูกแพ้คนแคระ",
 ]
 
 var game: Game
@@ -95,8 +103,9 @@ func home() -> void:
 	var right := _column(row, 8)
 	if in_run:
 		UiKit.set_gold(UiKit.button(right, "เล่นต่อ · วันที่ %d" % game.day, close, WIDE), true)
-	var start := UiKit.button(right, "เริ่มเกมใหม่", new_game.emit, WIDE)
+	var start := UiKit.button(right, "เริ่มเกมใหม่", new_game.emit.bind(1), WIDE)
 	UiKit.set_gold(start, not in_run)
+	UiKit.button(right, "ด่าน 2 · ค่ายทหาร (ยาก)", new_game.emit.bind(2), WIDE)
 	UiKit.button(right, "วิธีเล่น", help.bind(home), WIDE)
 	if is_desktop:
 		UiKit.button(right, "ตั้งค่า", settings.bind(home), WIDE)
@@ -105,6 +114,11 @@ func home() -> void:
 ## เปิดเรื่องและบอกเป้าหมายก่อนเริ่มรอบ
 func intro() -> void:
 	var v := _open(true, close)
+	if game.stage == 2:
+		_heading(v, "ด่าน 2 · ค่ายทหาร", 26, UiKit.GOLD)
+		_cards(v, TOWN, 2, Vector2(220, 108))
+		UiKit.set_gold(UiKit.button(v, "เริ่มสร้างเมือง", close, WIDE), true)
+		return
 	_heading(v, "แสงสุดท้ายในหมอก", 26, UiKit.GOLD)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
@@ -144,20 +158,23 @@ func pause() -> void:
 	UiKit.button(row, "เล่นเลขกระดานนี้", func(): seed_chosen.emit(seed_box.text.to_int()), Vector2(150, 40))
 	UiKit.button(v, "กลับหน้าแรก", home, WIDE)
 
-func help(from: Callable) -> void:
-	var v := _open(backdrop.visible, from)
-	_heading(v, "วิธีเล่น", 22)
+func _cards(v: Node, list: Array, columns: int, size: Vector2) -> void:
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = columns
 	v.add_child(grid)
-	for i in range(0, HELP.size(), 2):
+	for i in range(0, list.size(), 2):
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(190, 108)
+		card.custom_minimum_size = size
 		card.add_theme_stylebox_override("panel", UiKit.box("panel", 14, 24))
 		grid.add_child(card)
 		var box := _column(card, 2)
-		UiKit.picture_row(box, HELP[i], 22)
-		UiKit.label(box, 14, HELP[i + 1]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UiKit.picture_row(box, list[i], 22)
+		UiKit.label(box, 14, list[i + 1]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func help(from: Callable) -> void:
+	var v := _open(backdrop.visible, from)
+	_heading(v, "วิธีเล่น", 22)
+	_cards(v, HELP, 4, Vector2(190, 108))
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(buttons)
@@ -231,23 +248,26 @@ func day_end(line: String) -> void:
 	v.add_child(frame)
 	var rows := _column(frame, -4)
 	var report := game.report
-	var got: Vector2i = report.got
-	var found: Vector2i = report.found
+	var got: Vector3i = report.got
+	var found: Vector3i = report.found
 	var farms := game.count(CellData.Building.FARM)
 	var mills := game.count(CellData.Building.SAWMILL)
 	if farms > 0:
 		_result(rows, "icons/bread", "ฟาร์ม %d แห่งส่งผลผลิต" % farms, "อาหาร +%d" % got.x)
 	if mills > 0:
 		_result(rows, "icons/logs", "โรงเลื่อย %d แห่งส่งผลผลิต" % mills, "ไม้ +%d" % got.y)
-	if found != Vector2i.ZERO:
+	var mines := game.count(CellData.Building.MINE)
+	if mines > 0:
+		_result(rows, "icons/iron", "เหมือง %d แห่งส่งผลผลิต" % mines, "เหล็ก +%d" % got.z)
+	if found != Vector3i.ZERO:
 		_result(rows, "tiles/forest", "เก็บของป่า", Game.gain_text(found))
 	if report.eaten > 0:
 		_result(rows, "icons/helmet", "ทหารกินเสบียง", "อาหาร -%d" % report.eaten, RED)
 	if report.damaged > 0:
 		_result(rows, "characters/goblin", "มอนสเตอร์ตีตึกเสียหาย", "%d หลัง" % report.damaged, RED)
-	if farms + mills == 0:
+	if farms + mills + mines == 0:
 		_result(rows, "icons/house", "ยังไม่มีสิ่งก่อสร้าง จึงไม่ได้ผลผลิต", "")
-	_result(rows, "icons/lantern", "ของที่มีตอนนี้", "อาหาร %d · ไม้ %d" % [game.stock.x, game.stock.y], UiKit.INK)
+	_result(rows, "icons/lantern", "ของที่มีตอนนี้", "อาหาร %d · ไม้ %d" % [game.stock.x, game.stock.y] + (" · เหล็ก %d" % game.stock.z if game.stage == 2 else ""), UiKit.INK)
 	_talk(v, line)
 	UiKit.set_gold(UiKit.button(v, "เริ่มวันที่ %d" % game.day, start_day, WIDE), true)
 
@@ -276,12 +296,18 @@ func finished() -> void:
 	frame.add_theme_stylebox_override("panel", UiKit.box("panel", 18, 24))
 	v.add_child(frame)
 	var stats := _column(frame, 2)
-	var built := game.count(CellData.Building.FARM) + game.count(CellData.Building.SAWMILL)
+	var built := 0
+	for kind in Game.BUILD_COST:
+		built += game.count(kind)
 	for line in ["เล่นถึงวันที่ %d" % game.day, "สร้างเมือง %d หลัง" % built,
 			"ปราบรัง %d / %d" % [Board.NEST_COUNT - game.board.nests_left(), Board.NEST_COUNT]]:
 		UiKit.label(stats, 15, line).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.set_gold(UiKit.button(v, "กระดานใหม่", new_game.emit, WIDE), true)
-	UiKit.button(v, "เล่นกระดานเดิม", replay.emit, WIDE)
+	var go_on := won and game.stage == 1
+	if go_on:
+		UiKit.set_gold(UiKit.button(v, "ไปด่าน 2 · ค่ายทหาร", new_game.emit.bind(2), WIDE), true)
+	UiKit.set_gold(UiKit.button(v, "กระดานใหม่", new_game.emit.bind(game.stage), WIDE), not go_on)
+	if not go_on:
+		UiKit.button(v, "เล่นกระดานเดิม", replay.emit, WIDE)
 	UiKit.button(v, "กลับหน้าแรก", home, WIDE)
 
 func _sizes() -> Array[Vector2i]:

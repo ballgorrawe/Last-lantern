@@ -11,7 +11,7 @@ var cells: Array[CellData] = []
 var lost := false
 var won := false
 
-func setup(new_seed: int) -> void:
+func setup(new_seed: int, skeletons := 0) -> void:
 	seed_value = new_seed
 	lost = false
 	won = false
@@ -30,6 +30,20 @@ func setup(new_seed: int) -> void:
 	for c in cells:
 		if c.nest:
 			c.monsters = rng.randi_range(0, 2)
+	if skeletons > 0:
+		_place_skeletons(skeletons)
+		# มีภูเขาข้างกองไฟเสมอ จะได้สร้างเหมืองได้ทุกกระดาน
+		at(neighbors(CAMP).filter(func(p: Vector2i): return at(p).terrain == CellData.Terrain.GRASS)[0]).terrain = CellData.Terrain.HILL
+
+## รังที่ไกลแคมป์ที่สุดเป็นโครงกระดูก ผู้เล่นจึงมีเวลาสร้างค่ายก่อนเจอ
+func _place_skeletons(n: int) -> void:
+	var far: Array[Vector2i] = []
+	for i in cells.size():
+		if cells[i].nest:
+			far.append(Vector2i(i % SIZE, i / SIZE))
+	far.sort_custom(func(a: Vector2i, b: Vector2i): return (a - CAMP).length_squared() > (b - CAMP).length_squared())
+	for p in far.slice(0, n):
+		at(p).bones = true
 
 func _pick_nests(rng: RandomNumberGenerator) -> Dictionary:
 	var nests := {}
@@ -106,6 +120,7 @@ func reveal_nest(p: Vector2i) -> void:
 func clear_nest(p: Vector2i) -> Array[Vector2i]:
 	var c := at(p)
 	c.nest = false
+	c.bones = false
 	c.flagged = false
 	c.monsters = 0
 	for n in neighbors(p):
