@@ -58,6 +58,7 @@ var end_button: Button
 var zoom := 1.0
 var focus := Vector2.ZERO   # จุดบนกระดานที่อยู่กลางจอ
 var gear: TextureButton
+const OFFER_AFTER := 2.0   # ให้กองทัพเดินและสู้จบก่อน
 var danger := PanelContainer.new()   # การโจมตีครั้งถัดไป
 var danger_rows := VBoxContainer.new()
 var info := PanelContainer.new()   # ตัวเลขที่ชี้หรือแตะอยู่ แปลว่าอะไร
@@ -112,6 +113,18 @@ func _ready() -> void:
 		_show_run()
 		menu.in_run = true
 	menu.home()
+
+var idle := 0.0   # การ์ดขึ้นหลังเห็นผลการตีฐานแล้ว และหลังหน้าสรุปวันปิด
+
+func _process(delta: float) -> void:
+	idle = idle + delta if game.offer and menu.in_run and not busy and not guide.teaching() and not menu.visible and not shop.visible else 0.0
+	if idle > OFFER_AFTER:
+		idle = 0.0
+		Sound.play("chime")
+		menu.pick_card(func(id: String):
+			game.pick_card(id)
+			view.say(Board.CAMP, "ได้การ์ด " + Game.CARDS[id].name, GOOD)
+			_refresh())
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
@@ -383,6 +396,7 @@ func _start(new_seed: int, stage := game.stage) -> void:
 	if stage == 1 and new_seed == Guide.SEED and not Menu.setting("tutorial", "done", false):
 		guide.begin()
 	menu.in_run = true
+	menu.new_pages = -1
 	menu.close()
 	_refresh()
 
@@ -478,14 +492,18 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 		_refresh()
 		return
 	_taught()
-	if game.hurt:
+	var marched := was_raid and (game.repelled or game.board.nests_left() < nests)
+	if marched:
+		view.march(p, kind, party if party != Vector2i.ZERO else Vector2i(2, 0), not game.repelled)
+		get_tree().create_timer(BoardView.MARCH).timeout.connect(func():
+			Sound.play("sword")
+			if game.fell:
+				_shake())
+	elif game.hurt:
 		_shake()
 		Sound.play("hit")
 	elif was_explore:
 		Sound.play("coin" if game.board.at(p).terrain == CellData.Terrain.HILL else "open")
-	if game.board.nests_left() < nests:
-		view.fight(p, kind, party.y > 0 and game.worth(kind).y > game.worth(kind).x)
-		Sound.play("sword")
 	if game.board.won:
 		view.say(p, "ตีฐานศัตรูแตกครบแล้ว!", GOOD)
 	elif game.board.nests_left() < nests and game.cleared() == Game.LAIR_LOCK and game.board.lair() != Game.NOWHERE:
@@ -502,26 +520,26 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	elif was_explore and game.board.at(p).terrain == CellData.Terrain.HILL:
 		view.say(p, "เจอหีบ! " + _got(game.chest()), GOOD)
 	elif was_explore:
-		view.say(p, Game.icons(Game.OPEN_COST[game.board.at(p).terrain], "-"), GOOD)
+		view.say(p, Game.icons(game.open_cost(game.board.at(p).terrain), "-"), GOOD)
 	else:
-		view.say(p, _yield_text(game.board.at(p).building, game.board.at(p).rich), GOOD)
+		view.say(p, _yield_text(game.board.at(p).building, game.board.at(p).rich, game.bonus(game.board.at(p))), GOOD)
 	if game.event:
-		_meet(day)
+		_meet(day, BoardView.MARCH + 0.5 if marched else 0.0)
 		return
 	if game.day != day:
-		_day_over(1.0)
+		_day_over(1.0 + (BoardView.MARCH if marched else 0.0))
 		return
 	if game.over():
 		_finish()
 	_refresh()
 
 ## เจอเหตุการณ์หลังเปิดช่อง ถ้าแต้มหมดพอดี หน้าสรุปวันขึ้นหลังเลือกแล้ว
-func _meet(day: int) -> void:
+func _meet(day: int, delay := 0.0) -> void:
 	busy = true
 	_refresh()
 	Sound.play("chime")
 	var now := run
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.7 + delay).timeout
 	if now != run:
 		return
 	menu.meet(game.event, func(choice: Dictionary):
@@ -646,7 +664,7 @@ func _update_hint() -> void:
 	elif view.hover == game.board.lair():
 		view.hint = "แตะดูบอส"
 	elif mode == Mode.EXPLORE and not c.opened:
-		view.hint = ("{goblin} กด {swords}" if game.can_raid(view.hover) else "{goblin} ยังเดินไปไม่ถึง") if c.scouted and c.nest else "มีธงอยู่" if c.flagged else Game.icons(Game.OPEN_COST[c.terrain], "-")
+		view.hint = ("{goblin} กด {swords}" if game.can_raid(view.hover) else "{goblin} ยังเดินไปไม่ถึง") if c.scouted and c.nest else "มีธงอยู่" if c.flagged else Game.icons(game.open_cost(c.terrain), "-")
 	elif mode == Mode.FLAG and not c.opened:
 		view.hint = "เอาธงออก" if c.flagged else "{pennant}"
 	elif mode == Mode.RAID and game.can_raid(view.hover):
@@ -664,7 +682,7 @@ func _update_hint() -> void:
 		view.plan = game.footprint(view.hover, BUILD_KIND[mode])
 		view.hint = _yield_text(BUILD_KIND[mode], c.number)
 	elif c.building != CellData.Building.NONE:
-		view.hint = _yield_text(c.building, c.rich)
+		view.hint = _yield_text(c.building, c.rich, game.bonus(c))
 	elif c.opened and c.number > 0:   # ระหว่างบทสอน
 		view.hint = "%d{goblin} รอบช่องนี้" % c.number
 
@@ -706,7 +724,7 @@ func _explain(p: Vector2i) -> void:
 				row = [["lair", 28], "ถ้ำบอส"]
 				color = UiKit.INK
 		UiKit.picture_row(info_rows, row, 14, color).alignment = BoxContainer.ALIGNMENT_BEGIN
-	var gives := _yield_text(c.building, c.rich) if c.building != CellData.Building.NONE else "สร้าง%s %s" % [Shop.name_of(Game.BUILD_ON.find_key(c.terrain)), _yield_text(Game.BUILD_ON.find_key(c.terrain), c.number)]
+	var gives := _yield_text(c.building, c.rich, game.bonus(c)) if c.building != CellData.Building.NONE else "สร้าง%s %s" % [Shop.name_of(Game.BUILD_ON.find_key(c.terrain)), _yield_text(Game.BUILD_ON.find_key(c.terrain), c.number)]
 	UiKit.picture_row(info_rows, UiKit.parts(gives, 20), 13, Color("7a5a34"))
 	view.plan.assign(game.board.neighbors(p).filter(func(n: Vector2i): return not game.board.at(n).opened))
 	info.show()
@@ -722,7 +740,7 @@ func _bolt(b: Button) -> void:
 	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	t.position += Vector2(-7, 4)
 
-func _yield_text(kind: int, number: int) -> String:
+func _yield_text(kind: int, number: int, more := Vector3i.ZERO) -> String:
 	if kind == CellData.Building.BARRACKS:
 		return "รับทหารเพิ่ม %d{helmet}" % Game.BARRACKS_BEDS
 	if kind == CellData.Building.TOWER:
@@ -731,7 +749,7 @@ func _yield_text(kind: int, number: int) -> String:
 		return "เก็บเพิ่ม " + Game.icons(Game.HOUSE_STORE if game.stage >= 2 else Game.HOUSE_STORE * Vector3i(1, 1, 0), "+")
 	if kind == CellData.Building.MAGE:
 		return "ล้างคำสาปได้ +1{lantern}"
-	return "%s ทุกวัน" % Game.icons(Game.output(kind, number), "+")
+	return "%s ทุกวัน" % Game.icons(Game.output(kind, number) + more, "+")
 
 ## ซื้อจากร้าน: ตึกต้องไปวางบนแมปก่อนถึงจ่าย คนมาทันที
 func _on_bought(id: String) -> void:

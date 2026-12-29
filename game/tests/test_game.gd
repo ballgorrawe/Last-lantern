@@ -64,6 +64,8 @@ func _init() -> void:
 		_raids()
 		_lesson()
 		_events()
+		_cards()
+		_journal()
 	elif stage == 2:
 		_barracks()
 		_skeletons()
@@ -460,7 +462,7 @@ func _log() -> void:
 			gone += step.get("lost", 0)
 			if step.do in ["hire", "dwarf"]:
 				gone -= 1
-			elif step.do == "event":
+			elif step.do in ["event", "card"]:
 				gone -= step.soldiers
 			elif step.do == "raid" and step.got == "clear" and step.kind == CellData.Nest.CURSED:
 				gone -= 1
@@ -622,6 +624,83 @@ func _paid(g: Game, party: Vector2i) -> Vector2i:
 		party -= Vector2i(1, 0) if party.x > 0 else Vector2i(0, 1)
 	return party
 
+## การ์ดแจกสายละใบเมื่อตีรังแตกครบ และทุกใบให้ผลตามที่เขียน
+func _cards() -> void:
+	var g := Game.new()
+	g.start(3)
+	for i in 2:
+		g.board.clear_nest(nests(g)[0])
+	g._deal()
+	check(g.offer.is_empty(), "no card before three nests")
+	g.board.clear_nest(nests(g)[0])
+	g._deal()
+	check(g.offer.size() == 3 and g.offer.map(func(id: String): return Game.CARDS[id].path) == ["นักรบ", "ช่างเมือง", "ผู้ถือตะเกียง"], "one card from each path")
+	check(not g.pick_card("nothing") and g.offer.size() == 3, "only an offered card can be taken")
+	var first: String = g.offer[0]
+	check(g.pick_card(first) and g.cards == [first] and g.offer.is_empty(), "one pick for three nests")
+	while g.cleared() < 9:
+		g.board.clear_nest(nests(g)[0])
+	g._deal()
+	check(not first in g.offer and g.pick_card(g.offer[1]) and g.offer.size() == 3 and g.pick_card(g.offer[2]), "late picks are not lost and never repeat")
+	g._deal()
+	check(g.cards.size() == 3 and g.offer.is_empty(), "three cards at most")
+	var take := func(id: String):
+		g.start(3)
+		g.offer = [id]
+		g.pick_card(id)
+	take.call("levy")
+	check(g.soldiers == Game.START_SOLDIERS + 2, "levy")
+	take.call("oil")
+	check(g.lanterns == Game.START_LANTERNS + 2, "oil")
+	take.call("shield")
+	check(is_equal_approx(g.raid_risk(Vector2i(2, 0), CellData.Nest.GOBLIN, 20), 0.2) and is_equal_approx(g.raid_risk(Vector2i(4, 0), CellData.Nest.GOBLIN, 20), 0.15), "shield")
+	take.call("spoils")
+	check(g.loot(nests(g)[0]) == Game.LOOTS[CellData.Nest.GOBLIN] + Vector3i(2, 1, 0), "spoils")
+	take.call("wall")
+	check(g.raid_force() == Game.STAGES[1].raid.x - 1, "wall")
+	take.call("step")
+	check([0, 1, 2].map(func(t: int): return g.open_cost(t).x) == [1, 1, 1], "step")
+	take.call("holy")
+	walk(g, nests(g)[0])
+	g.soldiers = 9
+	g.stock = Vector3i(40, 9, 0)
+	for i in 5:
+		g.board.clear_nest(nests(g)[-1])
+	var near := nests(g)[0]
+	g.board.toggle_flag(near)
+	g.raid(near)
+	check(g.cleared() == 6 and g.lanterns == Game.START_LANTERNS + 1 and g.offer.size() == 3, "holy oil refills and the sixth nest deals cards")
+	take.call("axe")
+	g.build(plots(g, SAWMILL)[0], SAWMILL)
+	var mill: CellData = g.board.cells.filter(func(c: CellData): return c.building == SAWMILL)[0]
+	check(g.income().y == Game.output(SAWMILL, mill.rich).y + 1, "axe")
+	take.call("plow")
+	g.stock = Vector3i(9, 9, 0)
+	var one := plots(g, FARM)[0]
+	g.build(one, FARM)
+	var alone := g.income().x
+	var beside: Vector2i = g.board.neighbors(one).filter(func(p: Vector2i): return p != Board.CAMP)[0]
+	g.board.at(beside).opened = true
+	g.board.at(beside).terrain = CellData.Terrain.GRASS
+	g.build(beside, FARM)
+	check(g.income().x == alone + 1 + Game.output(FARM, g.board.at(beside).rich).x + 1, "plow helps both farms")
+
+func _journal() -> void:
+	var had: int = Journal.found()
+	Menu.save_setting("journal", "pages", 0)
+	var g := Game.new()
+	g.start(3)
+	g.board.lost = true
+	check(Journal.collect(g) == 0, "an early loss finds nothing")
+	for i in Journal.NEED:
+		g.board.clear_nest(nests(g)[0])
+	check(Journal.collect(g) == 1 and Journal.found() == 1, "a brave loss finds a page")
+	g.board.won = true
+	check(Journal.collect(g) == 2 and not Journal.full(), "a win finds two")
+	Menu.save_setting("journal", "pages", Journal.PAGES.size() - 1)
+	check(Journal.collect(g) == 1 and Journal.full(), "the journal can be finished")
+	Menu.save_setting("journal", "pages", had)
+
 func _barracks() -> void:
 	var g := Game.new()
 	g.start(1, 2)
@@ -753,6 +832,8 @@ func _dragon() -> void:
 	check(g.over() and g.board.lost, "losing everyone to the dragon is a loss")
 
 func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
+	if g.offer:
+		g.pick_card(g.offer[rng.randi_range(0, g.offer.size() - 1)])
 	if g.event:
 		var open: Array = g.event.choices.filter(g.can_choose)
 		g.choose(open[0 if careful else rng.randi_range(0, open.size() - 1)])

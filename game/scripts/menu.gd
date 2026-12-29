@@ -67,6 +67,7 @@ const NEW_THINGS := [[], [], [
 
 var game: Game
 var in_run := false   # มีรอบที่เล่นค้างอยู่
+var new_pages := -1    # บันทึกที่ได้จากรอบที่เพิ่งจบ -1 = ยังไม่ได้เก็บ
 var page: Control
 var back_action := Callable()
 var root := Control.new()
@@ -147,7 +148,10 @@ func home() -> void:
 	var start := UiKit.button(right, "เริ่มเกมใหม่", _new_run.bind(new_game.emit.bind(1)), WIDE)
 	UiKit.set_gold(start, not in_run)
 	UiKit.button(right, "เลือกด่าน", stages, WIDE)
-	UiKit.button(right, "เนื้อเรื่องและบทสอน", _new_run.bind(tutorial.emit), WIDE)
+	var tales := HBoxContainer.new()
+	right.add_child(tales)
+	UiKit.button(tales, "บทสอน", _new_run.bind(tutorial.emit), Vector2(148, 44))
+	UiKit.button(tales, "บันทึก %d/%d" % [Journal.found(), Journal.PAGES.size()], journal.bind(0, home), Vector2(148, 44))
 	_help_and_sound(right, home)
 	if is_desktop:
 		UiKit.button(right, "ตั้งค่า", settings.bind(home), WIDE)
@@ -383,6 +387,8 @@ func stages() -> void:
 func pause() -> void:
 	var v := _open(false, close)
 	_heading(v, "พักเกม")
+	if game.cards:
+		_heading(v, "การ์ด: " + " · ".join(game.cards.map(func(id: String): return Game.CARDS[id].name)), 14)
 	UiKit.set_gold(UiKit.button(v, "เล่นต่อ", close, WIDE), true)
 	_help_and_sound(v, pause)
 	if is_desktop:
@@ -606,6 +612,31 @@ func meet(event: Dictionary, chosen: Callable) -> void:
 		b.disabled = not game.can_choose(choice)
 		b.modulate.a = 0.5 if b.disabled else 1.0
 
+const PATHS := {"นักรบ": Color("a3301e"), "ช่างเมือง": Color("2f6b1f"), "ผู้ถือตะเกียง": Color("8a5a00")}
+
+## เลือกการ์ด 1 จาก 3 ปิดหน้านี้เฉย ๆ ไม่ได้
+func pick_card(chosen: Callable) -> void:
+	var v := _open(false, Callable())
+	_heading(v, "เลือกการ์ด 1 ใบ", 26, UiKit.GOLD)
+	_heading(v, "ตีฐานแตกครบ %d แห่ง ใช้ได้จนจบด่าน" % Game.CARD_AT[game.cards.size()], 14)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	for id in game.offer:
+		var card: Dictionary = Game.CARDS[id]
+		var b := UiKit.button(row, "", func():
+			close()
+			chosen.call(id), Vector2(210, 226))
+		for state in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(state, UiKit.box("panel", 10, 24, Color("ffe2a8") if state == "hover" else Color.WHITE))
+		var box := _column(b, 4)
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UiKit.picture_row(box, [card.path], 13, PATHS[card.path])
+		UiKit.picture_row(box, [[card.picture, 72]])
+		UiKit.picture_row(box, [card.name], 18)
+		UiKit.label(box, 14, card.text).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
 ## สรุปผลเมื่อจบวัน
 func day_end(line: String) -> void:
 	var start_day := func():
@@ -668,8 +699,39 @@ func _result(parent: Node, icon: String, text: String, value: String, color := C
 	UiKit.label(row, 16, value, color)
 
 ## ฉากจบ: ผู้เล่นเลือกชะตาของหมอก
+## เก็บบันทึกครั้งเดียวต่อรอบ
+func _collect() -> void:
+	if new_pages < 0:
+		new_pages = Journal.collect(game)
+
+## อ่านสมุดบันทึกทีละแผ่น
+func journal(n: int, from: Callable) -> void:
+	var v := _open(true, from)
+	_heading(v, "สมุดบันทึก", 26, UiKit.GOLD)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(560, 180)
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 28, 28))
+	v.add_child(frame)
+	var box := _column(frame, 10)
+	var known := n < Journal.found()
+	UiKit.picture_row(box, [["journal" if known else "lock", 44], "  แผ่นที่ %d จาก %d" % [n + 1, Journal.PAGES.size()]], 16)
+	var text: String = Journal.PAGES[n][1] if known else "ยังไม่พบแผ่นนี้\nตีฐานแตกอย่างน้อย %d แห่งในหนึ่งรอบได้ 1 แผ่น แม้แพ้ ชนะได้อีก 1" % Journal.NEED
+	UiKit.label(box, 17, text).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if known:
+		UiKit.label(box, 14, "— " + Journal.PAGES[n][0], RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_heading(v, "ครบแล้ว! ล้มมังกรจะมีทางเลือกใหม่" if Journal.full() else "เก็บครบ จะพบทางเลือกลับหลังล้มมังกร", 14)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(buttons)
+	var last := UiKit.button(buttons, "ก่อนหน้า", journal.bind(n - 1, from), Vector2(140, 44))
+	last.disabled = n == 0
+	UiKit.button(buttons, "กลับ", from, Vector2(140, 44))
+	var next := UiKit.button(buttons, "ถัดไป", journal.bind(n + 1, from), Vector2(140, 44))
+	next.disabled = n == Journal.PAGES.size() - 1
+
 func ending() -> void:
 	in_run = false
+	_collect()
 	_story("end", _choose_fate)
 
 func _choose_fate() -> void:
@@ -681,16 +743,21 @@ func _choose_fate() -> void:
 	UiKit.picture_row(row, [["girl", 130]])
 	_heading(v, "เด็กหญิงคือเจ้าหญิงที่พระราชาชุบชีวิตไว้ด้วยหมอก\nถ้าหมอกหายไป นางจะหายไปด้วย", 15)
 	UiKit.button(v, "สลายหมอก คืนแสงให้แผ่นดิน", _story.bind("free", finished.bind("หมอกจางหาย เจ้าหญิงยิ้มลาในแสงเช้า")), WIDE)
+	if Journal.full():
+		UiKit.set_gold(UiKit.button(v, "ฝากหมอกไว้ในตะเกียง", _story.bind("dawn", finished.bind("ฟ้าสว่าง หมอกอยู่ในตะเกียง และไม่มีใครต้องจากไป")), WIDE), true)
 	UiKit.button(v, "เก็บหมอกไว้ เพื่อเจ้าหญิง", _story.bind("keep", finished.bind("หมอกยังอยู่ แต่ตะเกียงดวงนี้จะไม่มีวันดับ")), WIDE)
 
-func finished(epilogue := "") -> void:
+## again = กลับมาจากสมุดบันทึก ไม่ต้องเล่นเสียงและหมอกซ้ำ
+func finished(epilogue := "", again := false) -> void:
 	in_run = false
+	_collect()
 	var won := game.board.won
-	if not epilogue:   # ฉากจบเล่นเสียงไปแล้ว
+	if not epilogue and not again:   # ฉากจบเล่นเสียงไปแล้ว
 		Sound.play("win" if won else "lose")
 	var v := _open(false, close)
-	mist(Color.WHITE if won else Color("5a3040"))
-	if not epilogue:
+	if not again:
+		mist(Color.WHITE if won else Color("5a3040"))
+	if not epilogue and not again:
 		Sound.speak("won" if won else "lost", 1.6)
 	_heading(v, "จบบริบูรณ์" if epilogue else "ชนะแล้ว!" if won else "ค่ายแตกแล้ว", 32, UiKit.GOLD if won else Color("ff9c8a"))
 	_heading(v, epilogue if epilogue else ("%sล้มแล้ว แสงกลับมาแล้ว" % Game.BOSSES[game.stage].name if Game.BOSSES.has(game.stage) else "ตีฐานศัตรูแตกครบ แสงกลับมาแล้ว") if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)
@@ -704,6 +771,10 @@ func finished(epilogue := "") -> void:
 	for line in ["เล่นถึงวันที่ %d" % game.day, "สร้างเมือง %d หลัง" % built,
 			"ตีฐานศัตรู %d / %d" % [game.cleared(), Board.NEST_COUNT]]:
 		UiKit.label(stats, 15, line).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if new_pages > 0:
+		UiKit.picture_row(stats, [["journal", 24], "ได้บันทึกใหม่ %d แผ่น (%d/%d)" % [new_pages, Journal.found(), Journal.PAGES.size()]], 15, Color("2f6b1f"))
+	elif not won and game.cleared() < Journal.NEED:
+		UiKit.label(stats, 14, "ตีฐานแตก %d แห่งขึ้นไป จะได้บันทึกแม้แพ้" % Journal.NEED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var go_on := won and game.stage < Game.LAST_STAGE
 	if go_on:
 		UiKit.set_gold(UiKit.button(v, "ไป" + _stage_name(game.stage + 1), new_game.emit.bind(game.stage + 1), WIDE), true)
@@ -712,8 +783,9 @@ func finished(epilogue := "") -> void:
 		UiKit.button(v, "เล่นกระดานเดิม", replay.emit, WIDE)
 	var last := HBoxContainer.new()
 	v.add_child(last)
-	UiKit.button(last, "กลับหน้าแรก", home, Vector2(148, 44))
-	_copy_log(last, Vector2(148, 44))
+	UiKit.button(last, "หน้าแรก", home, Vector2(96, 44))
+	UiKit.button(last, "อ่านบันทึก", journal.bind(maxi(0, Journal.found() - maxi(1, new_pages)), finished.bind(epilogue, true)), Vector2(96, 44))
+	_copy_log(last, Vector2(96, 44))
 
 func _sizes() -> Array[Vector2i]:
 	var usable := DisplayServer.screen_get_usable_rect(get_window().current_screen).size

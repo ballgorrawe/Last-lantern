@@ -34,7 +34,8 @@ var hint := ""                       # ข้อความเหนือช�
 var clock := 0.0
 var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
 var clash_kind := CellData.Nest.GOBLIN
-var clash_hero := "soldier_attack"   # ใครนำหน้าตอนบุก
+var troop: Array[String] = []   # คนที่เดินไปตี
+var beaten := true              # รังแตกไหม ไม่แตกคือถอยกลับ
 var fire := Vector2i(-1, -1)         # กลางพื้นที่ที่มังกรจะพ่นไฟ
 var boss_text := ""
 var fire_text := ""
@@ -55,7 +56,8 @@ func _ready() -> void:
 	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "lair"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
-	for n in ["goblin", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon"]:
+	tex["glow"] = load("res://assets/tiles/glow.png")
+	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage", "storehouse"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
@@ -74,10 +76,13 @@ const HOMES := {CellData.Nest.GOBLIN: "nest_goblin", CellData.Nest.SKELETON: "ne
 const HEADS := {CellData.Nest.SKELETON: Rect2(62, 2, 104, 104), CellData.Nest.BANDIT: Rect2(74, 2, 100, 100),
 	CellData.Nest.CURSED: Rect2(94, 2, 100, 100)}
 const WORKERS := {CellData.Building.FARM: "farmer", CellData.Building.SAWMILL: "lumberjack"}
+# ปล่องไฟอยู่ตรงไหนของตึก วัดจากมุมบนของช่อง
+const SMOKES := {CellData.Building.FARM: Vector2(8, -14), CellData.Building.BARRACKS: Vector2(20, -44)}
 const FADE := 0.35
 const POP := 0.4
 const FLOAT := 1.5
 const CLASH := 1.0
+const MARCH := 0.8   # เวลาเดินจากค่ายไปถึงรัง
 const DRAG_START := 10.0   # ขยับเกินนี้ถือว่าลาก ไม่ใช่แตะ
 
 func clear_effects() -> void:
@@ -94,17 +99,22 @@ func animate(cells: Array[Vector2i], from: Vector2i) -> void:
 func pop_building(p: Vector2i) -> void:
 	pop[p] = POP
 
-## ทหารพุ่งเข้าฟันมอนสเตอร์ในรังกระเด็น
-func fight(p: Vector2i, kind: int, dwarf: bool) -> void:
-	clash_hero = "dwarf" if dwarf else "soldier_attack"
-	clash[p] = CLASH
+## กองทัพเดินจากค่ายไปถึงรัง แล้วฟันมอนสเตอร์กระเด็น หรือถอยกลับถ้าสู้ไม่ไหว หมอกจางหลังไปถึง
+func march(p: Vector2i, kind: int, party: Vector2i, won: bool) -> void:
+	clash[p] = MARCH + CLASH
 	clash_kind = kind
+	beaten = won
+	troop.clear()
+	for i in mini(6, party.x + party.y):
+		troop.append("dwarf" if i < party.y else "soldier")
+	for q in reveal:
+		reveal[q] += MARCH
 
 func say(p: Vector2i, text: String, color: Color) -> void:
 	floats.clear()   # ทีละข้อความ จะได้ไม่ทับกัน
 	var top := top_of(p)
 	top.y = maxf(top.y, ORIGIN.y + 30)
-	floats.append({"at": top, "text": text, "color": color, "left": FLOAT})
+	floats.append({"at": top, "text": text, "color": color, "left": FLOAT, "wait": maxf(0.0, clash.values().max() - CLASH) if clash else 0.0})
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -114,7 +124,8 @@ func _process(delta: float) -> void:
 			if timers[p] <= 0.0:
 				timers.erase(p)
 	for f in floats:
-		f.left -= delta
+		f.wait -= delta
+		f.left -= delta if f.wait <= 0.0 else 0.0
 	floats = floats.filter(func(f: Dictionary): return f.left > 0.0)
 	queue_redraw()
 
@@ -136,7 +147,9 @@ func _tile(name: String, top: Vector2, lift := 0.0, color := Color.WHITE) -> voi
 
 ## หมอกกับเงาภูมิประเทศ ให้รู้ค่าเปิดก่อนจ่าย
 func _fog(c: CellData, top: Vector2, lift := 0.0, alpha := 1.0) -> void:
-	_tile(FOGS[c.terrain], top, lift, Color(1, 1, 1, alpha))
+	# แสงไหลผ่านหมอกเป็นคลื่น หมอกจึงดูลอยอยู่ตลอด
+	var wave := 0.93 + 0.09 * sin(clock * 0.9 + top.x * 0.018 - top.y * 0.03)
+	_tile(FOGS[c.terrain], top, lift + 1.2 * sin(clock * 0.7 + top.x * 0.02), Color(wave, wave, wave + 0.03, alpha))
 
 func _sprite(name: String, top: Vector2, size: float, dy := 0.0, color := Color.WHITE) -> void:
 	draw_texture_rect(tex[name], Rect2(top.x - size / 2, top.y + 27 - size + dy, size, size), false, color)
@@ -173,17 +186,74 @@ func _draw() -> void:
 		if hint != "":
 			_bubble(top_of(hover) + Vector2(0, -16), hint)
 	for p in clash:
-		var t: float = 1.0 - clash[p] / CLASH
-		var rush := minf(1.0, t / 0.35)
-		var fly := maxf(0.0, (t - 0.35) / 0.65)
-		_sprite(DWELLERS[clash_kind], top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
-		_sprite(clash_hero, top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
-		if fly > 0.0 and fly < 0.3:
-			draw_arc(top_of(p) + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - fly * 3), 6.0)
+		_draw_march(p)
 	for f in floats:
+		if f.wait > 0.0:
+			continue
 		var gone: float = 1.0 - f.left / FLOAT
 		var at_pos: Vector2 = f.at + Vector2(0, 4 - 34 * gone)
 		_caption(at_pos, f.text, 20, Color(f.color, minf(1.0, f.left / 0.5)))
+
+func _draw_march(p: Vector2i) -> void:
+	var to := top_of(p)
+	var from := top_of(Board.CAMP)
+	var left: float = clash[p]
+	var foe := DWELLERS[clash_kind] as String
+	if left > CLASH:   # กำลังเดิน
+		var t := 1.0 - (left - CLASH) / MARCH
+		_sprite(HOMES.get(clash_kind, foe), to, 56, 4)
+		for i in troop.size():
+			var k := clampf(t * 1.25 - i * 0.05, 0.0, 1.0)
+			_walker(troop[i], from.lerp(to + Vector2(-34 if from.x <= to.x else 34, 0), k) + Vector2(i % 3 * 9 - 9, i / 3 * 9), k, i, from.x > to.x)
+		return
+	var t := 1.0 - left / CLASH
+	var fade := minf(1.0, left * 4)
+	var side := -1.0 if from.x <= to.x else 1.0
+	if beaten:
+		var fly := clampf((t - 0.15) / 0.75, 0.0, 1.0)
+		_sprite(foe, to + Vector2(-side * (12 + 70 * fly), -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
+	else:
+		_sprite(foe, to + Vector2(side * 14 * sin(minf(1.0, t * 3) * PI), 0), 50)
+	for i in troop.size():
+		var lunge := sin(clampf(t * 3.0 - i * 0.15, 0.0, 1.0) * PI) * 16
+		var back := 0.0 if beaten else clampf((t - 0.4) / 0.6, 0.0, 1.0) * 60
+		var spot := to + Vector2(side * (34 - lunge + back) + i % 3 * 9 - 9, i / 3 * 9)
+		_flip(troop[i] if troop[i] == "dwarf" or lunge <= 2.0 else "soldier_attack", spot, 44, side > 0, Color(1, 1, 1, fade))
+	if t > 0.1 and t < 0.4:
+		draw_arc(to + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - (t - 0.1) * 3.3), 6.0)
+
+## คนเดินเด้งตามจังหวะก้าว
+func _walker(name: String, at: Vector2, k: float, i: int, left: bool) -> void:
+	_flip(name, at - Vector2(0, absf(sin(clock * 11.0 + i)) * 4 if k > 0.0 and k < 1.0 else 0.0), 40, left)
+
+func _flip(name: String, top: Vector2, size: float, left: bool, color := Color.WHITE) -> void:
+	draw_set_transform(Vector2(top.x, 0), 0.0, Vector2(-1 if left else 1, 1))
+	_sprite(name, Vector2(0, top.y), size, 0, color)
+	draw_set_transform(Vector2.ZERO)
+
+## ยืนหายใจ: ยืดหดนิดเดียวโดยเท้าอยู่ที่เดิม
+func _alive(name: String, top: Vector2, size: float, dy: float, beat: float) -> void:
+	var foot := top.y + 27 + dy
+	draw_set_transform(Vector2(top.x, foot), 0.0, Vector2(1.0 - 0.012 * sin(clock * 2.4 + beat), 1.0 + 0.028 * sin(clock * 2.4 + beat)))
+	draw_texture_rect(tex[name], Rect2(-size / 2, -size, size, size), false)
+	draw_set_transform(Vector2.ZERO)
+
+## ควันลอยจากจุดนี้ ตึกพังควันดำและหนากว่า
+func _smoke(at: Vector2, beat: float, dark: bool) -> void:
+	for i in 4:
+		var t := fposmod(clock * 0.28 + i / 4.0 + beat, 1.0)
+		var tint := Color(0.16, 0.14, 0.15) if dark else Color(0.92, 0.9, 0.88)
+		draw_circle(at + Vector2(sin(t * 5.0 + beat * 9) * 4 + t * 9, -t * 30), 2.0 + t * 5.0, Color(tint, (0.5 if dark else 0.3) * sin(t * PI)))
+
+## แสงกองไฟวูบไหว กับสะเก็ดไฟ
+func _campfire(top: Vector2) -> void:
+	var flicker := 0.75 + 0.15 * sin(clock * 9.0) + 0.1 * sin(clock * 23.0)
+	var wide := 120.0 + 8 * flicker
+	var at := top + Vector2(-20, 24)
+	draw_texture_rect(tex["glow"], Rect2(at - Vector2(wide, wide * 0.6) / 2, Vector2(wide, wide * 0.6)), false, Color(1.0, 0.75, 0.35, 0.4 * flicker))
+	for i in 5:
+		var t := fposmod(clock * 0.5 + i * 0.21, 1.0)
+		draw_circle(at + Vector2(sin(clock * 2.0 + i * 2) * 6, -6 - t * 34), 1.6 * (1.0 - t), Color(1.0, 0.7, 0.25, 1.0 - t))
 
 ## พื้นที่ที่มังกรเล็ง กับมังกรที่บินวนอยู่ข้างบน
 func _draw_fire() -> void:
@@ -300,10 +370,17 @@ func _draw_cell(p: Vector2i) -> void:
 				ground = "hill"
 			elif c.terrain == CellData.Terrain.FOREST and c.building == CellData.Building.NONE:
 				ground = "forest"
-			_tile(ground, top)
+			if ground == "forest":   # ยอดไม้เอนตามลม โคนอยู่กับที่
+				var base := top.y + HALF_H * 2 + DEPTH
+				draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(0.022 * sin(clock * 1.3 + p.x * 0.8 + p.y * 0.5), 1), Vector2(-base * 0.022 * sin(clock * 1.3 + p.x * 0.8 + p.y * 0.5), 0)))
+				_tile(ground, top)
+				draw_set_transform(Vector2.ZERO)
+			else:
+				_tile(ground, top)
 			if p == Board.CAMP:
+				_campfire(top)
 				_sprite("tent", top, 68, 4)
-				_sprite("guard", top + Vector2(28, 0), 42, 3)
+				_alive("guard", top + Vector2(28, 0), 42, 3, 0.0)
 			elif c.building != CellData.Building.NONE and not c.part():
 				var big := c.building == CellData.Building.BARRACKS
 				var size := 128.0 if big else 60.0
@@ -312,6 +389,8 @@ func _draw_cell(p: Vector2i) -> void:
 					size *= t * (1.0 + 0.9 * sin(t * PI))
 				_sprite(BUILDINGS[c.building] + ("_broken" if c.damaged else ""), top, size, 12 if big else 4,
 					Color(0.82, 0.74, 0.72) if c.damaged else Color.WHITE)
+				if not pop.has(p) and (c.damaged or c.building in SMOKES):
+					_smoke(top + SMOKES.get(c.building, Vector2(0, -8)), p.x * 0.37 + p.y * 0.11, c.damaged)
 				if WORKERS.has(c.building) and not c.damaged and not pop.has(p):   # คนงานขยับตัวทำงาน
 					_sprite(WORKERS[c.building], top + Vector2(-22, 0), 40, 4 - absf(sin(clock * 2.5 + p.x)) * 2)
 		if reveal.has(p):
@@ -325,7 +404,7 @@ func _draw_cell(p: Vector2i) -> void:
 			else:
 				if HOMES.has(c.kind):
 					_sprite(HOMES[c.kind], top + Vector2(-4, 0), 62, 5)
-				_sprite(DWELLERS[c.kind], top + Vector2(16 if HOMES.has(c.kind) else 0, 0), 32 if HOMES.has(c.kind) else 46, 2)
+				_alive(DWELLERS[c.kind], top + Vector2(16 if HOMES.has(c.kind) else 0, 0), 32 if HOMES.has(c.kind) else 46, 2, p.x + p.y * 2.0)
 		elif c.flagged:
 			_sprite("flag", top, 42, -2)
 	if highlight.has(p):
