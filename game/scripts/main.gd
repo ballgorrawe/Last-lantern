@@ -304,7 +304,7 @@ func _build_top_bar() -> void:
 	iron_label = _resource(row, "iron")
 	var today := _plaque(row, "สายฟ้าคือแรงของวันนี้ สำรวจ สร้าง บุก ใช้อย่างละ 1 หมดแล้วกดจบวัน")
 	day_label = UiKit.label(today, 16, "", UiKit.CREAM)
-	for i in Game.POINTS_PER_DAY:
+	for i in Game.POINTS_PER_DAY + 1:   # ดวงที่สี่มาจากการ์ด
 		var bolt := UiKit.picture_row(today, [["bolt", 27]]).get_child(0)
 		points.append(bolt)
 	var war := UiKit.picture_row(_plaque(row, "ทหารของเรา หมดเมื่อไรแพ้"), [["helmet", 25], "", ["dwarf", 25], "", ""], 17, UiKit.CREAM)
@@ -452,7 +452,7 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	if _explains(p):
 		_update_hint()
 		return
-	if mode == Mode.RAID and party == Vector2i.ZERO and game.can_raid(p) and game.points > 0 and not guide.teaching():
+	if mode == Mode.RAID and party == Vector2i.ZERO and game.can_raid(p) and (game.points > 0 or game.raid_free()) and not guide.teaching():
 		Sound.play("tap")
 		menu.ask_raid(p, func(chosen: Vector2i):
 			menu.close()
@@ -461,13 +461,14 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	var was_raid := mode == Mode.RAID
 	var was_explore := mode == Mode.EXPLORE
 	var points_left := game.points
+	var raids := game.raids_today
 	var nests := game.board.nests_left()
 	var kind := game.board.at(p).kind
 	var loot := game.loot(p)
 	var done := false
 	if mode == Mode.EXPLORE or mode == Mode.RAID:
 		view.animate(game.explore(p) if mode == Mode.EXPLORE else game.raid(p, party), p)
-		done = game.points != points_left
+		done = game.points != points_left or game.raids_today != raids
 	else:
 		var kind_held: int = BUILD_KIND[mode]
 		if game.can_build(asked, kind_held) and game.footprint(asked, kind_held).has(p):
@@ -513,6 +514,8 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 		view.say(p, "ตีไม่แตก! ถอยกลับ" + (" -%d{helmet}" % game.fell if game.fell else ""), BAD)
 	elif was_raid:
 		view.say(p, "ไม่มีฐานศัตรูที่นี่ เสียเสบียงเปล่า", BAD)
+	elif was_explore and game.board.at(p).nest and not game.hurt:
+		view.say(p, "เจอศัตรู! แต่ย่องหนีทัน", GOOD)
 	elif was_explore and game.board.at(p).nest:
 		view.say(p, ("โดนโจรขโมย! -1{helmet} " if game.stolen else "เจอศัตรู! -1{helmet} ") + Game.icons(game.stolen, "-"), BAD)
 	elif was_explore and game.board.at(p).terrain == CellData.Terrain.HILL:
@@ -869,7 +872,7 @@ func _when_full(axis: int) -> String:
 func _show_store(l: Label, axis: int) -> void:
 	var days := game.days_to_full(axis)
 	var color := Color("ff8a5c") if days == 0 else Color("ffc861") if days == 1 else UiKit.CREAM
-	_set_stock(l, "%d/%d" % [game.stock[axis], game.capacity()[axis]])
+	_set_stock(l, str(game.stock[axis]) if "vault" in game.cards else "%d/%d" % [game.stock[axis], game.capacity()[axis]])
 	var row := l.get_parent()
 	row.get_child(2).visible = days in [1, 2, 3]
 	row.get_child(3).visible = days in [0, 1, 2, 3]
@@ -920,6 +923,7 @@ func _refresh() -> void:
 	full_label.add_theme_color_override("font_color", Color("ff9a6a") if game.room() == 0 else Color("cdb48c"))
 	_show_danger()
 	for i in points.size():
+		points[i].visible = i < game.daily()
 		points[i].modulate = Color.WHITE if i < game.points else Color(0.3, 0.25, 0.22, 0.7)
 	view.modulate = Color(1.0, 0.72, 0.68) if game.days_to_raid() == 0 and not game.over() else Color.WHITE   # คืนบุก แมปแดงเตือน
 	day_label.text = "วันที่ %d" % game.day

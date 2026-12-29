@@ -507,7 +507,7 @@ func ask_raid(p: Vector2i, fight: Callable, party := Vector2i.ZERO) -> void:
 		notes.append("ถ้าพลังเราถึง 2 เท่า โอกาสเสียคนจะเหลือ %d%%" % roundi(Game.STRONG_RISK * 100))
 	if not game.board.at(p).scouted:
 		notes.append("ถ้าไม่มีฐานจริง เสียแค่อาหารกับสายฟ้า")
-	_muster("จัดทัพตีฐาน", who, kind, party, ours, force, outcome, ours >= force, notes, game.raid_cost(party), true, fight, func(chosen: Vector2i): ask_raid(p, fight, chosen))
+	_muster("จัดทัพตีฐาน", who, kind, party, ours, force, outcome, ours >= force, notes, game.raid_cost(party), true, fight, func(chosen: Vector2i): ask_raid(p, fight, chosen), game.raid_free())
 
 ## จัดทัพสู้บอส หน้าตาเดียวกับตีฐาน
 func ask_boss(fight: Callable, party := Vector2i.ZERO) -> void:
@@ -535,7 +535,7 @@ func ask_boss(fight: Callable, party := Vector2i.ZERO) -> void:
 
 ## หน้าจัดทัพ again(party) = วาดใหม่เมื่อเปลี่ยนจำนวนคน
 func _muster(heading: String, who: Array, kind: int, party: Vector2i, ours: int, force: int, outcome: String, good: bool,
-		notes: Array, cost: Vector3i, open: bool, fight: Callable, again: Callable) -> void:
+		notes: Array, cost: Vector3i, open: bool, fight: Callable, again: Callable, free := false) -> void:
 	var fresh := not (page and is_instance_valid(page) and visible and page.has_meta("muster"))
 	var v := _open(false, close)
 	page.set_meta("muster", true)
@@ -570,7 +570,7 @@ func _muster(heading: String, who: Array, kind: int, party: Vector2i, ours: int,
 		var go := UiKit.button(buttons, "", fight.bind(party), Vector2(220, 44))
 		go.tooltip_text = "ตีเลย"
 		var paid := game.can_pay(cost)
-		UiKit.fill(go, ["ตีเลย  %d" % cost.x if paid else "อาหารไม่พอ  %d/%d" % [game.stock.x, cost.x], ["bread", 24], ["bolt", 22]])
+		UiKit.fill(go, ["ตีเลย  %d" % cost.x if paid else "อาหารไม่พอ  %d/%d" % [game.stock.x, cost.x], ["bread", 24]] + ([] if free else [["bolt", 22]]))
 		go.disabled = not paid
 		UiKit.set_gold(go, good and paid)
 

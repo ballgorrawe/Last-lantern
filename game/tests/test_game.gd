@@ -65,6 +65,7 @@ func _init() -> void:
 		_lesson()
 		_events()
 		_cards()
+		_big_cards()
 		_journal()
 	elif stage == 2:
 		_barracks()
@@ -479,7 +480,7 @@ func _log() -> void:
 			_turn(g, rng, s % 2 == 0)
 			nights += int(g.day != day)
 		for step in g.diary:
-			gone += step.get("lost", 0)
+			gone += step.get("lost", 0) - step.get("joined", 0)
 			if step.do in ["hire", "dwarf"]:
 				gone -= 1
 			elif step.do in ["event", "card"]:
@@ -672,12 +673,7 @@ func _cards() -> void:
 		g.board.clear_nest(nests(g)[0])
 	g._deal()
 	check(g.offer.size() == 3 and not "plow" in g.offer, "the first pick still comes after three nests")
-	g.cards = ["plow", "axe", "wall"]
-	g.offer = []
-	for i in 6:
-		g.board.clear_nest(nests(g)[0])
-	g._deal()
-	check(g.offer.size() == 2, "a finished path deals no card")
+	check(g.offer.all(func(id: String): return not Game.CARDS[id].has("gift")), "boss gifts are never dealt")
 	var take := func(id: String):
 		g.start(3)
 		g.offer = [id]
@@ -718,6 +714,76 @@ func _cards() -> void:
 	g.board.at(beside).terrain = CellData.Terrain.GRASS
 	g.build(beside, FARM)
 	check(g.income().x == alone + 1 + Game.output(FARM, g.board.at(beside).rich).x + 1, "plow helps both farms")
+
+## การ์ดที่เปลี่ยนวิธีเล่น ให้ผลตามที่เขียนบนการ์ด
+func _big_cards() -> void:
+	var g := Game.new()
+	var take := func(id: String):
+		g.start(3)
+		g.stock = Vector3i(12, 9, 0)
+		g.offer = [id]
+		g.pick_card(id)
+	take.call("fourth")
+	check(g.points == 4 and g.daily() == 4, "fourth bolt now")
+	g.end_day()
+	check(g.points == 4, "fourth bolt every day")
+	take.call("eternal")
+	g.end_day()
+	check(g.lanterns == Game.START_LANTERNS + 1, "a lantern every morning")
+	take.call("veteran")
+	g.soldiers = 6
+	check(g.worth(CellData.Nest.GOBLIN) == Vector2i(15, 15) and g.upkeep() == 6, "veterans hit harder and eat double")
+	take.call("vault")
+	g._gain(Vector3i(500, 0, 0))
+	check(g.stock.x == 512 and g.spilled == Vector3i.ZERO, "nothing spills")
+	take.call("crew")
+	g.points = 0
+	check(g.build(plots(g, FARM)[0], FARM) and g.points == 0 and g.explore(closed_safe(g)[0]).is_empty(), "building is free, exploring is not")
+	take.call("bounty")
+	g.stock = Vector3i.ZERO
+	g.build(plots(g, FARM)[0], FARM)
+	check(g.stock.x == g.income().x * 3, "three harvests at once")
+	take.call("rampart")
+	g.points = 9
+	var before := g.raid_force()
+	for i in 3:
+		g.stock.y = 9
+		g.build(plots(g, FARM)[0], FARM)
+	check(g.raid_force() == before - 1, "three buildings hold one enemy")
+	take.call("ghost")
+	var nest := nests(g)[0]
+	g.explore(nest)
+	check(g.soldiers == Game.START_SOLDIERS and not g.hurt and g.board.at(nest).scouted, "sneaking loses nobody")
+	take.call("guide")
+	var spot := closed_safe(g)[0]
+	g.explore(spot)
+	check(g.board.neighbors(spot).all(func(p: Vector2i): return g.board.at(p).opened or g.board.at(p).nest) and g.board.nests_left() == Board.NEST_COUNT, "light opens the safe land around")
+	take.call("rush")
+	nest = nests(g)[0]
+	walk(g, nest)
+	g.soldiers = 9
+	g.points = 0
+	g.raid(nest)
+	check(not g.board.at(nest).nest and g.points == 0 and not g.raid_free(), "the first raid is free")
+	take.call("captive")
+	_luck(g, true)
+	nest = nests(g)[0]
+	walk(g, nest)
+	g.soldiers = 9
+	g.raid(nest)
+	check(g.soldiers == 10 - g.fell, "a captive joins")
+	for s in 20:
+		g.start(s)
+		var pair := nests(g).filter(func(p: Vector2i): return p != g.board.lair() and g.board.neighbors(p).any(func(n: Vector2i): return g.board.at(n).nest and n != g.board.lair()))
+		if pair.is_empty():
+			continue
+		g.cards = ["fire"]
+		g.soldiers = 20
+		g.stock.x = 50
+		walk(g, pair[0])
+		var had := g.board.nests_left()
+		g.raid(pair[0])
+		check(g.board.nests_left() <= had - 2 and g.board.lair() != Game.NOWHERE, "fire spreads but spares the boss")
 
 func _journal() -> void:
 	var had: int = Journal.found()

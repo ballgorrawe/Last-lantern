@@ -17,6 +17,9 @@ const SHEETS := {
 		"characters/knight_raise", "characters/knight_bow", "characters/refugee_fear", "characters/refugee_glad"],
 	"cards": ["icons/card_shield", "icons/card_spoils", "icons/card_levy", "icons/card_plow", "icons/card_axe", "icons/card_wall",
 		"icons/card_oil", "icons/card_holy", "icons/card_step"],
+	"cards_big": ["icons/card_fire", "icons/card_veteran", "icons/card_captive", "icons/card_rush",
+		"icons/card_crew", "icons/card_bounty", "icons/card_vault", "icons/card_rampart",
+		"icons/card_eternal", "icons/card_fourth", "icons/card_guide", "icons/card_ghost"],
 }
 const SIDE := 256
 const LAMPS := {"characters/knight_raise": Vector2(84, 207), "characters/knight_bow": Vector2(105, 297)}   # กลางตะเกียงในช่อง

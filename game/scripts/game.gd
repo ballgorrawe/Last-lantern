@@ -121,20 +121,34 @@ const EVENTS := [
 	{"picture": "cursed", "text": "วิญญาณรู้ที่ตั้งฐานศัตรู", "choices": [{"cost": Vector3i(2, 0, 0), "scout": true}, {}]},
 ]
 
-# การ์ด: ตีรังแตกครบตาม CARD_AT เลือก 1 จาก 3 ใบ สายละใบ ใช้ได้จนจบด่าน
+# การ์ด: ตีรังแตกครบตาม CARD_AT เลือก 1 จาก 3 ใบ สายละใบ ใช้ได้จนจบด่าน แต่ละใบเปลี่ยนวิธีเล่น
+# gift = ไม่อยู่ในกองที่แจก ได้จากทางเลือกหลังล้มบอส (oil เหลือไว้ให้เซฟเก่า)
 const CARD_AT := [3, 6, 9]
 const CARDS := {
-	"shield": {"path": "นักรบ", "picture": "card_shield", "name": "โล่คำสาบาน", "text": "ตีด้วยพลังพอดี\nเสี่ยงเสียคนแค่ 20%"},
-	"spoils": {"path": "นักรบ", "picture": "card_spoils", "name": "ของริบสงคราม", "text": "ตีฐานแตก\nได้อาหาร +2 ไม้ +1"},
-	"levy": {"path": "นักรบ", "picture": "card_levy", "name": "เกณฑ์ทัพ", "text": "ได้ทหาร 2 คนทันที\nไม่ใช้ที่พัก"},
-	"plow": {"path": "ช่างเมือง", "picture": "card_plow", "name": "คันไถเงิน", "text": "ฟาร์มที่อยู่ติดกัน\nได้อาหาร +1 ต่อหลัง"},
-	"axe": {"path": "ช่างเมือง", "picture": "card_axe", "name": "ขวานคม", "text": "โรงเลื่อยทุกหลัง\nได้ไม้ +1"},
-	"wall": {"path": "ช่างเมือง", "picture": "card_wall", "name": "กำแพงหิน", "text": "ศัตรูที่บุกค่าย\nน้อยลง 1 ตัวทุกครั้ง"},
-	"oil": {"path": "ผู้ถือตะเกียง", "picture": "card_oil", "name": "น้ำมันสำรอง", "text": "ส่องตะเกียงได้อีก\n2 ครั้งทันที"},
-	"holy": {"path": "ผู้ถือตะเกียง", "picture": "card_holy", "name": "น้ำมันศักดิ์สิทธิ์", "text": "ตีฐานแตกครบทุก 3 แห่ง\nได้ตะเกียง 1 ครั้ง"},
-	"step": {"path": "ผู้ถือตะเกียง", "picture": "card_step", "name": "ก้าวเบา", "text": "เปิดป่าและภูเขา\nใช้อาหารลดลง 1"},
+	"fire": {"path": "นักรบ", "picture": "card_fire", "name": "เพลิงลาม", "text": "ตีฐานแตก ฐานที่ติดกัน\nแตกตามทั้งหมด"},
+	"veteran": {"path": "นักรบ", "picture": "card_veteran", "name": "ทหารผ่านศึก", "text": "ทุกคนพลัง +5\nแต่กินอาหาร 2 เท่า"},
+	"captive": {"path": "นักรบ", "picture": "card_captive", "name": "เชลยกลับใจ", "text": "ตีฐานแตกทุกครั้ง\nได้ทหาร 1 คน ถ้ามีที่พัก"},
+	"rush": {"path": "นักรบ", "picture": "card_rush", "name": "บุกสายฟ้าแลบ", "text": "ตีฐานครั้งแรกของวัน\nไม่ใช้สายฟ้า"},
+	"crew": {"path": "ช่างเมือง", "picture": "card_crew", "name": "แรงงานอาสา", "text": "สร้างและซ่อมตึก\nไม่ใช้สายฟ้า"},
+	"bounty": {"path": "ช่างเมือง", "picture": "card_bounty", "name": "ฤดูเก็บเกี่ยว", "text": "สร้างตึกเสร็จ ได้ผลผลิต\n3 วันทันที"},
+	"vault": {"path": "ช่างเมือง", "picture": "card_vault", "name": "คลังใต้ดิน", "text": "เก็บของได้ไม่จำกัด\nไม่มีอะไรล้นอีก"},
+	"rampart": {"path": "ช่างเมือง", "picture": "card_rampart", "name": "เมืองป้อมปราการ", "text": "ตึกทุก 3 หลัง\nกันศัตรูบุกค่ายได้ 1 ตัว"},
+	"eternal": {"path": "ผู้ถือตะเกียง", "picture": "card_eternal", "name": "ไฟไม่มีวันดับ", "text": "ทุกเช้า\nได้ส่องตะเกียงเพิ่ม 1 ครั้ง"},
+	"fourth": {"path": "ผู้ถือตะเกียง", "picture": "card_fourth", "name": "สายฟ้าดวงที่สี่", "text": "ทุกวันมีสายฟ้า\n4 ดวง"},
+	"guide": {"path": "ผู้ถือตะเกียง", "picture": "card_guide", "name": "แสงนำทาง", "text": "เปิดหมอก ช่องปลอดภัย\nรอบช่องนั้นเปิดด้วย"},
+	"ghost": {"path": "ผู้ถือตะเกียง", "picture": "card_ghost", "name": "ย่องเงียบ", "text": "เปิดเจอศัตรู\nไม่เสียทหารและของ"},
+	"shield": {"gift": true, "path": "นักรบ", "picture": "card_shield", "name": "โล่คำสาบาน", "text": "ตีด้วยพลังพอดี\nเสี่ยงเสียคนแค่ 20%"},
+	"spoils": {"gift": true, "path": "นักรบ", "picture": "card_spoils", "name": "ของริบสงคราม", "text": "ตีฐานแตก\nได้อาหาร +2 ไม้ +1"},
+	"levy": {"gift": true, "path": "นักรบ", "picture": "card_levy", "name": "เกณฑ์ทัพ", "text": "ได้ทหาร 2 คนทันที\nไม่ใช้ที่พัก"},
+	"plow": {"gift": true, "path": "ช่างเมือง", "picture": "card_plow", "name": "คันไถเงิน", "text": "ฟาร์มที่อยู่ติดกัน\nได้อาหาร +1 ต่อหลัง"},
+	"axe": {"gift": true, "path": "ช่างเมือง", "picture": "card_axe", "name": "ขวานคม", "text": "โรงเลื่อยทุกหลัง\nได้ไม้ +1"},
+	"wall": {"gift": true, "path": "ช่างเมือง", "picture": "card_wall", "name": "กำแพงหิน", "text": "ศัตรูที่บุกค่าย\nน้อยลง 1 ตัวทุกครั้ง"},
+	"oil": {"gift": true, "path": "ผู้ถือตะเกียง", "picture": "card_oil", "name": "น้ำมันสำรอง", "text": "ส่องตะเกียงได้อีก\n2 ครั้งทันที"},
+	"holy": {"gift": true, "path": "ผู้ถือตะเกียง", "picture": "card_holy", "name": "น้ำมันศักดิ์สิทธิ์", "text": "ตีฐานแตกครบทุก 3 แห่ง\nได้ตะเกียง 1 ครั้ง"},
+	"step": {"gift": true, "path": "ผู้ถือตะเกียง", "picture": "card_step", "name": "ก้าวเบา", "text": "เปิดป่าและภูเขา\nใช้อาหารลดลง 1"},
 }
 const SHIELD_RISK := 0.2
+const NO_LIMIT := 9999
 
 var board := Board.new()
 var cards := []        # การ์ดที่เลือกแล้วในรอบนี้
@@ -154,6 +168,7 @@ var stock := Vector3i.ZERO
 var spilled := Vector3i.ZERO   # ของที่เพิ่งได้แต่คลังเต็ม เก็บไม่ลง
 var day := 1
 var points := POINTS_PER_DAY
+var _free := false      # งานล่าสุดไม่ใช้สายฟ้า
 var soldiers := START_SOLDIERS
 var lanterns := START_LANTERNS
 var raids_today := 0
@@ -210,6 +225,8 @@ func _take(id: String) -> void:
 		soldiers += 2
 	elif id == "oil":
 		lanterns += 2
+	elif id == "fourth":
+		points += 1
 
 ## เลือกการ์ดในด่านนี้ไปแล้วกี่ใบ
 func picked() -> int:
@@ -341,9 +358,8 @@ func _deal() -> void:
 	if over() or offer or picked() >= CARD_AT.size() or cleared() < CARD_AT[picked()]:
 		return
 	for path in ["นักรบ", "ช่างเมือง", "ผู้ถือตะเกียง"]:
-		var left := CARDS.keys().filter(func(id: String): return CARDS[id].path == path and not id in cards)
-		if left:   # การ์ดติดตัวบวกสองใบสายเดียวกัน สายนั้นหมดได้
-			offer.append(left[luck.randi_range(0, left.size() - 1)])
+		var left := CARDS.keys().filter(func(id: String): return CARDS[id].path == path and not CARDS[id].has("gift") and not id in cards)
+		offer.append(left[luck.randi_range(0, left.size() - 1)])
 
 func pick_card(id: String) -> bool:
 	if not id in offer:
@@ -366,6 +382,8 @@ func income() -> Vector3i:
 
 ## เก็บของได้สูงสุด คลังที่พังไม่นับจนกว่าจะซ่อม
 func capacity() -> Vector3i:
+	if "vault" in cards:
+		return Vector3i.ONE * NO_LIMIT
 	return CAMP_STORE + HOUSE_STORE * working(CellData.Building.STOREHOUSE)
 
 ## รับของเข้าคลัง ส่วนที่ล้นหายไป ของที่มีเกินอยู่แล้วไม่ถูกทิ้ง
@@ -384,7 +402,7 @@ func days_to_full(axis: int) -> int:
 
 ## ทหารทุก 2 คนกินอาหาร 1 ต่อวัน
 func upkeep() -> int:
-	return army() / 2
+	return army() if "veteran" in cards else army() / 2
 
 ## เหลืออีกกี่คืนมอนสเตอร์จะบุก (0 = คืนนี้)
 func days_to_raid() -> int:
@@ -394,7 +412,13 @@ func days_to_raid() -> int:
 func raid_force() -> int:
 	var wave := (day + days_to_raid()) / RAID_EVERY - 1
 	var raid: Vector2i = STAGES[stage].raid
-	return maxi(0, raid.x + raid.y * wave - working(CellData.Building.TOWER) - int("wall" in cards))
+	return maxi(0, raid.x + raid.y * wave - working(CellData.Building.TOWER) - int("wall" in cards) - guarded())
+
+## ศัตรูที่ตึกช่วยกันไว้
+func guarded() -> int:
+	if not "rampart" in cards:
+		return 0
+	return board.cells.filter(func(c: CellData): return c.building != CellData.Building.NONE and not c.part() and not c.damaged).size() / 3
 
 ## ทหารที่จะเสียถ้าถูกบุกตอนนี้: ถูกบุกแล้วมีคนล้มเสมอ ขาดคนยิ่งเสียเพิ่ม แต่ไม่เกินครึ่งกองทัพ จะได้ตั้งตัวใหม่ได้
 ## เว้นแต่มอนมากกว่าเรา ROUT เท่า ค่ายแตก
@@ -461,14 +485,14 @@ func _one_night(inside: Dictionary, date: int) -> Vector2i:
 	return NOWHERE
 
 func repair(p: Vector2i) -> bool:
-	if over() or not board.at(p).damaged or not _pay_work(REPAIR_COST):
+	if over() or not board.at(p).damaged or not _pay_work(REPAIR_COST, "crew" in cards):
 		return false
 	var front := board.at(p).front
 	for c in board.cells:
 		if c.building != CellData.Building.NONE and c.front == front:
 			c.damaged = false
 	_note("repair", {"kind": board.at(p).building})
-	points -= 1
+	points -= int(not _free)
 	return true
 
 ## สำรวจช่อง คืนรายการช่องที่เพิ่งเปิด
@@ -491,16 +515,21 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 	if not _pay_work(open_cost(c.terrain)):
 		return none
 	var newly := board.open(p)
-	if c.nest:
+	var safe := c.nest and "ghost" in cards
+	if not c.nest and "guide" in cards:
+		for n in board.neighbors(p):
+			if not board.at(n).nest:
+				newly.append_array(board.open(n))
+	if c.nest and not safe:
 		if c.kind == CellData.Nest.BANDIT:
 			stolen = Vector3i(mini(STOLEN.x, stock.x), mini(STOLEN.y, stock.y), 0)
 			stock -= stolen
 		_lose_soldiers(1)
-	elif c.terrain == CellData.Terrain.HILL and not c.looted:
+	elif not c.nest and c.terrain == CellData.Terrain.HILL and not c.looted:
 		c.looted = true
 		_gain(chest())
-	_note("open", {"at": [p.x, p.y], "knew": knew, "lost": int(c.nest), "kind": c.kind if c.nest else -1, "stolen": _list(stolen)})
-	points -= 1
+	_note("open", {"at": [p.x, p.y], "knew": knew, "lost": int(c.nest and not safe), "kind": c.kind if c.nest else -1, "stolen": _list(stolen)})
+	points -= int(not _free)
 	if c.opened and c.terrain != CellData.Terrain.HILL and not over() and luck.randf() < event_chance:
 		_start_event()
 	return newly
@@ -554,7 +583,7 @@ func raid_cost(party: Vector2i) -> Vector3i:
 func worth(kind: int) -> Vector2i:
 	if kind == CellData.Nest.CURSED and working(CellData.Building.MAGE) > 0:
 		kind = CellData.Nest.GOBLIN
-	return WORTH.get(kind, WORTH[CellData.Nest.GOBLIN])
+	return WORTH.get(kind, WORTH[CellData.Nest.GOBLIN]) + Vector2i.ONE * (5 if "veteran" in cards else 0)
 
 func might(party: Vector2i, kind: int) -> int:
 	var each := worth(kind)
@@ -655,7 +684,8 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 	var kind := board.at(p).kind if board.at(p).nest else -1
 	var force := camp_force(p)
 	var ours := might(party, kind)
-	if not _pay_work(raid_cost(party)):
+	var joined := 0
+	if not _pay_work(raid_cost(party), raid_free()):
 		return newly
 	raids_today += 1
 	if kind >= 0 and ours < force:
@@ -667,6 +697,13 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 		if board.at(p).kind == CellData.Nest.CURSED:
 			soldiers += 1   # พ้นคำสาปแล้วมาอยู่กับเรา ไม่ต้องใช้ที่พัก
 		newly = board.clear_nest(p)
+		if "fire" in cards:
+			for n in board.neighbors(p):
+				if board.at(n).nest and not board.at(n).kind in [CellData.Nest.BOSS, CellData.Nest.SEAL]:
+					newly.append_array(board.clear_nest(n))
+		if "captive" in cards and room() > 0:
+			soldiers += 1
+			joined = 1
 		if "holy" in cards and cleared() % 3 == 0:
 			lanterns += 1
 		if army() > 1 and luck.randf() < raid_risk(party, kind, force):   # คนสุดท้ายไม่ล้มเพราะโชค
@@ -675,8 +712,8 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 		board.at(p).flagged = false
 		newly = board.open(p)   # ไม่มีใครให้สู้ เสียแค่เสบียงกับแรง
 	_note("raid", {"at": [p.x, p.y], "knew": knew, "kind": kind, "sent": [party.x, party.y], "might": ours, "force": force,
-		"got": "back" if repelled else "clear" if kind >= 0 else "empty", "lost": fell})
-	points -= 1
+		"got": "back" if repelled else "clear" if kind >= 0 else "empty", "lost": fell, "joined": joined})
+	points -= int(not _free)
 	_deal()
 	return newly
 
@@ -774,7 +811,7 @@ func build(p: Vector2i, kind: int) -> bool:
 	if not can_build(p, kind):
 		message = WHERE[kind]
 		return false
-	if not _pay_work(build_cost(kind)):
+	if not _pay_work(build_cost(kind), "crew" in cards):
 		return false
 	var spots := footprint(p, kind)
 	for q in spots:
@@ -784,8 +821,10 @@ func build(p: Vector2i, kind: int) -> bool:
 		board.at(q).cell = q
 	if kind == CellData.Building.MAGE:
 		lanterns += 1
+	if "bounty" in cards and OUTPUT.has(kind):
+		_gain(output(kind, board.at(p).rich) * 3)
 	_note("build", {"at": [p.x, p.y], "kind": kind, "number": board.at(p).number})
-	points -= 1
+	points -= int(not _free)
 	return true
 
 func can_scavenge() -> bool:
@@ -825,7 +864,8 @@ func _finish_day(found := Vector3i.ZERO) -> void:
 	_note("night", {"got": _list(got), "eaten": eaten, "spilled": _list(spilled), "raid": report.raid, "had": report.soldiers,
 		"lost": report.lost, "broken": report.broken.size(), "burned": report.burned, "nests": board.nests_left(), "scavenged": found != Vector3i.ZERO})
 	day += 1
-	points = POINTS_PER_DAY
+	points = daily()
+	lanterns += int("eternal" in cards)
 	raids_today = 0
 
 func days_to_fire() -> int:
@@ -907,7 +947,7 @@ func slay(party := Vector2i.ZERO) -> bool:
 	else:
 		_fall(duel.lost, party)
 	_note("boss", {"foe": duel.before, "power": duel.power, "sent": [party.x, party.y], "lost": duel.lost})
-	points -= 1
+	points -= int(not _free)
 	return true
 
 ## รังที่โตเต็มออกมาตีตึกที่ติดกัน คืนละรัง และเผยตำแหน่งตัวเอง
@@ -958,11 +998,22 @@ func _damage(p: Vector2i) -> void:
 			c.damaged = true
 
 ## จ่ายของสำหรับงานที่ใช้แรง แรงหมดแล้ววันยังไม่จบ ผู้เล่นจ้างคนต่อได้จนกดจบวันเอง
-func _pay_work(cost: Vector3i) -> bool:
-	if points <= 0:
+func _pay_work(cost: Vector3i, free := false) -> bool:
+	if points <= 0 and not free:
 		message = "แรงหมดแล้ว กดจบวันเพื่อพัก"
 		return false
-	return _pay(cost)
+	if not _pay(cost):
+		return false
+	_free = free
+	return true
+
+## สายฟ้าวันละกี่ดวง
+func daily() -> int:
+	return POINTS_PER_DAY + int("fourth" in cards)
+
+## ตีฐานครั้งนี้ไม่ใช้สายฟ้า
+func raid_free() -> bool:
+	return "rush" in cards and raids_today == 0
 
 func can_pay(cost: Vector3i) -> bool:
 	return stock.x >= cost.x and stock.y >= cost.y and stock.z >= cost.z

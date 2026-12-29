@@ -81,7 +81,7 @@ func cost(id: String) -> Vector3i:
 ## เหตุผลที่ยังซื้อไม่ได้ ว่าง = ซื้อได้
 func problem(id: String) -> String:
 	if GOODS[id].has("kind"):
-		if game.points == 0:
+		if game.points == 0 and not "crew" in game.cards:
 			return "แรงหมดแล้ว"
 		var kind: int = GOODS[id].kind
 		if not range(game.board.cells.size()).any(func(i: int): return game.can_build(Vector2i(i % Board.SIZE, i / Board.SIZE), kind)):
@@ -132,7 +132,7 @@ func _fill(id: String) -> void:
 	tag.add_theme_stylebox_override("panel", UiKit.box("bar", 2, 14, Color("c9b999") if why else UiKit.GOLD))
 	v.add_child(tag)
 	UiKit.picture_row(tag, price(cost(id)), 15, UiKit.INK if game.can_pay(cost(id)) else SHORT)
-	if GOODS[id].has("kind"):   # สายฟ้า = ใช้แรง 1
+	if GOODS[id].has("kind") and not "crew" in game.cards:   # สายฟ้า = ใช้แรง 1
 		UiKit.picture_row(b, [["bolt", 22]]).position = Vector2(CARD.x - 36, 12)
 	if _owned(id) > 0:
 		var have := UiKit.label(b, 13, "มี %d" % _owned(id), Color("5a3a18"))
