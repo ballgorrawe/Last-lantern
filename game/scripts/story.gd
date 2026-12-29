@@ -3,13 +3,29 @@ extends Control
 ## ฉากเล่าเรื่อง: ตัวละครเดินเข้าฉาก พูดพร้อมเสียงพากย์ ตัวหนังสือค่อย ๆ ขึ้น แตะที่ไหนก็ไปต่อ
 
 signal finished
+signal alone   # ขอเล่นเอง ไม่เรียนต่อ
 
 # รูป ชื่อ คำพูด (ขึ้นบรรทัดเอง เว็บตัดคำไทยไม่ได้) เสียงของบรรทัดที่ n คือ voice/<ชื่อฉาก>_<n>.wav
 const TALES := {
 	"t1": [
-		["knight", "อัศวินเฝ้าตะเกียง", "มังกรเผาเมืองหลวง\nหมอกคำสาปกลืนทั้งแผ่นดิน"],
-		["knight", "อัศวินเฝ้าตะเกียง", "เหลือเพียงกองไฟกองนี้ กับเจ้า\nอัศวินฝึกหัดคนสุดท้าย"],
-		["knight", "อัศวินเฝ้าตะเกียง", "ถือตะเกียงไว้ให้มั่น\nแล้วไปทวงแสงคืนมา"],
+		["knight", "อัศวินเฝ้าตะเกียง", "แผ่นดินนี้เคยสว่างไสว\nมีเมืองหลวง มีผู้คน มีพระราชา"],
+		["knight", "อัศวินเฝ้าตะเกียง", "แล้วคืนหนึ่ง มังกรเผาเมืองหลวง\nหมอกคำสาปไหลมากลืนทุกอย่าง"],
+		["knight", "อัศวินเฝ้าตะเกียง", "มอนสเตอร์ทำรังอยู่ในหมอกนั้น\nคนที่เดินเข้าไป ไม่เคยได้กลับมา"],
+		["refugee", "ชาวบ้าน", "พวกเราหนีมาจนถึงกองไฟกองนี้\nมันคือแสงสุดท้ายที่เหลืออยู่"],
+		["knight", "อัศวินเฝ้าตะเกียง", "และเจ้าคืออัศวินฝึกหัดคนสุดท้าย\nช่วยข้าเปิดหมอก แล้วปราบรังพวกมัน"],
+		["refugee", "ชาวบ้าน", "พวกเราจะปลูกข้าว ตัดไม้ให้\nขอแค่อย่าให้ไฟกองนี้ดับ"],
+	],
+	"l1": [
+		["refugee", "ชาวบ้าน", "เมื่อคืนมีเสียงคำรามใกล้ค่ายมาก\nในหมอกต้องมีรังซ่อนอยู่แน่"],
+		["knight", "อัศวินเฝ้าตะเกียง", "หมอกหลอกตาเราได้ แต่ตัวเลขไม่หลอก\nมันคือรอยเท้ามอน ข้าจะสอนเจ้าอ่าน"],
+	],
+	"l2": [
+		["refugee", "ชาวบ้าน", "รังแตกแล้ว! แสงไฟไปถึงตรงนั้น\nข้าเพิ่งเคยเห็นหมอกถอยเป็นครั้งแรก"],
+		["knight", "อัศวินเฝ้าตะเกียง", "พวกที่เหลือจะกลับมาแก้แค้นแน่\nเราต้องมีไม้ ไว้สร้างและซ่อมค่าย"],
+	],
+	"l3": [
+		["refugee", "ชาวบ้าน", "ถ้าพวกมันมาถึงกองไฟ...\nใครจะปกป้องพวกเราล่ะ"],
+		["knight", "อัศวินเฝ้าตะเกียง", "เจ้ากับข้านี่แหละ มารวบรวมทหารกัน\nแต่ก่อนอื่น ส่องหาก่อนว่ามันอยู่ไหน"],
 	],
 	"t2": [
 		["girl", "เด็กหญิง", "ข้าเห็นแสงไฟ เลยเดินตามมา\nขออยู่ด้วยได้ไหม"],
@@ -39,9 +55,10 @@ const TALES := {
 	"keep": [["girl", "เจ้าหญิง", "งั้นตะเกียงดวงนี้\nข้าจะช่วยท่านเฝ้าเอง"]],
 }
 # สีของฉาก
-const MOOD := {"t1": Color("ff9a6b"), "t2": Color("a9b8ff"), "t3": Color("ffb27a"), "t4": Color("9a8cff"),
+const MOOD := {"t1": Color("ff9a6b"), "l1": Color("a9b8ff"), "l2": Color("ffd59a"), "l3": Color("c8a6ff"), "t2": Color("a9b8ff"), "t3": Color("ffb27a"), "t4": Color("9a8cff"),
 	"t5": Color("ff8a7a"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8")}
 const DRAGON := ["t1", "t5"]   # ฉากที่มีเงามังกรบินอยู่ข้างหลัง
+const IN_LESSON := ["l1", "l2", "l3"]   # ฉากคั่นในบทสอน มีปุ่มให้เลิกเรียนได้
 const LETTERS := 26.0          # ตัวหนังสือต่อวินาทีเมื่อไม่มีเสียงพูด
 const TALL := 215.0
 
@@ -98,9 +115,14 @@ func _ready() -> void:
 	row.add_child(text)
 	who = UiKit.label(text, 18, "", Color("b02a1a"))
 	words = UiKit.label(text, 19)
-	next_button = UiKit.button(row, "ต่อไป", advance, Vector2(130, 46))
-	next_button.size_flags_vertical = SIZE_SHRINK_CENTER
+	var choices := VBoxContainer.new()
+	choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	choices.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(choices)
+	next_button = UiKit.button(choices, "ต่อไป", advance, Vector2(130, 46))
 	UiKit.set_gold(next_button, true)
+	if scene in IN_LESSON:
+		UiKit.button(choices, "ขอเล่นเอง", alone.emit, Vector2(130, 40))
 	var leave := UiKit.button(self, "ข้ามเรื่อง", finished.emit, Vector2(130, 42))
 	leave.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	leave.offset_left = -142

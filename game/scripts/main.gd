@@ -676,6 +676,10 @@ func _show_lesson() -> void:
 	spotlight.visible = guide.teaching() and not busy and not game.over()
 	if not spotlight.visible:
 		return
+	if not menu.visible:   # หน้าสรุปวันเปิดอยู่ ปิดแล้วค่อยเล่า
+		var scene := guide.scene_now()
+		if scene:
+			menu.interlude(scene)
 	var lesson: Array = Guide.LESSON[guide.at]
 	if guide.cell != Guide.NOWHERE:
 		var s := get_viewport_rect().size

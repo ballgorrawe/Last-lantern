@@ -29,6 +29,8 @@ const LESSON := [
 	["press", "hire", "จ้างทหารด้วยอาหาร\nระวัง ถ้าทหารหมดเมื่อไรคือแพ้\nกดจ้าง 1 คน"],
 	["look", "goal", "ตรงนี้นับรังที่ปราบแล้ว ครบเมื่อไรคือชนะ\nจากนี้เล่นเองได้เลย ถ้าไม่รู้จะทำอะไรต่อ\nอ่านคำแนะนำของข้าที่มุมซ้ายล่าง"],
 ]
+# เล่าเรื่องคั่นก่อนขั้นนี้ {ขั้น: ฉากใน story.gd}
+const SCENES := {5: "l1", 11: "l2", 15: "l3"}
 const NOWHERE := Vector2i(-1, -1)
 const FARM := CellData.Building.FARM
 const SAWMILL := CellData.Building.SAWMILL
@@ -45,12 +47,14 @@ const NIGHT_LINES := [
 
 var game: Game
 var at := LESSON.size()   # ขั้นปัจจุบันของบทสอน
+var told := {}            # ฉากคั่นที่เล่าไปแล้ว
 var cell := NOWHERE       # ช่องที่บทสอนให้แตะ
 var clue := NOWHERE       # ช่องตัวเลขที่ใช้สอนคิดหารัง
 var clue_nest := NOWHERE
 
 func begin() -> void:
 	at = 0
+	told.clear()
 	game.event_chance = 0.0   # ไม่ให้เหตุการณ์แทรกบทสอน
 	game.stock = SUPPLIES
 	_aim()
@@ -59,6 +63,13 @@ func stop() -> void:
 	at = LESSON.size()
 	cell = NOWHERE
 	game.event_chance = Game.EVENT_CHANCE
+
+## ฉากที่ต้องเล่าก่อนขั้นนี้ ("" = ไม่มี) เรียกแล้วถือว่าเล่าแล้ว
+func scene_now() -> String:
+	if not teaching() or told.has(at) or not SCENES.has(at):
+		return ""
+	told[at] = true
+	return SCENES[at]
 
 func teaching() -> bool:
 	return at < LESSON.size()

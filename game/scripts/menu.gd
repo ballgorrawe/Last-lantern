@@ -147,6 +147,7 @@ func home() -> void:
 	var start := UiKit.button(right, "เริ่มเกมใหม่", _new_run.bind(new_game.emit.bind(1)), WIDE)
 	UiKit.set_gold(start, not in_run)
 	UiKit.button(right, "เลือกด่าน", stages, WIDE)
+	UiKit.button(right, "เนื้อเรื่องและบทสอน", _new_run.bind(tutorial.emit), WIDE)
 	_help_and_sound(right, home)
 	if is_desktop:
 		UiKit.button(right, "ตั้งค่า", settings.bind(home), WIDE)
@@ -200,6 +201,10 @@ func _new_run(start: Callable) -> void:
 func intro() -> void:
 	_story("t%d" % game.stage, _briefing)
 
+## เรื่องคั่นกลางบทสอน จบแล้วกลับไปเรียนต่อ
+func interlude(scene: String) -> void:
+	_story(scene, _set_out)
+
 func _story(scene: String, next: Callable) -> void:
 	_open(true, Callable())
 	var s := Story.new(scene)
@@ -208,6 +213,7 @@ func _story(scene: String, next: Callable) -> void:
 	page = s
 	back_action = s.advance
 	s.finished.connect(next)
+	s.alone.connect(_play_alone)
 	mist(Color.WHITE)
 
 ## หมอกปิดจอแล้วแหวกออก ใช้คั่นตอนเปลี่ยนฉาก
@@ -286,9 +292,7 @@ func primer(n: int, from: Callable) -> void:
 	elif from.is_valid():
 		UiKit.set_gold(UiKit.button(row, "เข้าใจแล้ว", from, Vector2(200, 44)), true)
 	else:
-		UiKit.button(row, "เล่นเองเลย", func():
-			play_alone.emit()
-			_set_out(), Vector2(150, 44))
+		UiKit.button(row, "เล่นเองเลย", _play_alone, Vector2(150, 44))
 		UiKit.set_gold(UiKit.button(row, "สอนเล่นทีละขั้น", _set_out, Vector2(200, 44)), true)
 
 ## แตะกล่องเตือนภัย: จะเกิดอะไร เลขมาจากไหน และเปลี่ยนเพราะอะไร
@@ -334,6 +338,10 @@ func why_danger() -> void:
 			close()
 			show_danger.emit(), Vector2(160, 44))
 	UiKit.set_gold(UiKit.button(buttons, "เข้าใจแล้ว", close, Vector2(180, 44)), true)
+
+func _play_alone() -> void:
+	play_alone.emit()
+	_set_out()
 
 ## ตัวอย่าง 3×3: เลข 2 ตรงกลาง มีรังสองช่อง
 func _number_example(parent: Node) -> void:
