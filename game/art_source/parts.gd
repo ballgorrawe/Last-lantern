@@ -5,10 +5,10 @@ const Cutter := preload("res://art_source/bosses.gd")
 const SHEETS := {
 	"soldier_dwarf": ["soldier", "dwarf"], "goblin_skeleton": ["goblin", "skeleton"], "bandit_cursed": ["bandit", "cursed"],
 	"goblin_king_skeleton_general": ["goblin_king", "skeleton_general"], "bandit_chief_black_knight": ["bandit_chief", "black_knight"],
-	"farmer_lumberjack": ["farmer", "lumberjack"],
+	"farmer_lumberjack": ["farmer", "lumberjack"], "wolf_troll": ["wolf", "troll"], "witch_frost_king": ["witch", "frost_king"],
 }
 const USED := [0, 1, 2, 3, 5]   # ขาในแผ่นมีสองข้าง ใช้ข้างที่หันขวาข้างเดียว
-const TURN := {"goblin_king": [0, 1], "skeleton_general": [0, 1], "lumberjack": [0, 1], "bandit_chief": [3]}   # ชิ้นที่วาดหันซ้าย
+const TURN := {"goblin_king": [0, 1], "skeleton_general": [0, 1], "lumberjack": [0, 1], "bandit_chief": [3], "wolf": [0], "troll": [0], "witch": [0], "frost_king": [0]}   # ชิ้นที่วาดหันซ้าย
 const ZOOM := 0.6
 const GAP := 6
 
@@ -17,6 +17,8 @@ func _init() -> void:
 		var sheet := Image.load_from_file("res://art_source/parts_%s.jpeg" % sheet_name)
 		sheet.convert(Image.FORMAT_RGBA8)
 		Cutter.cut(sheet)
+		if sheet_name == "witch_frost_king":
+			Cutter.unpink(sheet)
 		var rows: Array = [[], []]
 		for piece: Dictionary in _pieces(sheet):
 			rows[0 if piece.rect.get_center().y < sheet.get_height() / 2 else 1].append(piece)

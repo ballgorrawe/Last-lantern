@@ -8,6 +8,7 @@ const KINDS := {
 	"firefly": [22, -5.0, 46.0, 9.0, Color("d8ff8a")],
 	"leaf": [20, 34.0, 44.0, 7.0, Color("e8853a")],
 	"wisp": [28, -26.0, 34.0, 15.0, Color("a86bff")],
+	"snow": [90, 46.0, 34.0, 5.0, Color("e8f6ff")],
 	"light": [54, -30.0, 20.0, 10.0, Color("ffe7a0")],
 }
 static var dot: GradientTexture2D

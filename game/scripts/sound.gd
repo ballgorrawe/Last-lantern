@@ -3,7 +3,8 @@ extends Node
 ## เสียงและเพลง เรียก Sound.play("build") จากที่ไหนก็ได้ ไฟล์สร้างจาก art_source/sound.js เสียงพูดจาก art_source/voice.js
 
 const NAMES := ["tap", "open", "build", "coin", "hit", "sword", "chime", "horn", "win", "lose", "roar", "thunder"]
-const SONGS := ["music", "music_2", "music_3", "music_4", "music_5", "music_end"]   # หน้าแรกกับด่าน 1, ด่าน 2 ถึง 5, ตอนจบ
+const SONGS := ["music", "music_2", "music_3", "music_4", "music_5", "music_6", "music_end"]   # หน้าแรกกับด่าน 1, ด่าน 2 ถึง 6, ตอนจบ
+const ENDING := 7
 const MUSIC_DB := -9.0    # ความดังเมื่อเลื่อนแถบสุด
 const SOUND_DB := -1.0
 const AIR_DB := -4.0      # เสียงบรรยากาศ ลมหรือกองไฟ
@@ -44,7 +45,7 @@ static func _looped(n: String) -> AudioStreamWAV:
 	s.loop_end = roundi(s.get_length() * s.mix_rate)
 	return s
 
-## เพลงของด่าน 1 ถึง 5 หรือ 6 = ตอนจบ
+## เพลงของด่าน 1 ถึง 6 หรือ ENDING
 static func song(stage: int) -> void:
 	if it:
 		it.wanted = SONGS[stage - 1]

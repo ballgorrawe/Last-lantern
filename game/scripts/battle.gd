@@ -9,9 +9,9 @@ signal finished
 const FIELDS := {
 	1: ["camp", 0.785, Color(0.86, 0.86, 1.0)], 2: ["city", 0.785, Color(1.0, 0.88, 0.86)],
 	3: ["village", 0.77, Color(1.0, 0.92, 0.84)], 4: ["castle", 0.75, Color(0.84, 0.82, 1.0)],
-	5: ["lair", 0.78, Color(1.0, 0.88, 0.82)],
+	5: ["lair", 0.78, Color(1.0, 0.88, 0.82)], 6: ["ice", 0.78, Color(0.86, 0.94, 1.0)],
 }
-const SIZES := {"dwarf": 0.88, "goblin": 0.9}   # สูงเทียบกับทหาร
+const SIZES := {"dwarf": 0.88, "goblin": 0.9, "wolf": 1.05, "troll": 1.3}   # สูงเทียบกับทหาร
 const FIGHTER := 98.0      # ความสูงทหารแถวกลาง
 const DEEP := 52.0         # แถวหน้าสุดต่ำกว่าแถวหลังสุดเท่านี้
 const MOST := 18           # วาดฝ่ายละไม่เกินเท่านี้
@@ -26,7 +26,7 @@ var soldiers := 0
 var monsters := 0
 var dwarves := 0
 var lost := 0
-var foes: Array[String] = ["goblin"]
+var foes: Array[String] = []
 var clock := 0.0
 var over := false
 var sky: Texture2D   # ต้องเก็บไว้ ไม่งั้นรูปถูกทิ้งก่อนวาด
@@ -42,6 +42,8 @@ func _init(report: Dictionary, on_stage := 1) -> void:
 	for kind in Game.STAGES[stage].nests:
 		if kind != CellData.Nest.BOSS and Menu.NAMES.has(kind):
 			foes.append(Menu.NAMES[kind][0])
+	if Game.STAGES[stage].nests.values().reduce(func(a: int, b: int): return a + b) < Board.NEST_COUNT:   # ที่เหลือเป็นก็อบลิน
+		foes.push_front("goblin")
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 

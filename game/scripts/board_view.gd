@@ -17,7 +17,8 @@ const FOGS := {CellData.Terrain.GRASS: "fog1", CellData.Terrain.FOREST: "fog_for
 const NUMBER_COLORS := [Color("fff1c4"), Color("ffc857"), Color("ff8367"), Color("e7a6ff")]
 
 var board: Board
-var land := ""      # พื้นของด่านนี้: "" ทุ่งหญ้า, 2 หิมะ, 3 ใบไม้ร่วง, 4 ต้องสาป, 5 ภูเขาไฟ
+var ice := {}       # ช่องที่ตัวเลขอยู่ใต้น้ำแข็ง
+var land := ""      # พื้นของด่านนี้: "" ทุ่งหญ้า, 2 หิมะ, 3 ใบไม้ร่วง, 4 ต้องสาป, 5 ภูเขาไฟ, 6 น้ำแข็ง
 var font: Font
 var highlight: Array[Vector2i] = []   # ช่องที่สร้างได้ในโหมดสร้าง
 var reveal := {}   # ช่อง -> เวลาที่เหลือของหมอกที่กำลังลอยหายไป
@@ -53,15 +54,17 @@ func _ready() -> void:
 	for n in ["grass", "flower", "path", "fog1", "fog_forest", "fog_hill", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	for n in ["grass", "forest", "hill"]:
-		for stage in range(2, 6):
+		for stage in range(2, 7):
 			tex[n + str(stage)] = load("res://assets/tiles/%s%d.png" % [n, stage])
 	tex["flag"] = load("res://assets/buildings/flag.png")
 	tex["fire"] = load("res://assets/buildings/fire.png")
-	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "lair"]:
+	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "nest_wolf", "nest_troll", "nest_witch", "lair", "lair6", "bonfire"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
+	tex["ice"] = load("res://assets/tiles/ice.png")
+	tex["frozen"] = load("res://assets/icons/frozen.png")
 	tex["glow"] = load("res://assets/tiles/glow.png")
-	for n in ["guard", "goblin", "soldier", "skeleton", "dwarf", "bandit", "cursed"]:
+	for n in ["guard", "goblin", "soldier", "skeleton", "dwarf", "bandit", "cursed", "wolf", "troll", "witch"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage", "storehouse"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
@@ -71,14 +74,18 @@ func _ready() -> void:
 const BUILDINGS := {CellData.Building.FARM: "farm", CellData.Building.SAWMILL: "mill",
 	CellData.Building.MINE: "mine", CellData.Building.BARRACKS: "barracks",
 	CellData.Building.TOWER: "tower", CellData.Building.MAGE: "mage",
-	CellData.Building.STOREHOUSE: "storehouse"}
+	CellData.Building.STOREHOUSE: "storehouse", CellData.Building.BONFIRE: "bonfire"}
 const DWELLERS := {CellData.Nest.GOBLIN: "goblin", CellData.Nest.SKELETON: "skeleton",
-	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal", CellData.Nest.BOSS: "lair"}
+	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal", CellData.Nest.BOSS: "lair",
+	CellData.Nest.WOLF: "wolf", CellData.Nest.TROLL: "troll", CellData.Nest.WITCH: "witch"}
 const HOMES := {CellData.Nest.GOBLIN: "nest_goblin", CellData.Nest.SKELETON: "nest_skeleton",
-	CellData.Nest.BANDIT: "nest_bandit", CellData.Nest.CURSED: "nest_cursed"}
+	CellData.Nest.BANDIT: "nest_bandit", CellData.Nest.CURSED: "nest_cursed",
+	CellData.Nest.WOLF: "nest_wolf", CellData.Nest.TROLL: "nest_troll", CellData.Nest.WITCH: "nest_witch"}
 # กรอบหัวในรูปตัวละคร ไว้วางข้างตัวเลข ก็อบลินไม่มีรูปเพราะเป็นศัตรูทั่วไป
 const HEADS := {CellData.Nest.SKELETON: Rect2(62, 2, 104, 104), CellData.Nest.BANDIT: Rect2(74, 2, 100, 100),
-	CellData.Nest.CURSED: Rect2(94, 2, 100, 100)}
+	CellData.Nest.CURSED: Rect2(94, 2, 100, 100), CellData.Nest.WOLF: Rect2(80, 2, 98, 98),
+	CellData.Nest.TROLL: Rect2(74, 2, 98, 98), CellData.Nest.WITCH: Rect2(84, 4, 98, 98)}
+const BEHIND := {CellData.Nest.TROLL: Color("2f6b3a"), CellData.Nest.WITCH: Color("7a2f7f")}   # หัวสีฟ้าเหมือนกัน พื้นคนละสีจึงแยกออก
 const WORKERS := {CellData.Building.FARM: "farmer", CellData.Building.SAWMILL: "lumberjack"}
 # ปล่องไฟอยู่ตรงไหนของตึก วัดจากมุมบนของช่อง
 const SMOKES := {CellData.Building.FARM: Vector2(8, -14), CellData.Building.BARRACKS: Vector2(20, -44)}
@@ -162,6 +169,7 @@ func _sprite(name: String, top: Vector2, size: float, dy := 0.0, color := Color.
 func _draw() -> void:
 	if board == null or board.cells.is_empty():
 		return
+	ice = board.frost()
 	# วาดจากหลังมาหน้า
 	for s in Board.SIZE * 2 - 1:
 		for x in Board.SIZE:
@@ -293,7 +301,7 @@ func _draw_fire() -> void:
 
 func _draw_mark(p: Vector2i) -> void:
 	var c := board.at(p)
-	if c.opened and c.number > 0 and reveal.get(p, 0.0) <= FADE:
+	if c.opened and c.number > 0 and not ice.has(p) and reveal.get(p, 0.0) <= FADE:
 		var color: Color = NUMBER_COLORS[mini(c.number, 4) - 1]
 		var near := board.kinds_near(p)
 		var heads := HEADS.keys().filter(func(k: int): return near.has(k))
@@ -309,10 +317,12 @@ func _draw_mark(p: Vector2i) -> void:
 			_text(str(c.number), spot, 21, color)
 		for i in heads.size():
 			_head(spot + Vector2(18 + i * step, middle), heads[i])
+	elif ice.has(p) and c.number > 0:   # ตัวเลขยังแช่แข็งอยู่
+		_sprite("frozen", top_of(p), 34, -4)
 	if c.damaged and not c.part():
 		# ไฟดวงเล็กมุมตึก รูปตึกพังจะได้ไม่ถูกบัง
 		_sprite("fire", top_of(p) + Vector2(15 + sin(clock * 9.0), 0), 22, -6)
-		_tag(top_of(p) + Vector2(0, -26), "-%d{logs}{bolt}" % Game.REPAIR_COST.y, Color("5a3a18"))
+		_tag(top_of(p) + Vector2(0, -26), "-%d{logs}{candle}" % Game.REPAIR_COST.y, Color("5a3a18"))
 	if c.opened or not c.scouted or board.lost:
 		return
 	if c.nest:
@@ -325,7 +335,7 @@ func _draw_mark(p: Vector2i) -> void:
 
 func _head(center: Vector2, kind: int) -> void:
 	draw_circle(center, 9.5, Color("e0b050"))
-	draw_circle(center, 8.5, Color("6b5a45"))
+	draw_circle(center, 8.5, BEHIND.get(kind, Color("6b5a45")))
 	draw_texture_rect_region(tex[DWELLERS[kind]], Rect2(center - Vector2(8, 8), Vector2(16, 16)), HEADS[kind])
 
 ## ตัวเลขบนวงกลมเข้ม อ่านออกแม้มีตึกหรือกรอบอยู่ข้างหลัง
@@ -396,6 +406,8 @@ func _draw_cell(p: Vector2i) -> void:
 			var sways := ground == "forest"
 			if land:
 				ground = (ground if ground in ["forest", "hill"] else "grass") + land
+			if ice.has(p) and ground == "grass" + land:
+				ground = "ice"
 			if sways:   # ยอดไม้เอนตามลม โคนอยู่กับที่
 				var base := top.y + HALF_H * 2 + DEPTH
 				draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(0.022 * sin(clock * 1.3 + p.x * 0.8 + p.y * 0.5), 1), Vector2(-base * 0.022 * sin(clock * 1.3 + p.x * 0.8 + p.y * 0.5), 0)))
@@ -403,6 +415,8 @@ func _draw_cell(p: Vector2i) -> void:
 				draw_set_transform(Vector2.ZERO)
 			else:
 				_tile(ground, top)
+			if c.building == CellData.Building.BONFIRE:
+				_campfire(top + Vector2(20, -6))
 			if p == Board.CAMP:
 				_campfire(top)
 				_sprite("tent", top, 68, 4)
@@ -428,7 +442,7 @@ func _draw_cell(p: Vector2i) -> void:
 		_fog(c, top)
 		if c.scouted and c.nest:
 			if c.kind == CellData.Nest.BOSS:
-				_sprite("lair", top, 82, 8)
+				_sprite("lair6" if board.cold else "lair", top, 82, 8)
 			else:
 				if HOMES.has(c.kind):
 					_sprite(HOMES[c.kind], top + Vector2(-4, 0), 62, 5)

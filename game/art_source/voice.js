@@ -25,6 +25,12 @@ const CAST = {
     words: ['ja', 'rek', 'to', 'va', 'sken', 'ro', 'da', 'mar', 'ke', 'so'] },
   black_knight: { pitch: 66, size: 0.84, pace: 3.2, breath: 0.16, sing: 0.07, rough: 0.14, echo: 0.42, end: -0.22,
     words: ['mor', 'va', 'dun', 'el', 'or', 'nah', 'lo', 'gar', 'um', 'the'] },
+  dragon: { pitch: 52, size: 0.74, pace: 2.8, breath: 0.24, sing: 0.08, rough: 0.34, echo: 0.45, end: -0.2,
+    words: ['dra', 'vor', 'gha', 'mur', 'zor', 'a', 'thu', 'rau', 'gor', 'o'] },
+  witch: { pitch: 205, size: 1.08, pace: 4.0, breath: 0.34, sing: 0.3, rough: 0.12, echo: 0.36, end: 0.12,
+    words: ['si', 'she', 'li', 'fe', 'ha', 'sni', 'vi', 'shi', 'e', 'sa'] },
+  frost_king: { pitch: 58, size: 0.78, pace: 2.8, breath: 0.32, sing: 0.06, rough: 0.2, echo: 0.5, end: -0.22,
+    words: ['hro', 'mor', 'ul', 'va', 'hum', 'no', 'gra', 'shu', 'or', 'da'] },
 }
 // เสียงสั้นนอกฉากเรื่อง: ตัวละคร, บท, เร่งจังหวะ
 const SHOUTS = {

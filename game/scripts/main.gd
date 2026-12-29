@@ -1,7 +1,7 @@
 extends Node2D
 ## หน้าเล่น: ต่อกติกา (Game) เข้ากับภาพ (BoardView) และปุ่ม
 
-enum Mode { EXPLORE, FLAG, FARM, SAWMILL, RAID, LANTERN, MINE, BARRACKS, TOWER, MAGE, STOREHOUSE }
+enum Mode { EXPLORE, FLAG, FARM, SAWMILL, RAID, LANTERN, MINE, BARRACKS, TOWER, MAGE, STOREHOUSE, BONFIRE }
 const BUILD_KIND := {
 	Mode.FARM: CellData.Building.FARM,
 	Mode.SAWMILL: CellData.Building.SAWMILL,
@@ -10,6 +10,7 @@ const BUILD_KIND := {
 	Mode.TOWER: CellData.Building.TOWER,
 	Mode.MAGE: CellData.Building.MAGE,
 	Mode.STOREHOUSE: CellData.Building.STOREHOUSE,
+	Mode.BONFIRE: CellData.Building.BONFIRE,
 }
 
 const MODE_NAMES := {
@@ -63,12 +64,13 @@ var danger := PanelContainer.new()   # การโจมตีครั้ง�
 var danger_rows := VBoxContainer.new()
 var info := PanelContainer.new()   # ตัวเลขที่ชี้หรือแตะอยู่ แปลว่าอะไร
 var info_rows := VBoxContainer.new()
+var bg: TextureRect   # ฉากหลังกระดาน
 
 func _ready() -> void:
 	var back := CanvasLayer.new()
 	back.layer = -1
 	add_child(back)
-	var bg := UiKit.image(back, "res://assets/backgrounds/board.jpg", Vector2.ZERO)
+	bg = UiKit.image(back, "res://assets/backgrounds/board.jpg", Vector2.ZERO)
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -302,11 +304,11 @@ func _build_top_bar() -> void:
 	food_label = _resource(row, "bread")
 	wood_label = _resource(row, "logs")
 	iron_label = _resource(row, "iron")
-	var today := _plaque(row, "สายฟ้าคือแรงของวันนี้ สำรวจ สร้าง บุก ใช้อย่างละ 1 หมดแล้วกดจบวัน")
+	var today := _plaque(row, "เทียนคือแรงของวันนี้ สำรวจ สร้าง บุก ใช้อย่างละ 1 หมดแล้วกดจบวัน")
 	day_label = UiKit.label(today, 16, "", UiKit.CREAM)
-	for i in Game.POINTS_PER_DAY + 1:   # ดวงที่สี่มาจากการ์ด
-		var bolt := UiKit.picture_row(today, [["bolt", 27]]).get_child(0)
-		points.append(bolt)
+	for i in Game.POINTS_PER_DAY + 1:   # เล่มที่สี่มาจากการ์ด
+		var wick := UiKit.picture_row(today, [["candle", 27]]).get_child(0)
+		points.append(wick)
 	var war := UiKit.picture_row(_plaque(row, "ทหารของเรา หมดเมื่อไรแพ้"), [["helmet", 25], "", ["dwarf", 25], "", ""], 17, UiKit.CREAM)
 	full_label = war.get_child(4)
 	full_label.add_theme_font_size_override("font_size", 14)
@@ -414,6 +416,7 @@ func _show_run() -> void:
 	_place_board()
 	view.clear_effects()
 	view.land = str(game.stage) if game.stage > 1 else ""
+	bg.texture = load("res://assets/backgrounds/board%s.jpg" % ("6" if game.board.cold else ""))
 	_refresh()
 
 ## บันทึกเองทุกครั้งที่กระดานเปลี่ยน จบรอบแล้วลบทิ้ง (บทสอนไม่บันทึก เริ่มใหม่ได้เลย)
@@ -444,7 +447,7 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 		if game.repair(p):
 			Sound.play("build")
 			view.pop_building(game.board.at(p).front)
-			view.say(p, "ซ่อมแล้ว " + Game.icons(Game.REPAIR_COST, "-") + " -1{bolt}", GOOD)
+			view.say(p, "ซ่อมแล้ว " + Game.icons(Game.REPAIR_COST, "-") + " -1{candle}", GOOD)
 		else:
 			view.say(p, game.message, BAD)
 		_refresh()
@@ -502,7 +505,7 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 		_shake()
 		Sound.play("hit")
 	elif was_explore:
-		Sound.play("coin" if game.board.at(p).terrain == CellData.Terrain.HILL else "open")
+		Sound.play("coin" if game.board.at(p).terrain == CellData.Terrain.HILL or game.found else "open")
 	if game.board.won:
 		view.say(p, "ตีฐานศัตรูแตกครบแล้ว!", GOOD)
 	elif game.board.nests_left() < nests and game.cleared() == Game.LAIR_LOCK and game.board.lair() != Game.NOWHERE:
@@ -520,6 +523,8 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 		view.say(p, ("โดนโจรขโมย! -1{helmet} " if game.stolen else "เจอศัตรู! -1{helmet} ") + Game.icons(game.stolen, "-"), BAD)
 	elif was_explore and game.board.at(p).terrain == CellData.Terrain.HILL:
 		view.say(p, "เจอหีบ! " + _got(game.chest()), GOOD)
+	elif was_explore and game.found:
+		view.say(p, "เจอคนหลงทาง! +%d{helmet}" % game.found.soldiers if game.found.has("soldiers") else "เจอของ! " + _got(game.found.gain), GOOD)
 	elif was_explore:
 		view.say(p, Game.icons(game.open_cost(game.board.at(p).terrain), "-"), GOOD)
 	else:
@@ -568,11 +573,7 @@ func _fight_boss(party: Vector2i) -> void:
 	menu.boss_fight(func():
 		busy = false
 		if game.board.won:
-			if game.board.boss:
-				Sound.play("win")
-				menu.ending()
-			else:
-				menu.victory()
+			menu.victory()
 		elif game.over():
 			menu.finished()
 		else:
@@ -663,19 +664,21 @@ func _update_hint() -> void:
 		view.plan = game.footprint(asked, BUILD_KIND[mode])
 		view.hint = "แตะซ้ำ " + _yield_text(BUILD_KIND[mode], c.number)
 	elif c.damaged:
-		view.hint = "แตะเพื่อซ่อม " + Game.icons(Game.REPAIR_COST, "-") + " -1{bolt}"
+		view.hint = "แตะเพื่อซ่อม " + Game.icons(Game.REPAIR_COST, "-") + " -1{candle}"
 	elif BUILD_KIND.has(mode) and game.can_build(view.hover, BUILD_KIND[mode]):
 		view.plan = game.footprint(view.hover, BUILD_KIND[mode])
 		view.hint = _yield_text(BUILD_KIND[mode], c.number)
 	elif c.building != CellData.Building.NONE:
 		view.hint = _yield_text(c.building, c.rich, game.bonus(c))
+	elif c.opened and not game.board.warm(view.hover):
+		view.hint = "{bonfire} ก่อไฟให้ละลาย"
 	elif c.opened and c.number > 0:   # ระหว่างบทสอน
 		view.hint = "%d{goblin} รอบช่องนี้" % c.number
 
 ## ช่องที่ชี้แล้วมีคำอธิบายตัวเลข
 func _explains(p: Vector2i) -> bool:
 	var c := game.board.at(p)
-	return c.opened and c.number > 0 and not BUILD_KIND.has(mode) and not guide.teaching() and not busy and not game.over()
+	return c.opened and c.number > 0 and game.board.warm(p) and not BUILD_KIND.has(mode) and not guide.teaching() and not busy and not game.over()
 
 ## กล่องแปลตัวเลข: มีใครกี่ฐาน ต้องใช้อะไร และได้ผลผลิตเท่าไร วางข้างช่องไม่ให้บังหมอกรอบ ๆ
 func _explain(p: Vector2i) -> void:
@@ -689,7 +692,8 @@ func _explain(p: Vector2i) -> void:
 	var kinds := game.board.kinds_near(p)
 	if game.board.boss:   # ผนึกต้องหาเอง จึงนับรวมกับก็อบลิน
 		kinds = kinds.map(func(k: int): return CellData.Nest.GOBLIN if k == CellData.Nest.SEAL else k)
-	for kind in [CellData.Nest.GOBLIN, CellData.Nest.SKELETON, CellData.Nest.BANDIT, CellData.Nest.CURSED, CellData.Nest.BOSS]:
+	for kind in [CellData.Nest.GOBLIN, CellData.Nest.SKELETON, CellData.Nest.BANDIT, CellData.Nest.CURSED,
+			CellData.Nest.WOLF, CellData.Nest.TROLL, CellData.Nest.WITCH, CellData.Nest.BOSS]:
 		if not kinds.has(kind):
 			continue
 		var row := []
@@ -706,6 +710,15 @@ func _explain(p: Vector2i) -> void:
 				var ready := game.working(CellData.Building.MAGE) > 0
 				row = [["cursed", 28], "อัศวินต้องสาป %d  %s" % [kinds.count(kind), "มีหอจอมเวทแล้ว" if ready else "แพ้หอจอมเวท"], ["mage", 26]]
 				color = good if ready else red
+			CellData.Nest.WOLF:
+				row = [["wolf", 28], "มนุษย์หมาป่า %d  ใช้ทหาร คนแคระตามไม่ทัน" % kinds.count(kind), ["soldier", 26]]
+			CellData.Nest.TROLL:
+				row = [["troll", 28], "โทรลล์ %d  แพ้คนแคระ" % kinds.count(kind), ["dwarf", 26]]
+				color = good if game.dwarves else red
+			CellData.Nest.WITCH:
+				var fires := game.working(CellData.Building.BONFIRE)
+				row = [["witch", 28], "แม่มดน้ำแข็ง %d  %s" % [kinds.count(kind), "กองไฟครบแล้ว" if fires >= Game.WITCH_FIRES else "แพ้กองไฟ %d/%d" % [fires, Game.WITCH_FIRES]], ["bonfire", 26]]
+				color = good if fires >= Game.WITCH_FIRES else red
 			CellData.Nest.BOSS:
 				row = [["lair", 28], "ถ้ำบอส"]
 				color = UiKit.INK
@@ -720,9 +733,9 @@ func _explain(p: Vector2i) -> void:
 	var left := middle.x - away - info.size.x if middle.x > ui.size.x / 2 else middle.x + away
 	info.position = Vector2(left, middle.y - info.size.y / 2).clamp(Vector2(4, 46), ui.size - info.size - Vector2(4, 4))
 
-## สายฟ้าเล็กมุมปุ่ม = กดใช้แล้วเสียแรง 1
+## เทียนเล็กมุมปุ่ม = กดใช้แล้วเสียแรง 1
 func _bolt(b: Button) -> void:
-	var t := UiKit.picture_row(b, [["bolt", 17]])
+	var t := UiKit.picture_row(b, [["candle", 17]])
 	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	t.position += Vector2(-7, 4)
 
@@ -735,6 +748,8 @@ func _yield_text(kind: int, number: int, more := Vector3i.ZERO) -> String:
 		return "เก็บเพิ่ม " + Game.icons(Game.HOUSE_STORE if game.stage >= 2 else Game.HOUSE_STORE * Vector3i(1, 1, 0), "+")
 	if kind == CellData.Building.MAGE:
 		return "ล้างคำสาปได้ +1{lantern}"
+	if kind == CellData.Building.BONFIRE:
+		return "ละลายน้ำแข็งรอบ ๆ %d ช่อง" % game.board.glow
 	return "%s ทุกวัน" % Game.icons(Game.output(kind, number) + more, "+")
 
 ## ซื้อจากร้าน: ตึกต้องไปวางบนแมปก่อนถึงจ่าย คนมาทันที
@@ -836,13 +851,13 @@ func _show_danger() -> void:
 		red if next.nights == 0 else UiKit.INK)
 	var story := []
 	if camp:
-		story = [["goblin", 28], "ศัตรู %d  " % next.monsters, ["soldier", 28], "ทหาร %d" % game.army()]
+		story = [[game.raider(), 28], "ศัตรู %d  " % next.monsters, ["soldier", 28], "ทหาร %d" % game.army()]
 	else:
 		for p in next.cells:
 			var picture := [Shop.id_of(game.board.at(p).building), 32]
 			if story.size() < 2 and not story.has(picture):
 				story.append(picture)
-		story.append_array([["goblin", 28], "ศัตรู %d" % next.monsters])
+		story.append_array([[game.raider(), 28], "ศัตรู %d" % next.monsters])
 	UiKit.picture_row(danger_rows, story, 15)
 	var short := game.raid_force() - game.army()
 	var lost := game.raid_loss()

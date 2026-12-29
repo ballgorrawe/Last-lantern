@@ -18,6 +18,10 @@ const RECTS := {
 	"black_knight": [Rect2(6, 6, 97, 122), Rect2(109, 6, 167, 191), Rect2(282, 6, 190, 178), Rect2(478, 6, 71, 143), Rect2(555, 6, 65, 130)],
 	"farmer": [Rect2(6, 6, 156, 130), Rect2(168, 6, 110, 152), Rect2(284, 6, 155, 136), Rect2(445, 6, 50, 119), Rect2(501, 6, 58, 124)],
 	"lumberjack": [Rect2(6, 6, 99, 120), Rect2(111, 6, 110, 155), Rect2(227, 6, 154, 140), Rect2(387, 6, 59, 125), Rect2(452, 6, 62, 127)],
+	"wolf": [Rect2(6, 6, 118, 125), Rect2(130, 6, 152, 191), Rect2(288, 6, 148, 148), Rect2(442, 6, 64, 137), Rect2(512, 6, 66, 126)],
+	"troll": [Rect2(6, 6, 99, 124), Rect2(111, 6, 169, 204), Rect2(286, 6, 171, 185), Rect2(463, 6, 71, 154), Rect2(540, 6, 80, 152)],
+	"witch": [Rect2(6, 6, 123, 165), Rect2(135, 6, 125, 173), Rect2(266, 6, 196, 176), Rect2(468, 6, 62, 133), Rect2(536, 6, 64, 125)],
+	"frost_king": [Rect2(6, 6, 106, 169), Rect2(118, 6, 168, 194), Rect2(292, 6, 168, 193), Rect2(466, 6, 70, 150), Rect2(542, 6, 74, 153)],
 }
 # ข้อต่อ วัดจากมุมของชิ้นนั้น: บนตัว = คอ ไหล่ใกล้ ไหล่ไกล สะโพกใกล้ สะโพกไกล แล้วโคนหัว โคนแขนอาวุธ โคนแขนไกล
 const JOINTS := {
@@ -33,6 +37,10 @@ const JOINTS := {
 	"black_knight": [Vector2(99, 17), Vector2(51, 29), Vector2(147, 29), Vector2(75, 134), Vector2(123, 134), Vector2(56, 110), Vector2(47, 24), Vector2(25, 28)],
 	"farmer": [Vector2(49, 8), Vector2(16, 50), Vector2(88, 50), Vector2(28, 134), Vector2(73, 134), Vector2(76, 120), Vector2(69, 16), Vector2(14, 14)],
 	"lumberjack": [Vector2(62, 8), Vector2(15, 38), Vector2(99, 38), Vector2(42, 134), Vector2(87, 134), Vector2(59, 102), Vector2(57, 15), Vector2(17, 15)],
+	"wolf": [Vector2(60, 28), Vector2(22, 50), Vector2(128, 50), Vector2(36, 162), Vector2(104, 162), Vector2(50, 102), Vector2(55, 20), Vector2(20, 20)],
+	"troll": [Vector2(66, 44), Vector2(24, 66), Vector2(146, 66), Vector2(44, 176), Vector2(110, 176), Vector2(50, 84), Vector2(66, 24), Vector2(22, 24)],
+	"witch": [Vector2(66, 26), Vector2(22, 48), Vector2(100, 48), Vector2(36, 146), Vector2(86, 146), Vector2(60, 134), Vector2(88, 22), Vector2(20, 20)],
+	"frost_king": [Vector2(68, 34), Vector2(18, 58), Vector2(114, 62), Vector2(44, 172), Vector2(96, 172), Vector2(52, 118), Vector2(60, 24), Vector2(20, 26)],
 }
 enum {HEAD, BODY, ARM, FAR_ARM, LEG}
 const HEAD_ZOOM := 1.15

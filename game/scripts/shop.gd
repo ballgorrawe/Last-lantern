@@ -6,7 +6,7 @@ signal bought(id: String)
 
 const SOLDIER := "soldier"
 const DWARF := "dwarf"
-# ชื่อรูปเป็นรหัสสินค้าด้วย stage = ด่านแรกที่มีขาย, no_room = เหตุผลเมื่อยังไม่มีที่วาง
+# ชื่อรูปเป็นรหัสสินค้าด้วย stage = ด่านแรกที่มีขาย, last = ด่านสุดท้ายที่มีขาย, no_room = เหตุผลเมื่อยังไม่มีที่วาง
 const GOODS := {
 	"farm": {"kind": CellData.Building.FARM, "stage": 1, "name": "ฟาร์ม",
 		"gives": ["ได้", ["bread", 20], "ทุกวัน"], "no_room": "ต้องเปิดเจอทุ่งหญ้า"},
@@ -18,10 +18,12 @@ const GOODS := {
 		"gives": ["รับทหารเพิ่ม 4", ["helmet", 20]], "no_room": "ต้องมีที่ว่าง 2×2"},
 	"tower": {"kind": CellData.Building.TOWER, "stage": 3, "name": "หอสังเกตการณ์",
 		"gives": ["กันศัตรูได้ 1", ["goblin", 20]], "no_room": "ต้องมีที่ว่าง"},
-	"mage": {"kind": CellData.Building.MAGE, "stage": 4, "name": "หอจอมเวท",
+	"mage": {"kind": CellData.Building.MAGE, "stage": 4, "last": 5, "name": "หอจอมเวท",
 		"gives": ["ล้างคำสาป +1", ["lantern", 20]], "no_room": "ต้องมีที่ว่าง"},
 	"storehouse": {"kind": CellData.Building.STOREHOUSE, "stage": 1, "name": "คลังเก็บของ",
 		"gives": ["เก็บ +%d" % Game.HOUSE_STORE.x, ["bread", 18], "+%d" % Game.HOUSE_STORE.y, ["logs", 18]], "no_room": "ต้องมีที่ว่าง"},
+	"bonfire": {"kind": CellData.Building.BONFIRE, "stage": 6, "name": "กองไฟ",
+		"gives": ["ละลายน้ำแข็ง"], "no_room": "ต้องมีที่ว่าง"},
 	SOLDIER: {"stage": 1, "name": "ทหาร", "gives": []},
 	DWARF: {"stage": 2, "name": "คนแคระ", "gives": ["ชนะทาง", ["skeleton", 20]]},
 }
@@ -81,7 +83,7 @@ func cost(id: String) -> Vector3i:
 ## เหตุผลที่ยังซื้อไม่ได้ ว่าง = ซื้อได้
 func problem(id: String) -> String:
 	if GOODS[id].has("kind"):
-		if game.points == 0 and not "crew" in game.cards:
+		if game.points == 0 and not game.build_free(GOODS[id].kind):
 			return "แรงหมดแล้ว"
 		var kind: int = GOODS[id].kind
 		if not range(game.board.cells.size()).any(func(i: int): return game.can_build(Vector2i(i % Board.SIZE, i / Board.SIZE), kind)):
@@ -101,7 +103,7 @@ func refresh() -> void:
 	if not visible:
 		return
 	for id in cards:
-		cards[id].visible = game.stage >= GOODS[id].stage
+		cards[id].visible = game.stage >= GOODS[id].stage and game.stage <= GOODS[id].get("last", Game.LAST_STAGE)
 		if cards[id].visible:
 			_fill(id)
 	_layout()
@@ -124,7 +126,7 @@ func _fill(id: String) -> void:
 	if why:
 		UiKit.label(v, 13, why, SHORT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
-		UiKit.picture_row(v, GOODS[id].gives if id != SOLDIER else ["ทุกคนกินวันละ %d" % game.upkeep(), ["bread", 18]], 13)
+		UiKit.picture_row(v, ["ชนะทาง", ["troll", 20]] if id == DWARF and game.board.cold else GOODS[id].gives if id != SOLDIER else ["ทุกคนกินวันละ %d" % game.upkeep(), ["bread", 18]], 13)
 	var tag := PanelContainer.new()
 	tag.size_flags_horizontal = SIZE_SHRINK_CENTER
 	tag.custom_minimum_size = Vector2(118, 30)
@@ -132,8 +134,8 @@ func _fill(id: String) -> void:
 	tag.add_theme_stylebox_override("panel", UiKit.box("bar", 2, 14, Color("c9b999") if why else UiKit.GOLD))
 	v.add_child(tag)
 	UiKit.picture_row(tag, price(cost(id)), 15, UiKit.INK if game.can_pay(cost(id)) else SHORT)
-	if GOODS[id].has("kind") and not "crew" in game.cards:   # สายฟ้า = ใช้แรง 1
-		UiKit.picture_row(b, [["bolt", 22]]).position = Vector2(CARD.x - 36, 12)
+	if GOODS[id].has("kind") and not game.build_free(GOODS[id].kind):   # เทียน = ใช้แรง 1
+		UiKit.picture_row(b, [["candle", 22]]).position = Vector2(CARD.x - 36, 12)
 	if _owned(id) > 0:
 		var have := UiKit.label(b, 13, "มี %d" % _owned(id), Color("5a3a18"))
 		have.position = Vector2(16, 10)

@@ -8,6 +8,7 @@ const BARRACKS := CellData.Building.BARRACKS
 const TOWER := CellData.Building.TOWER
 const MAGE := CellData.Building.MAGE
 const STOREHOUSE := CellData.Building.STOREHOUSE
+const BONFIRE := CellData.Building.BONFIRE
 const GAMES := 40
 var fails := 0
 var rush := false   # สร้างฟาร์ม 5 หลังก่อนแล้วไล่บุก
@@ -62,6 +63,7 @@ func _init() -> void:
 		_pressure()
 		_store()
 		_raids()
+		_finds()
 		_lesson()
 		_events()
 		_cards()
@@ -74,6 +76,8 @@ func _init() -> void:
 		_bandits()
 	elif stage == 4:
 		_cursed()
+	elif stage == 6:
+		_ice()
 	else:
 		_dragon()
 		_save()
@@ -282,9 +286,89 @@ func _luck(g: Game, good: bool) -> void:
 			g.luck.seed = s
 			return
 
+## ก่อกองไฟตรงที่ละลายตัวเลขที่ยังมีหมอกข้าง ๆ ได้มากสุด
+func _light_fire(g: Game) -> bool:
+	var need := g.board.unread()
+	var best := Vector2i(-1, -1)
+	var most := 1 if g.board.deduce().safe else 0   # ยังมีช่องปลอดภัยให้ไปต่อ รอให้คุ้มก่อน
+	for p in plots(g, BONFIRE):
+		var n := need.filter(func(q: Vector2i): return maxi(absi(p.x - q.x), absi(p.y - q.y)) <= g.board.glow).size()
+		if n > most:
+			most = n
+			best = p
+	return best.x >= 0 and g.build(best, BONFIRE)
+
+## แดนน้ำแข็ง: ตัวเลขไกลไฟอ่านไม่ได้ กองไฟละลายให้ ไฟดับแล้วกลับเป็นน้ำแข็ง
+func _ice() -> void:
+	var g := Game.new()
+	g.start(3, 6)
+	var far := Vector2i(10, 10)
+	var spot := Vector2i(9, 9)
+	for p in [far, spot]:
+		if g.board.at(p).nest:
+			g.board.clear_nest(p)
+		g.board.at(p).opened = true
+		g.board.at(p).terrain = CellData.Terrain.GRASS
+	g.board.at(far).number = 1
+	check(g.board.warm(Vector2i(8, 8)) and not g.board.warm(spot), "the camp warms three cells around")
+	check(g.board.frost().has(far) and not g.can_build(spot, FARM) and g.can_build(spot, BONFIRE), "only a bonfire fits on ice")
+	g.stock = Vector3i(9, 9, 9)
+	g.points = 0
+	check(g.build(spot, BONFIRE) and g.points == 0 and g.stock.y == 7, "a bonfire costs wood and no bolt")
+	check(g.board.warm(far) and not g.board.frost().has(far) and g.can_build(far, FARM), "a bonfire thaws the ground around it")
+	check(g.worth(CellData.Nest.WITCH) == Vector2i(5, 5), "witches resist one fire")
+	g.report = {"broken": []}
+	g._damage(spot)
+	check(not g.board.warm(far) and g.board.at(spot).building == CellData.Building.NONE and g.report.broken == [BONFIRE], "a dead fire lets the ice back")
+	for p in g.board.neighbors(Board.CAMP).slice(0, 3):
+		g.board.at(p).building = BONFIRE
+		g.board.at(p).cell = p
+		g.board.at(p).front = p
+	check(g.worth(CellData.Nest.WITCH) == Vector2i(10, 10), "three fires break the witches")
+	g.start(3, 6)
+	g.receive(0)
+	check(g.cards == ["ember"] and g.board.glow == 3, "the dragon's ember warms further")
+	g.keep()
+	var back := Game.new()
+	check(back.recall() and back.board.cold and back.board.glow == 3, "ice and ember survive a save")
+	g.forget()
+	g.start(3, 6)
+	_unlock(g)
+	walk(g, g.board.lair())
+	g.dwarves = 30
+	g.stock.x = 30
+	check(g.can_slay() and g.slay() and g.board.won and not g.board.boss, "the frost king falls like other bosses")
+
 func _unlock(g: Game) -> void:
 	while g.lair_locks() > 0:
 		g.board.clear_nest(nests(g)[0])
+
+## หมอกมีของ และตีฐานแตกแล้ววันบุกแรงขึ้น
+func _finds() -> void:
+	var g := Game.new()
+	var seen := {}
+	for s in 60:
+		g.start(s)
+		g.points = 1
+		var spots := closed_safe(g).filter(func(p: Vector2i): return g.board.at(p).terrain == CellData.Terrain.GRASS)
+		if spots.is_empty():
+			continue
+		var stock := g.stock - g.open_cost(CellData.Terrain.GRASS)
+		var men := g.soldiers
+		g.explore(spots[0])
+		var gain: Vector3i = g.found.get("gain", Vector3i.ZERO)
+		check(g.stock == (stock + gain).min(g.capacity()) and g.soldiers == men + g.found.get("soldiers", 0), "what is found is kept")
+		check(g.event.is_empty() or g.found.is_empty(), "one surprise at a time")
+		seen[str(g.found)] = true
+	check(seen.size() == Game.FINDS.size() + 1, "every find turns up, and sometimes nothing")
+	g.start(4)
+	var before := g.raid_force()
+	for i in Game.RAID_PER:
+		check(g.raid_force() == before, "raids wait for enough broken nests")
+		g.board.clear_nest(nests(g)[0])
+	check(g.raid_force() == before + 1, "broken nests bring one more raider")
+	g.day = Game.RAID_EVERY * 4
+	check(g.raid_force() == Game.STAGES[1].raid.x + Game.STAGES[1].raid.y * 3, "a slow player is not hit twice")
 
 ## มอนที่ตีค่ายเริ่มน้อยแล้วเพิ่ม และไม่มีใครพังตึกช่วงต้น
 func _pressure() -> void:
@@ -295,7 +379,7 @@ func _pressure() -> void:
 		for d in [1, 6, 11, 16]:
 			g.day = d
 			waves.append(g.raid_force())
-		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [3, 5, 7, 9], [3, 6, 9, 12], [3, 6, 9, 12]][n], "raids grow with the days in stage %d" % n)
+		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [3, 5, 7, 9], [3, 6, 9, 12], [3, 6, 9, 12], [3, 5, 7, 9]][n], "raids grow with the days in stage %d" % n)
 	for s in 20:
 		g.start(s)
 		for p in plots(g, FARM).slice(0, 5):
@@ -455,7 +539,7 @@ func _save() -> void:
 	check(h.recall(), "save loads")
 	for pair in [[g, h], [g.board, h.board]] + range(g.board.cells.size()).map(func(i: int): return [g.board.cells[i], h.board.cells[i]]):
 		for prop in pair[0].get_property_list():
-			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not prop.name in ["board", "luck", "cells", "report", "message", "hurt", "fell", "spilled", "repelled", "stolen", "event", "duel"]:
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not prop.name in ["board", "luck", "cells", "report", "message", "hurt", "fell", "spilled", "repelled", "stolen", "event", "duel", "found"]:
 				check(pair[0].get(prop.name) == pair[1].get(prop.name), "saved " + prop.name)
 	check(g.luck.randi() == h.luck.randi(), "luck goes on")
 	var f := FileAccess.open(Game.SAVE, FileAccess.WRITE)
@@ -485,6 +569,8 @@ func _log() -> void:
 				gone -= 1
 			elif step.do in ["event", "card"]:
 				gone -= step.soldiers
+			elif step.do == "open":
+				gone -= step.found[3]
 			elif step.do == "raid" and step.got == "clear" and step.kind == CellData.Nest.CURSED:
 				gone -= 1
 		check(Game.START_SOLDIERS - gone == g.army(), "every soldier gained or lost is in the log")
@@ -565,7 +651,7 @@ func _simulate(careful: bool) -> Dictionary:
 		out.days /= out.won
 	return out
 
-## ค่าเฉลี่ยของเกมที่ชนะ ไว้ดูสมดุล (18 วินาทีต่อสายฟ้า มาจาก log ของเจ้าของ)
+## ค่าเฉลี่ยของเกมที่ชนะ ไว้ดูสมดุล (18 วินาทีต่อเทียน มาจาก log ของเจ้าของ)
 var sums := {}
 func _measure(g: Game) -> void:
 	var r := {"minutes": 0.0, "raids": 0, "sent": 0, "back": 0, "lost_attack": 0, "lost_night": 0, "lost_open": 0, "lost_boss": 0, "hired": 0, "spilled": 0, "boss_party": 0, "army": g.army()}
@@ -625,7 +711,7 @@ func _town(g: Game, careful: bool) -> bool:
 			return true
 	if g.dwarves == 0:
 		g.train_dwarf()
-	var want := {MINE: 1, BARRACKS: 2 + int(g.lair_locks() <= 4 and g.room() == 0), TOWER: 0 if g.stage < 3 else 2, MAGE: 0 if g.stage < 4 else 1}
+	var want := {MINE: 1, BARRACKS: 2 + int(g.lair_locks() <= 4 and g.room() == 0), TOWER: 0 if g.stage < 3 else 2, MAGE: int(g.stage in [4, 5])}
 	for kind in want:
 		if g.count(kind) < want[kind] and not plots(g, kind).is_empty() and g.build(plots(g, kind)[0], kind):
 			return true
@@ -983,6 +1069,8 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		if not good.is_empty() and g.build(good[0], FARM):
 			return
 	if rush and g.count(STOREHOUSE) < 2 and not plots(g, STOREHOUSE).is_empty() and g.build(plots(g, STOREHOUSE)[0], STOREHOUSE):
+		return
+	if g.board.cold and _light_fire(g):
 		return
 	var known := g.board.deduce()
 	if not careful and rng.randf() < 0.15:

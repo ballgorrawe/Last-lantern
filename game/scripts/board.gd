@@ -5,12 +5,16 @@ extends RefCounted
 const SIZE := 12
 const NEST_COUNT := 24
 const CAMP := Vector2i(5, 5)   # x = หลัก, y = แถว
+const CAMP_WARMS := 3          # ค่ายอุ่นรอบตัวกี่ช่อง
+const FIRE_WARMS := 2          # กองไฟอุ่นรอบตัวกี่ช่อง
 
 var seed_value := 0
 var cells: Array[CellData] = []
 var lost := false
 var won := false
 var boss := false      # ด่านมังกร ปราบรังครบยังไม่ชนะ
+var cold := false      # แดนน้ำแข็ง ตัวเลขไกลไฟจับเป็นน้ำแข็ง อ่านไม่ได้
+var glow := FIRE_WARMS # กองไฟละลายน้ำแข็งได้ไกลกี่ช่อง
 
 func setup(new_seed: int, kinds := {}) -> void:
 	seed_value = new_seed
@@ -60,6 +64,35 @@ func lair() -> Vector2i:
 		if cells[i].nest and cells[i].kind == CellData.Nest.BOSS:
 			return Vector2i(i % SIZE, i / SIZE)
 	return Vector2i(-1, -1)
+
+func _fires() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i in cells.size():
+		if cells[i].building == CellData.Building.BONFIRE:
+			out.append(Vector2i(i % SIZE, i / SIZE))
+	return out
+
+## ช่องนี้อุ่นพอให้อ่านตัวเลขและสร้างตึกได้ไหม
+func warm(p: Vector2i, fires := _fires()) -> bool:
+	return not cold or maxi(absi(p.x - CAMP.x), absi(p.y - CAMP.y)) <= CAMP_WARMS or fires.any(
+		func(f: Vector2i): return maxi(absi(p.x - f.x), absi(p.y - f.y)) <= glow)
+
+## ช่องที่เปิดแล้วแต่ยังเป็นน้ำแข็ง
+func frost() -> Dictionary:
+	var out := {}
+	if not cold:
+		return out
+	var fires := _fires()
+	for i in cells.size():
+		var p := Vector2i(i % SIZE, i / SIZE)
+		if cells[i].opened and not warm(p, fires):
+			out[p] = true
+	return out
+
+## ตัวเลขใต้น้ำแข็งที่ยังมีหมอกอยู่ข้าง ๆ ละลายแล้วได้รู้เพิ่ม
+func unread() -> Array:
+	return frost().keys().filter(func(p: Vector2i): return at(p).number > 0 and neighbors(p).any(
+		func(n: Vector2i): return not at(n).opened and not at(n).scouted))
 
 ## ชนิดศัตรูที่ตัวเลขช่องนี้นับอยู่ หนึ่งค่าต่อหนึ่งฐาน เรียงตามชนิด
 func kinds_near(p: Vector2i) -> Array:
@@ -188,10 +221,11 @@ func deduce() -> Dictionary:
 	var safe: Array[Vector2i] = []
 	var known := {}   # ช่อง -> true ถ้ามีรัง
 	var numbers: Array[Vector2i] = []
+	var ice := frost()
 	for i in cells.size():
 		var p := Vector2i(i % SIZE, i / SIZE)
 		if cells[i].opened:
-			if neighbors(p).any(func(n: Vector2i): return not at(n).opened):
+			if not ice.has(p) and neighbors(p).any(func(n: Vector2i): return not at(n).opened):
 				numbers.append(p)
 		elif cells[i].scouted:
 			known[p] = cells[i].nest

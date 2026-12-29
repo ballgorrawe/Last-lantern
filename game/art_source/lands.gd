@@ -1,5 +1,5 @@
 extends SceneTree
-## ตัดพื้นแมปของด่าน 2 ถึง 5 จาก lands.jpeg ได้ไฟล์ assets/tiles/grass2.png ถึง hill5.png
+## ตัดพื้นแมปของด่าน 2 ถึง 5 จาก lands.jpeg ได้ไฟล์ assets/tiles/grass2.png ถึง hill5.png (ด่าน 6 ตัดด้วย ice.gd)
 ## รันในโฟลเดอร์เกม: godot --headless -s art_source/lands.gd
 const Cutter := preload("res://art_source/bosses.gd")
 const WIDE := 152   # กว้างเท่าพื้นของด่าน 1

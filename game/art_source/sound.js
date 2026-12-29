@@ -146,3 +146,8 @@ compose('music_5', { bpm: 126, lead: 'horn', loud: 0.24, bright: 0.5, beat: 'D.t
 compose('music_end', { bpm: 74, lead: 'flute', loud: 0.26, bars: 'D A Bm G D G A D G A'.split(' '), tune: `F#4 . . A4 D5 . . . | C#5 . B4 . A4 . . . | B4 . . D5 F#5 . D5 . | B4 . . . G4 . . .
 | A4 . D5 . F#5 . . E5 | D5 . B4 . G4 . B4 . | C#5 . . E5 C#5 . A4 . | D5 . . . . . . .
 | B4 . D5 . G5 . F#5 . | E5 . . . C#5 . . .`.split('|') });
+// ด่าน 6 แดนน้ำแข็ง: ระฆังแก้วบนลมหนาว กลองห่าง ๆ (อยู่ท้ายสุด เสียงเก่าจะได้ไม่เปลี่ยน)
+compose('music_6', { bpm: 76, lead: 'bell', loud: 0.42, bright: 0.4, beat: 'D...t.D.', pick: [0, 2, 4, 2, 3, 2, 4, 2], bars: 'Am F C Em Am F G Am Dm Am F Em Am C G Am'.split(' '), tune: `A4 . . E5 . . C5 . | A4 . C5 . F5 . . . | E5 . . G4 . . C5 . | B4 . . . . . . .
+| A4 . C5 . E5 . A5 . | F5 . . C5 . . A4 . | G4 . B4 . D5 . . . | E5 . . . . . . .
+| F5 . . D5 . . A4 . | E5 . . C5 . . A4 . | A4 . C5 . F5 . E5 . | B4 . . . G4 . . .
+| A4 . . E5 . . A5 . | G5 . E5 . C5 . . . | D5 . . B4 . . G4 . | A4 . . . . . . .`.split('|') });

@@ -17,7 +17,7 @@ const SETTINGS := "user://settings.cfg"
 const RED := Color("a3301e")
 const WIDE := Vector2(300, 44)
 const HELP := [
-	[["spyglass", 34], ">", ["grass", 44]], "แตะหมอก สำรวจ",
+	[["spyglass", 34], ">", ["grass", 44]], "สำรวจหมอก อาจเจอของ",
 	["2", "=", ["goblin", 38], ["goblin", 38]], "เลข = ฐานศัตรูรอบช่อง",
 	[["fog", 38], ">", ["pennant", 36]], "ธงไว้มาร์กกันลืม",
 	[["swords", 34], ["goblin", 38], ">", ["logs", 34]], "เลือกคนไปตี ยึดฐาน",
@@ -33,8 +33,8 @@ const PRIMER := [
 		"เราคุมค่ายเล็ก ๆ กลางหมอกคำสาป ในหมอกมีฐานศัตรูซ่อนอยู่\nหน้าที่ของเราคือ เปิดหมอกทีละช่อง หาว่าฐานศัตรูอยู่ตรงไหน แล้วยกทหารไปตี\nระหว่างนั้นต้องสร้างเมืองให้มีอาหารและไม้พอเลี้ยงทหาร"],
 	["ตัวเลขบอกที่ตั้งฐานศัตรู", [],
 		"เลขบนพื้น คือจำนวนฐานศัตรู\nใน 8 ช่องรอบตัวมัน\n\nเลข 2 = มีฐานซ่อนอยู่ 2 แห่ง\nดูเลขหลายช่องช่วยกันคิด\n\nเปิดเจอฐาน เสียทหาร 1 คน"],
-	["หนึ่งวันทำได้ 3 อย่าง", [["bolt", 40], ["bolt", 40], ["bolt", 40], "  ", ["spyglass", 52], ["farm", 72], ["swords", 52]],
-		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก ตีฐาน ใช้ครั้งละ 1\nใช้หมดแล้วกดจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
+	["หนึ่งวันทำได้ 3 อย่าง", [["candle", 40], ["candle", 40], ["candle", 40], "  ", ["spyglass", 52], ["farm", 72], ["swords", 52]],
+		"เทียนคือแรงของวันนี้ มี 3 เล่ม เปิดหมอก สร้างตึก ตีฐาน ใช้ครั้งละ 1\nใช้หมดแล้วกดจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียเทียน"],
 	["ชนะและแพ้ยังไง", [["soldier", 60], ["swords", 44], ["goblin_king", 88], "     ", ["goblin", 56], ["goblin", 56], ">", ["tent", 76]],
 		"ชนะ เมื่อล้มราชาก็อบลิน ต้องตีฐานให้แตก %d แห่งก่อน ประตูถ้ำของมันจึงเปิด\n" % Game.LAIR_LOCK
 			+ "ศัตรูจะมาตีค่ายทุก %d วัน และมากขึ้นทุกครั้ง มีกล่องเตือนล่วงหน้าเสมอ\nแพ้ เมื่อทหารหมด" % Game.RAID_EVERY],
@@ -42,7 +42,8 @@ const PRIMER := [
 
 # เปิดด่าน 2 ขึ้นไป: เนื้อเรื่องหนึ่งบรรทัด กับของใหม่สี่อย่าง
 const STORY := ["", "", "ช่างตีเหล็กคนแคระขอเข้าร่วมกับเรา", "หมู่บ้านข้างหน้าถูกโจรยึดไว้",
-	"พระราชาเคยทำสัญญากับมังกร เพื่อชุบชีวิตเจ้าหญิง", "ยกทัพบุกรังมังกร จบเรื่องนี้ด้วยมือเรา"]
+	"พระราชาเคยทำสัญญากับมังกร เพื่อชุบชีวิตเจ้าหญิง", "ยกทัพบุกรังมังกร จบเรื่องนี้ด้วยมือเรา",
+	"หลังรังมังกรคือแดนน้ำแข็ง หมอกไหลออกมาจากประตูนั้น"]
 const NEW_THINGS := [[], [], [
 	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
 	[["barracks", 48], "2×2 >", ["helmet", 34], "+4"], "ค่ายทหารกินที่ 4 ช่อง",
@@ -63,6 +64,11 @@ const NEW_THINGS := [[], [], [
 	[["dragon", 50], ">", ["fire", 40]], "มังกรพ่นไฟทุก %d วัน" % Game.FIRE_EVERY,
 	[["seal", 36], "3/3", ">", ["dragon", 50]], "ผนึกครบ จึงสู้มังกรได้",
 	[["helmet", 34], ["tower", 44], ["swords", 28], ["dragon", 50]], "ทหารและหอ ลดพลังมังกร",
+], [
+	[["bonfire", 48], ">", "1  2  3"], "กองไฟละลายน้ำแข็ง\nจึงอ่านตัวเลขและสร้างตึกได้",
+	[["bonfire", 40], ["bonfire", 40], ["bonfire", 40], ">", ["witch", 44]], "กองไฟ %d กอง\nแม่มดน้ำแข็งหมดฤทธิ์" % Game.WITCH_FIRES,
+	[["dwarf", 44], ["swords", 28], ["troll", 48]], "โทรลล์แพ้ค้อนคนแคระ",
+	[["dwarf", 44], ["swords", 28], ["frost_king", 52]], "ล้มราชาน้ำแข็งคือชนะ",
 ]]
 
 var game: Game
@@ -240,7 +246,7 @@ func _show_scene(s: Control, next: Callable) -> void:
 func _film(film: String, next: Callable) -> void:
 	_show_scene(Cutscene.new(film), next)
 	if film != "fall":
-		Sound.song(6)
+		Sound.song(Sound.ENDING)
 
 ## หมอกปิดจอแล้วแหวกออก ใช้คั่นตอนเปลี่ยนฉาก
 func mist(color: Color) -> void:
@@ -340,14 +346,14 @@ func why_danger() -> void:
 		if game.army() < need:
 			end = "ถ้าไม่จ้างเพิ่ม จะเสียทหาร %d คน%s" % [lost, " หมดค่ายแล้วแพ้" if lost >= game.army() else ""]
 		lines = [
-			["goblin", "%s ศัตรู %d ตัวจะมาตีค่าย เรามีทหาร %d คน\n%s" % [when, next.monsters, game.army(), end]],
+			[game.raider(), "%s ศัตรู %d ตัวจะมาตีค่าย เรามีทหาร %d คน\n%s" % [when, next.monsters, game.army(), end]],
 			["soldier", "ถูกบุกแล้วมีคนล้มเสมอ ศัตรูทุก %d ตัวล้มเรา 1 คน ถ้าทหารน้อยกว่าศัตรูจะเสียเพิ่ม\nเสียมากสุดครึ่งกองทัพ แต่ถ้าศัตรูมากกว่าเรา %d เท่า ค่ายแตก" % [Game.KILLS_PER, Game.ROUT]],
-			["swords", "ศัตรูมาตีค่ายทุก 5 วัน และมากขึ้นทุกครั้ง รีบชนะก่อนจะรับไม่ไหว%s" % (
+			["swords", "ศัตรูมาตีค่ายทุก 5 วัน และมากขึ้นทุกครั้ง\nยิ่งตีฐานแตกเร็ว มันยิ่งโกรธและมากันมากขึ้น%s" % (
 				"\nหอสังเกตการณ์ลดได้อีกหลังละ 1 ตัว" if game.stage >= 3 else "")],
 		]
 	else:
 		lines = [
-			["goblin", "%s ศัตรู %d ตัวจะออกมาพังตึกที่มีกรอบแดงบนแมป\nตึกที่พังจะหยุดทำงาน จนกว่าจะซ่อม ใช้ไม้ %d กับสายฟ้า 1" % [when, next.monsters, Game.REPAIR_COST.y]],
+			[game.raider(), "%s ศัตรู %d ตัวจะออกมาพังตึกที่มีกรอบแดงบนแมป\nตึกที่พังจะหยุดทำงาน จนกว่าจะซ่อม ใช้ไม้ %d กับเทียน 1" % [when, next.monsters, Game.REPAIR_COST.y]],
 			["tent", "เพราะมีฐานศัตรูอยู่ติดกับตึก พอศัตรูในฐานครบ %d ตัวก็จะออกมา คืนละฐาน\nทหารในค่ายกันให้ไม่ได้" % Game.NEST_FULL],
 			["swords", "ป้องกันได้ โดยตีฐานศัตรูที่อยู่ติดตึกก่อนถึงคืนนั้น"],
 		]
@@ -495,6 +501,9 @@ const NAMES := {
 	CellData.Nest.SKELETON: ["skeleton", "โครงกระดูก", "ดาบฟันกระดูกไม่เข้า ค้อนคนแคระทุบแตก"],
 	CellData.Nest.BANDIT: ["bandit", "โจร", "โจรว่องไว คนแคระตามไม่ทัน"],
 	CellData.Nest.CURSED: ["cursed", "อัศวินต้องสาป", "มีคำสาปคุ้มกัน หอจอมเวทช่วยล้างได้"],
+	CellData.Nest.WOLF: ["wolf", "มนุษย์หมาป่า", "หมาป่าว่องไว คนแคระตามไม่ทัน"],
+	CellData.Nest.TROLL: ["troll", "โทรลล์", "หนังหนาจนดาบไม่เข้า ค้อนคนแคระทุบแตก"],
+	CellData.Nest.WITCH: ["witch", "แม่มดน้ำแข็ง", "มีน้ำแข็งคุ้มกัน ก่อกองไฟครบ 3 กองจึงละลาย"],
 }
 
 ## จัดทัพก่อนตีฐาน: เลือกคน เห็นพลังสองฝั่ง อาหาร และผลที่จะเกิด ไม่มีเซอร์ไพรส์
@@ -507,7 +516,8 @@ func ask_raid(p: Vector2i, fight: Callable, party := Vector2i.ZERO) -> void:
 	var who := []
 	for k in maybe:
 		who.append([NAMES[k][0], 40])
-	who.append("  " + ("หรือ".join(maybe.map(func(k: int): return NAMES[k][1])) if maybe else "ยังไม่รู้ว่าใครอยู่ข้างใน"))
+	var sure := game.board.at(p).scouted
+	who.append("  " + (("" if sure else "ถ้ามีฐาน น่าจะเป็น") + "หรือ".join(maybe.map(func(k: int): return NAMES[k][1])) if maybe else "ยังไม่รู้ว่าใครอยู่ข้างใน"))
 	var ours := game.might(party, kind)
 	var toll := game.raid_toll(party, kind, force)
 	var risk := roundi(game.raid_risk(party, kind, force) * 100)
@@ -521,8 +531,8 @@ func ask_raid(p: Vector2i, fight: Callable, party := Vector2i.ZERO) -> void:
 		notes.clear()
 	if ours >= force and ours < force * 2:
 		notes.append("ถ้าพลังเราถึง 2 เท่า โอกาสเสียคนจะเหลือ %d%%" % roundi(Game.STRONG_RISK * 100))
-	if not game.board.at(p).scouted:
-		notes.append("ถ้าไม่มีฐานจริง เสียแค่อาหารกับสายฟ้า")
+	if not sure:
+		notes.append(("เดาจากตัวเลขรอบช่องนี้ " if maybe else "") + "ถ้าไม่มีฐานจริง เสียแค่อาหารกับเทียน")
 	_muster("จัดทัพตีฐาน", who, kind, party, ours, force, outcome, ours >= force, notes, game.raid_cost(party), true, fight, func(chosen: Vector2i): ask_raid(p, fight, chosen), game.raid_free())
 
 ## จัดทัพสู้บอส หน้าตาเดียวกับตีฐาน
@@ -586,7 +596,7 @@ func _muster(heading: String, who: Array, kind: int, party: Vector2i, ours: int,
 		var go := UiKit.button(buttons, "", fight.bind(party), Vector2(220, 44))
 		go.tooltip_text = "ตีเลย"
 		var paid := game.can_pay(cost)
-		UiKit.fill(go, ["ตีเลย  %d" % cost.x if paid else "อาหารไม่พอ  %d/%d" % [game.stock.x, cost.x], ["bread", 24]] + ([] if free else [["bolt", 22]]))
+		UiKit.fill(go, ["ตีเลย  %d" % cost.x if paid else "อาหารไม่พอ  %d/%d" % [game.stock.x, cost.x], ["bread", 24]] + ([] if free else [["candle", 22]]))
 		go.disabled = not paid
 		UiKit.set_gold(go, good and paid)
 
@@ -810,16 +820,16 @@ func journal(n: int, from: Callable) -> void:
 	var next := UiKit.button(buttons, "ถัดไป", journal.bind(n + 1, from), Vector2(140, 44))
 	next.disabled = n == Journal.PAGES.size() - 1
 
-## ล้มบอสด่าน 1–4: เล่าเรื่องต่อก่อนขึ้นหน้าสรุป
+## ล้มบอสแล้ว: เล่าเรื่องต่อก่อนขึ้นหน้าสรุป ด่านสุดท้ายไปเลือกตอนจบ
 func victory() -> void:
 	in_run = false
 	_collect()
-	_story("w%d" % game.stage, finished)
-
-func ending() -> void:
-	in_run = false
-	_collect()
-	_film("fall", _story.bind("end", _choose_fate))
+	var tale := _story.bind("w%d" % game.stage, finished if game.stage < Game.LAST_STAGE else _story.bind("end", _choose_fate))
+	if game.board.boss:
+		Sound.play("win")
+		_film("fall", tale)
+	else:
+		tale.call()
 
 func _choose_fate() -> void:
 	var v := _open(true, Callable())

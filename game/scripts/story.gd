@@ -98,8 +98,31 @@ const TALES := {
 		["black_knight", "อัศวินดำ", "ดาบของข้ายังเป็นของท่าน\nข้าจะส่งคนที่เหลือไปกับท่าน"],
 		["cursed", "อัศวินต้องสาป", "สัญญากับมังกรยังไม่จบ\nรังของมันอยู่หลังหมอกผืนสุดท้าย"],
 	],
+	"w5": [
+		["dragon", "มังกร", "เจ้าหนูถือตะเกียง...\nเจ้าคิดว่าข้าเป็นคนสร้างหมอกหรือ"],
+		["dragon", "มังกร", "ข้านอนขวางประตูน้ำแข็งมาพันปี\nไฟของข้าคือสิ่งเดียวที่มันกลัว"],
+		["girl", "เจ้าหญิง", "ลมหนาวพัดออกมาจากหลังถ้ำ\nหมอก... ไหลมาจากตรงนั้นเอง"],
+	],
+	"w5a": [
+		["dragon", "มังกร", "เอาไฟดวงสุดท้ายของข้าไป\nมันไล่ความหนาวได้ไกลกว่าไฟใด ๆ"],
+		["knight", "อัศวินเฝ้าตะเกียง", "ข้านึกว่ามันเป็นศัตรูมาตลอด\nที่จริงมันก็เฝ้าไฟ เหมือนกับเรา"],
+	],
+	"w5b": [
+		["dwarf", "ช่างตีเหล็กคนแคระ", "เกล็ดมังกร! โล่ดีกว่านี้ไม่มีอีกแล้ว\nแต่ถ้ำนี่หนาวขึ้นทุกทีเลยนะ"],
+		["knight", "อัศวินเฝ้าตะเกียง", "ไม่มีมังกรขวางแล้ว ประตูกำลังเปิด\nเราต้องไปปิดมันด้วยมือเราเอง"],
+	],
+	"t6": [
+		["knight", "อัศวินเฝ้าตะเกียง", "หลังรังมังกรยังมีอีกแผ่นดินหนึ่ง\nหนาวจนรอยเท้าศัตรูเป็นน้ำแข็ง"],
+		["witch", "แม่มดน้ำแข็ง", "กลับไปซะ เจ้าพวกตัวอุ่น\nราชาของเรากำลังจะตื่น"],
+		["dwarf", "ช่างตีเหล็กคนแคระ", "ก่อกองไฟสิ! น้ำแข็งละลายเมื่อไร\nเราก็อ่านรอยเท้าได้เหมือนเดิม"],
+		["girl", "เจ้าหญิง", "เสียงหลังประตูนั้นเรียกชื่อข้า\nมันรู้จักข้ามานานแล้ว"],
+	],
+	"w6": [
+		["frost_king", "ราชาน้ำแข็ง", "หมอกคือลมหายใจของข้า\nมังกรขโมยมันไปให้เด็กคนนั้น"],
+		["knight", "อัศวินเฝ้าตะเกียง", "นางมีชีวิตอยู่ได้เพราะหมอกนี้\nแต่แผ่นดินก็มืดเพราะมันเหมือนกัน"],
+	],
 	"end": [
-		["girl", "เจ้าหญิง", "มังกรล้มแล้ว...\nแต่ถ้าหมอกหายไป ข้าก็จะหายไปด้วย"],
+		["girl", "เจ้าหญิง", "ประตูปิดแล้ว...\nแต่ถ้าหมอกหายไป ข้าก็จะหายไปด้วย"],
 		["girl", "เจ้าหญิง", "ท่านเลือกเถอะ\nข้าเชื่อใจท่าน"],
 	],
 	"free": [["girl", "เจ้าหญิง", "ขอบคุณนะ ท่านอัศวิน\nแสงเช้าอุ่นจัง"]],
@@ -120,20 +143,21 @@ const CHOICES := {
 	"w2": ["ให้เขาได้พัก", "เอาเกราะไปหลอม"],
 	"w3": ["ให้เริ่มต้นใหม่", "ยึดของที่ปล้นมา"],
 	"w4": ["บอกว่าหน้าที่จบแล้ว", "ขอให้สู้อีกครั้ง"],
+	"w5": ["รับไฟดวงสุดท้ายไว้", "แล่เกล็ดมาทำโล่"],
 }
 const SPARE_NEED := 3   # ไว้ชีวิตบอสเท่านี้ ตอนจบ "แบ่งหมอก" จึงเปิด
 # สีหน้าและท่าของบางบรรทัด (ฉาก_บรรทัด) บรรทัดที่ไม่มีในนี้ใช้รูปปกติของคนพูด
 const FACES := {"t1_1": "knight_bow", "t1_3": "refugee_fear", "t1_4": "knight_raise", "l1_0": "refugee_fear", "l2_0": "refugee_glad", "l3_0": "refugee_fear",
-	"t3_0": "refugee_fear", "t4_2": "girl_shock", "t5_0": "girl_sad", "t5_1": "knight_raise", "t5_2": "girl_firm",
+	"t3_0": "refugee_fear", "t4_2": "girl_shock", "t5_0": "girl_sad", "t5_1": "knight_raise", "t5_2": "girl_firm", "t6_0": "knight_raise", "t6_3": "girl_shock", "w5_2": "girl_shock", "w5a_1": "knight_bow", "w6_1": "knight_bow",
 	"w1a_1": "knight_raise", "w1b_0": "refugee_glad", "w2_1": "girl_sad", "w2b_1": "girl_firm", "w3a_1": "girl_shock", "w3b_1": "girl_sad", "w4_1": "girl_sad",
 	"end_0": "girl_sad", "end_1": "girl_firm", "free_0": "girl_smile", "keep_0": "girl_smile", "share_0": "knight_raise", "share_1": "girl_smile",
 	"dawn_0": "knight_raise", "dawn_1": "girl_smile"}
 # ตะเกียงอยู่ตรงไหนของรูปอัศวิน
 const LAMPS := {"knight": Vector2(0.24, 0.64), "knight_raise": Vector2(0.25, 0.57), "knight_bow": Vector2(0.28, 0.85)}
 # ภาพฉากหลัง (w1a ใช้ของ w1) ทุกฉากต้องมี
-const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "t5": "lair", "w1": "camp", "w2": "camp", "w3": "village", "w4": "castle", "end": "lair", "free": "dawn", "keep": "camp", "share": "dawn", "dawn": "dawn"}
+const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "t5": "lair", "w1": "camp", "w2": "camp", "w3": "village", "w4": "castle", "w5": "lair", "t6": "ice", "w6": "ice", "end": "ice", "free": "dawn", "keep": "camp", "share": "dawn", "dawn": "dawn"}
 # ของลอยและเสียงบรรยากาศตามภาพฉากหลัง
-const AIR := {"city": ["ember", "fire"], "camp": ["firefly", "wind"], "village": ["leaf", "wind"], "castle": ["wisp", "wind"], "lair": ["ember", "fire"], "dawn": ["light", "wind"]}
+const AIR := {"city": ["ember", "fire"], "camp": ["firefly", "wind"], "village": ["leaf", "wind"], "castle": ["wisp", "wind"], "lair": ["ember", "fire"], "ice": ["snow", "wind"], "dawn": ["light", "wind"]}
 const FLOOR := 0.84            # เส้นที่ตัวละครยืน วัดจากบนลงล่างของภาพฉาก
 const DRAGON := ["t1", "t5"]   # ฉากที่มีเงามังกรบินอยู่ข้างหลัง
 const IN_LESSON := ["l1", "l2", "l3"]   # ฉากคั่นในบทสอน มีปุ่มให้เลิกเรียนได้
@@ -171,7 +195,7 @@ static func verdict(stage: int) -> int:
 
 ## รูปของบอสที่เคยไว้ชีวิต
 static func spared() -> Array:
-	return range(1, Game.LAST_STAGE).filter(func(n: int): return verdict(n) == 0).map(func(n: int): return Game.BOSSES[n].picture)
+	return range(1, Game.DRAGON_STAGE).filter(func(n: int): return verdict(n) == 0).map(func(n: int): return Game.BOSSES[n].picture)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -241,7 +265,7 @@ func _ready() -> void:
 	leave.offset_right = -12
 	leave.offset_top = 10
 	leave.offset_bottom = 52
-	if scene.begins_with("t"):   # t1 ถึง t5
+	if scene.begins_with("t"):   # t1 ถึง t6
 		_title(int(scene.substr(1)))
 	_say(0)
 

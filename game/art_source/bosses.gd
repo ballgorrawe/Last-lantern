@@ -68,6 +68,14 @@ static func amber(pic: Image, lamp: Vector2, reach: float) -> void:
 			if c.a > 0.0 and (c.a < 0.97 or Vector2(x, y).distance_to(lamp) < reach * 0.6) and c.r - c.g > 0.15 and c.b > c.g - 0.06:
 				pic.set_pixel(x, y, Color(1.0, 0.66, 0.26, minf(c.a, 0.6 * maxf(0.0, 1.0 - Vector2(x, y).distance_to(lamp) / reach))))
 
+## ขอบที่ติดชมพูจากพื้นหลัง: ของเย็นย้อมกลับเป็นฟ้า ของร้อนย้อมเป็นส้ม
+static func unpink(pic: Image, warm := false) -> void:
+	for y in pic.get_height():
+		for x in pic.get_width():
+			var c := pic.get_pixel(x, y)
+			if c.a > 0.0 and minf(c.r, c.b) - c.g > 0.02:
+				pic.set_pixel(x, y, Color(c.r, maxf(c.g, c.r * 0.6), c.g * 0.5, c.a) if warm else Color(c.g, c.g, maxf(c.g, minf(c.b, c.g + 0.15)), c.a))
+
 ## สีชมพูจัดคือพื้นหลัง ม่วงของเปลวไฟกับผ้าคลุมน้ำเงินมากกว่าแดงชัดเจน จึงเก็บไว้
 static func cut(pic: Image) -> void:
 	for y in pic.get_height():
