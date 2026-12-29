@@ -310,7 +310,7 @@ func raid_night(line: String) -> void:
 	var held: bool = report.lost == 0
 	var through: bool = report.raid > report.soldiers
 	_battle_page("มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "มอนทุก %d ตัวล้มทหาร 1 คน ทหารที่เกินมอนช่วยเพื่อนได้" % Game.KILLS_PER,
-		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนทะลวงค่าย! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
+		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนทะลวงเข้าเมือง! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
 		held, finished if game.over() else day_end.bind(line))
 	Sound.speak("raid", 0.7)
 

@@ -20,7 +20,7 @@ const LESSON := [
 	["tap", "mill_plot", "วางบนป่า ได้ไม้ทุกวัน"],
 	["press", "lantern", "ไม่แน่ใจ? ใช้ตะเกียง"],
 	["tap", "dark", "ส่องตรงนี้"],
-	["look", "raid_day", "ดูตรงนี้ว่าใครจะโดนตี อีก %d คืน มอน %d ตัวบุกค่าย"],
+	["look", "raid_day", "ดูตรงนี้ อีก %d คืน มอน %d ตัวจะโจมตีเมือง"],
 	["press", "shop", "ทหารก็จ้างที่ร้าน"],
 	["press", "hire", "จ้างทหารไว้สู้ ถ้าหมดคือแพ้"],
 	["look", "goal", "ปราบรังให้หมด คือชนะ!"],
@@ -128,15 +128,16 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		return "แตะช่องธงเพื่อบุก ถ้าไม่มีรังจริงจะเสียทหาร 1"
 	if lantern_mode:
 		return "แตะช่องที่อยากส่อง จะเห็นรังรอบช่องนั้น 3×3"
-	if game.days_to_raid() <= 2 and game.raid_loss() > 0:
-		if game.army() >= game.beds():
-			return "มอนใกล้บุก ที่พักเต็มแล้ว สร้างค่ายทหารเพิ่ม!"
-		return "มอนใกล้บุกค่าย!\nจ้างเพิ่ม %d คน จะไม่เสียใคร" % (game.safe_army() - game.army())
-	if game.board.cells.any(func(c: CellData): return c.damaged):
-		return "ตึกพังไม่ทำงาน แตะตึก\nที่ไฟไหม้เพื่อซ่อม ใช้ไม้ %d" % Game.REPAIR_COST.y
+	# กล่องเตือนบอกจำนวนไปแล้ว ตรงนี้บอกแค่ว่าต้องทำอะไร
 	var danger := game.threats()
 	if danger and danger[0].nights == 0:
-		return "คืนนี้มอนจะตีตึก!\nปราบรังข้างตึกนั้นก่อน"
+		return "ปราบรังข้างตึกกรอบแดง\nก่อนกดจบวัน"
+	if game.days_to_raid() <= 2 and game.raid_loss() > 0:
+		if game.army() >= game.beds():
+			return "ที่พักทหารเต็มแล้ว สร้างค่ายทหารเพิ่ม!"
+		return "จ้างทหารได้ที่ร้านค้า\nรีบเตรียมไว้ก่อนมอนมา"
+	if game.board.cells.any(func(c: CellData): return c.damaged):
+		return "ตึกพังไม่ทำงาน แตะตึก\nที่ไฟไหม้เพื่อซ่อม ใช้ไม้ %d" % Game.REPAIR_COST.y
 	if game.count(FARM) == 0:
 		return "เปิดร้านค้าสิ ฟาร์มหลังแรกฟรี ได้อาหารทุกวัน"
 	if game.can_scavenge() and game.stock.x == 0:

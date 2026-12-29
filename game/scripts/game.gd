@@ -252,18 +252,33 @@ func will_sally(p: Vector2i) -> bool:
 	var grown := board.at(p).monsters + int(day % GROW_EVERY == 0)
 	return days_to_raid() != 0 and grown >= NEST_FULL and _nests_beside_buildings().has(p)
 
-## ตึกที่จะโดนตี เรียงจากใกล้สุด: [{cell, kind, nights, monsters}] nights 0 = คืนนี้
+## การโจมตีเมืองครั้งถัดไป: อีกกี่คืน มอนกี่ตัว และตึกที่จะโดน (ว่าง = บุกใหญ่ ทหารต้องรับ) nights 0 = คืนนี้
+func next_attack() -> Dictionary:
+	var out := {"nights": days_to_raid(), "monsters": raid_force(), "cells": []}
+	var list := threats()
+	if list.is_empty() or list[0].nights >= out.nights:
+		return out
+	var nests := {}   # รังเดียวตีหลายตึกได้ นับมอนครั้งเดียว
+	out.nights = list[0].nights
+	for t in list:
+		if t.nights == out.nights:
+			out.cells.append(t.cell)
+			nests.merge(t.nests)
+	out.monsters = nests.size() * NEST_FULL
+	return out
+
+## ตึกที่จะโดนตี เรียงจากใกล้สุด: [{cell, nights, nests}]
 func threats() -> Array:
 	var out := []
 	for c in board.cells:
 		if c.building != CellData.Building.NONE and not c.part() and not c.damaged:
 			var next := _next_attack(c.front)
 			if next:
-				out.append({"cell": c.front, "kind": c.building, "nights": next[0], "monsters": next[1]})
+				out.append({"cell": c.front, "nights": next[0], "nests": next[1]})
 	out.sort_custom(func(a: Dictionary, b: Dictionary): return a.nights < b.nights)
 	return out
 
-## เดินวันไปข้างหน้าด้วยกติกาเดียวกับ _finish_day คืน [อีกกี่คืน, มอนกี่ตัว] หรือว่าง
+## เดินวันไปข้างหน้าด้วยกติกาเดียวกับ _finish_day คืน [อีกกี่คืน, รังที่จะออกมา] หรือว่าง
 func _next_attack(front: Vector2i) -> Array:
 	var nests := {}
 	for q in board.neighbors(front) + [front]:
@@ -273,15 +288,15 @@ func _next_attack(front: Vector2i) -> Array:
 					nests[n] = board.at(n).monsters
 	for night in LOOKAHEAD:
 		var date := day + night
-		var coming := 0
+		var coming := {}
 		for n in nests:
 			if date % RAID_EVERY == 0:
 				nests[n] = mini(nests[n], 1)
 				continue
 			nests[n] = mini(nests[n] + int(date % GROW_EVERY == 0), NEST_FULL)
 			if nests[n] >= NEST_FULL:
-				coming += nests[n]
-		if coming > 0:
+				coming[n] = true
+		if coming:
 			return [night, coming]
 	return []
 

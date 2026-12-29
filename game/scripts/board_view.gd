@@ -23,7 +23,7 @@ var reveal := {}   # ช่อง -> เวลาที่เหลือขอ�
 
 var pop := {}      # ช่อง -> เวลาที่เหลือของตึกที่กำลังเด้งขึ้น
 var floats: Array[Dictionary] = []   # ข้อความที่ลอยขึ้นจากช่อง
-var threats := {}                     # ตึกที่จะโดนตี: ช่อง -> [อีกกี่คืน, มอนกี่ตัว]
+var threats: Array = []   # ตึกที่จะโดนโจมตีครั้งถัดไป
 var warn: Array[Vector2i] = []       # รังที่คืนนี้จะออกมาตีตึก
 var target := Vector2i(-1, -1)       # ช่องที่บทสอนชี้
 var hover := Vector2i(-1, -1)
@@ -134,6 +134,10 @@ func _draw() -> void:
 			var p := Vector2i(x, s - x)
 			if board.inside(p):
 				_draw_cell(p)
+	for p in Board.SIZE * Board.SIZE:
+		var q := Vector2i(p % Board.SIZE, p / Board.SIZE)
+		if board.at(q).building != CellData.Building.NONE and threats.has(board.at(q).front):
+			_outline(q, Color(1.0, 0.25, 0.15, 0.55 + 0.45 * sin(clock * 5.0)), 4.0)
 	# ป้ายต้องวาดหลังช่องทั้งหมด ไม่งั้นช่องข้าง ๆ ทับ
 	for y in Board.SIZE:
 		for x in Board.SIZE:
@@ -190,11 +194,7 @@ func _draw_mark(p: Vector2i) -> void:
 			_text(str(c.number), top_of(p), 21, color)
 	if c.damaged and not c.part():
 		_sprite("fire", top_of(p) + Vector2(sin(clock * 9.0), 0), 40, -4)
-		_tag(top_of(p) + Vector2(0, -20), "พัง! ซ่อม %d{logs}" % Game.REPAIR_COST.y, Color("5a3a18"))
-	elif threats.has(p) and threats[p][0] <= 2:   # ไกลกว่านี้ดูในกล่องเตือนภัย
-		var t: Array = threats[p]
-		_tag(top_of(p) + Vector2(0, -24), "{goblin}%d %s" % [t[1], "คืนนี้!" if t[0] == 0 else "อีก %d คืน" % t[0]],
-			Color("a3231a").lerp(Color("e04a30"), 0.5 + 0.5 * sin(clock * 6.0)) if t[0] == 0 else Color("7a4a14"))
+		_tag(top_of(p) + Vector2(0, -20), "ซ่อม %d{logs}" % Game.REPAIR_COST.y, Color("5a3a18"))
 	if c.opened or not c.scouted or board.lost:
 		return
 	if c.nest:

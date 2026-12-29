@@ -667,7 +667,7 @@ func _show_lesson() -> void:
 			_place_board()
 	var words: String = lesson[2]
 	if lesson[1] == "raid_day":
-		words = words % [game.days_to_raid(), game.raid_force()]
+		words = words % [game.next_attack().nights, game.next_attack().monsters]
 	spotlight.point_at(_lesson_rect(lesson[1]), words,
 		"%d/%d" % [guide.at + 1, Guide.LESSON.size()], lesson[0] == "look")
 
@@ -698,32 +698,30 @@ func _cell_rect(p: Vector2i) -> Rect2:
 	var from := view.to_global(top - Vector2(BoardView.HALF_W, 24))   # เผื่อธงที่สูงกว่าช่อง
 	return Rect2(from, view.to_global(top + Vector2(BoardView.HALF_W, BoardView.HALF_H * 2)) - from)
 
-## กล่องเตือนภัย: ค่ายกับตึกสองหลังที่จะโดนก่อน เรียงตามคืน
+## กล่องเตือนภัย บอกแค่การโจมตีครั้งถัดไป ตึกที่จะโดนมีกรอบแดงบนแมป
 func _show_danger() -> void:
 	for old in danger_rows.get_children():
 		danger_rows.remove_child(old)
 		old.queue_free()
-	UiKit.label(danger_rows, 14, "ใครจะโดนตี", Color("7a2a14"))
-	var list := [{"picture": "tent", "name": "ค่าย", "nights": game.days_to_raid(), "monsters": game.raid_force()}]
-	view.threats.clear()
-	for t in game.threats():
-		view.threats[t.cell] = [t.nights, t.monsters]
-		if list.size() < 3:
-			list.append({"picture": Shop.id_of(t.kind), "name": "", "nights": t.nights, "monsters": t.monsters})
-	list.sort_custom(func(a: Dictionary, b: Dictionary): return a.nights < b.nights)
-	for t in list:
-		var when: String = "คืนนี้!" if t.nights == 0 else "อีก %d คืน" % t.nights
-		UiKit.picture_row(danger_rows, [[t.picture, 25], t.name, ["goblin", 23], "%d ตัว " % t.monsters, when], 15,
-			Color("b02a1a") if t.nights == 0 else UiKit.INK).alignment = BoxContainer.ALIGNMENT_BEGIN
-	UiKit.label(danger_rows, 13, "จะเสียทหาร %d จ้างเพิ่ม %d" % [game.raid_loss(), game.safe_army() - game.army()] if game.raid_loss() > 0 else "ทหารพอ ไม่เสียใคร",
-		Color("b02a1a") if game.raid_loss() > 0 else Color("2f6b1f"))
-	_place(danger, Rect2(8, 48, 204, 58 + 25 * list.size()))
+	var next := game.next_attack()
+	view.threats = next.cells
+	var red := Color("b02a1a")
+	UiKit.label(danger_rows, 15, "เมืองจะถูกโจมตี", Color("7a2a14"))
+	UiKit.picture_row(danger_rows, ["คืนนี้!" if next.nights == 0 else "อีก %d คืน" % next.nights, ["goblin", 26], "%d ตัว" % next.monsters], 18,
+		red if next.nights == 0 else UiKit.INK).alignment = BoxContainer.ALIGNMENT_BEGIN
+	if next.cells:
+		UiKit.label(danger_rows, 13, "ตึกกรอบแดงจะโดน", red)
+	elif game.raid_loss() > 0:
+		UiKit.label(danger_rows, 13, "จ้างทหารเพิ่มอีก %d คน" % (game.safe_army() - game.army()), red)
+	else:
+		UiKit.label(danger_rows, 13, "ทหารพอแล้ว", Color("2f6b1f"))
+	_place(danger, Rect2(8, 48, 184, 92))
 	danger.visible = not game.over()
 
 ## แตะกล่องเตือนภัย แมปเลื่อนไปตึกที่จะโดนก่อน
 func _look_at_danger(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and not guide.teaching() and view.threats:
-		focus = _center_of(view.threats.keys()[0])
+		focus = _center_of(view.threats[0])
 		_place_board()
 
 func _set_stock(l: Label, text: String) -> void:

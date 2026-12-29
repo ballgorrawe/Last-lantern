@@ -195,6 +195,7 @@ func _forecast() -> void:
 			g.soldiers = 99
 			if g.days_to_raid() == Game.RAID_EVERY - 1:
 				coming = g.raid_force()
+			var next := g.next_attack()
 			var tonight := g.threats().filter(func(t: Dictionary): return t.nights == 0)
 			for t in tonight:
 				hits += 1
@@ -203,6 +204,7 @@ func _forecast() -> void:
 			for t in g.threats():
 				seen[t.cell] = t.nights
 			g.end_day()
+			check(next.nights > 0 or (next.monsters == coming and tonight.is_empty() if next.cells.is_empty() else next.cells.size() == tonight.size() and next.monsters % 3 == 0), "one warning covers the night")
 			check(g.report.raid in [-1, coming], "the raid is as big as the first warning")
 			check(g.report.broken.size() == tonight.size() and tonight.all(func(t: Dictionary): return g.board.at(t.cell).damaged), "forecast matches the night")
 			for t in tonight:
