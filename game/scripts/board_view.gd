@@ -35,6 +35,7 @@ var clock := 0.0
 var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
 var clash_kind := CellData.Nest.GOBLIN
 var troop: Array[String] = []   # คนที่เดินไปตี
+var fallen := 0                 # กี่คนในภาพที่ล้ม
 var beaten := true              # รังแตกไหม ไม่แตกคือถอยกลับ
 var fire := Vector2i(-1, -1)         # กลางพื้นที่ที่มังกรจะพ่นไฟ
 var boss_text := ""
@@ -57,7 +58,9 @@ func _ready() -> void:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
 	tex["glow"] = load("res://assets/tiles/glow.png")
-	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon"]:
+	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon", "soldier_walk0", "soldier_walk1", "dwarf_walk0", "dwarf_walk1", "dwarf_attack",
+			"soldier_hit", "dwarf_hit", "goblin_hit", "goblin_attack", "skeleton_attack", "bandit_attack", "cursed_attack",
+			"goblin_walk0", "goblin_walk1", "skeleton_walk0", "skeleton_walk1"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage", "storehouse"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
@@ -100,10 +103,11 @@ func pop_building(p: Vector2i) -> void:
 	pop[p] = POP
 
 ## กองทัพเดินจากค่ายไปถึงรัง แล้วฟันมอนสเตอร์กระเด็น หรือถอยกลับถ้าสู้ไม่ไหว หมอกจางหลังไปถึง
-func march(p: Vector2i, kind: int, party: Vector2i, won: bool) -> void:
+func march(p: Vector2i, kind: int, party: Vector2i, won: bool, lost: int) -> void:
 	clash[p] = MARCH + CLASH
 	clash_kind = kind
 	beaten = won
+	fallen = lost
 	troop.clear()
 	for i in mini(6, party.x + party.y):
 		troop.append("dwarf" if i < party.y else "soldier")
@@ -207,24 +211,33 @@ func _draw_march(p: Vector2i) -> void:
 			_walker(troop[i], from.lerp(to + Vector2(-34 if from.x <= to.x else 34, 0), k) + Vector2(i % 3 * 9 - 9, i / 3 * 9), k, i, from.x > to.x)
 		return
 	var t := 1.0 - left / CLASH
-	var fade := minf(1.0, left * 4)
 	var side := -1.0 if from.x <= to.x else 1.0
 	if beaten:
 		var fly := clampf((t - 0.15) / 0.75, 0.0, 1.0)
-		_sprite(foe, to + Vector2(-side * (12 + 70 * fly), -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
-	else:
-		_sprite(foe, to + Vector2(side * 14 * sin(minf(1.0, t * 3) * PI), 0), 50)
+		_flip(foe + "_hit" if fly > 0.0 and tex.has(foe + "_hit") else foe, to + Vector2(-side * (12 + 70 * fly), -80 * sin(fly * PI * 0.8)), 50, side > 0, Color(1, 1, 1, 1.0 - fly))
+	else:   # ฟันสวน แล้วเดินไล่ตาม
+		var chase := clampf((t - 0.45) / 0.55, 0.0, 1.0)
+		var pose := foe + "_attack" if t < 0.45 else foe + "_walk%d" % (int(clock * 8.0) % 2)
+		_flip(pose if tex.has(pose) else foe, to + Vector2(side * (14 * sin(minf(1.0, t * 3) * PI) + 26 * chase), 0), 50, side > 0)
 	for i in troop.size():
+		var fade := minf(1.0, left * 4)
 		var lunge := sin(clampf(t * 3.0 - i * 0.15, 0.0, 1.0) * PI) * 16
 		var back := 0.0 if beaten else clampf((t - 0.4) / 0.6, 0.0, 1.0) * 60
 		var spot := to + Vector2(side * (34 - lunge + back) + i % 3 * 9 - 9, i / 3 * 9)
-		_flip(troop[i] if troop[i] == "dwarf" or lunge <= 2.0 else "soldier_attack", spot, 44, side > 0, Color(1, 1, 1, fade))
+		var pose := troop[i] + "_attack" if lunge > 2.0 else troop[i]
+		if i < fallen and t > 0.35:   # คนที่ล้มไม่ได้ถอยกลับไปด้วย
+			pose = troop[i] + "_hit"
+			spot = to + Vector2(side * 40 + i % 3 * 9 - 9, i / 3 * 9 + 4)
+			fade = 1.0 - (t - 0.35) / 0.65
+		elif back > 0.0:
+			pose = "%s_walk%d" % [troop[i], int(clock * 8.0 + i) % 2]
+		_flip(pose, spot, 44, side > 0 != (back > 0.0), Color(1, 1, 1, fade))
 	if t > 0.1 and t < 0.4:
 		draw_arc(to + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - (t - 0.1) * 3.3), 6.0)
 
 ## คนเดินเด้งตามจังหวะก้าว
 func _walker(name: String, at: Vector2, k: float, i: int, left: bool) -> void:
-	_flip(name, at - Vector2(0, absf(sin(clock * 11.0 + i)) * 4 if k > 0.0 and k < 1.0 else 0.0), 40, left)
+	_flip("%s_walk%d" % [name, int(clock * 8.0 + i) % 2] if k > 0.0 and k < 1.0 else name, at - Vector2(0, absf(sin(clock * 11.0 + i)) * 2 if k > 0.0 and k < 1.0 else 0.0), 40, left)
 
 func _flip(name: String, top: Vector2, size: float, left: bool, color := Color.WHITE) -> void:
 	draw_set_transform(Vector2(top.x, 0), 0.0, Vector2(-1 if left else 1, 1))

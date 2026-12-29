@@ -494,7 +494,7 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	_taught()
 	var marched := was_raid and (game.repelled or game.board.nests_left() < nests)
 	if marched:
-		view.march(p, kind, party if party != Vector2i.ZERO else Vector2i(2, 0), not game.repelled)
+		view.march(p, kind, party if party != Vector2i.ZERO else Vector2i(2, 0), not game.repelled, game.fell)
 		get_tree().create_timer(BoardView.MARCH).timeout.connect(func():
 			Sound.play("sword")
 			if game.fell:

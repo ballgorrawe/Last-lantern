@@ -1,27 +1,45 @@
 extends SceneTree
-## ตัดบอสจาก bosses.jpeg กับรังและชาวเมืองจาก nests.jpeg ลบพื้นชมพู ย่อลงผืน 256 ยืนชิดล่าง
-## รันในโฟลเดอร์เกม: godot --headless -s art_source/bosses.gd
+## ตัดบอส รัง ชาวเมือง ท่าทาง ท่าเดิน และรูปการ์ด ลบพื้นชมพู ย่อลงผืน 256 ยืนชิดล่าง
+## รันในโฟลเดอร์เกม: godot --headless -s art_source/bosses.gd -- poses walk cards (ไม่ใส่ชื่อแผ่น = ทุกแผ่น)
 const SHEETS := {
 	"bosses": ["characters/goblin_king", "characters/skeleton_general", "characters/bandit_chief", "characters/black_knight",
 		"characters/goblin_king_attack", "characters/skeleton_general_attack", "characters/bandit_chief_attack", "characters/black_knight_attack"],
 	"nests": ["buildings/nest_goblin", "buildings/nest_skeleton", "buildings/nest_bandit", "buildings/nest_cursed",
 		"buildings/lair", "characters/farmer", "characters/lumberjack", "characters/guard"],
+	"poses": ["characters/dwarf_attack", "characters/skeleton_attack", "characters/bandit_attack", "characters/cursed_attack",
+		"characters/dwarf_hit", "characters/soldier_hit", "characters/goblin_hit", "characters/dragon_fire"],
+	"walk": ["characters/soldier_walk0", "characters/dwarf_walk0", "characters/goblin_walk0", "characters/skeleton_walk0",
+		"characters/soldier_walk1", "characters/dwarf_walk1", "characters/goblin_walk1", "characters/skeleton_walk1"],
+	"cards": ["icons/card_shield", "icons/card_spoils", "icons/card_levy", "icons/card_plow", "icons/card_axe", "icons/card_wall",
+		"icons/card_oil", "icons/card_holy", "icons/card_step"],
 }
 const SIDE := 256
+const SPILL := {"characters/dragon_fire": Vector2i(33, 0), "characters/goblin_hit": Vector2i(0, 33)}   # ไฟมังกรล้นไปช่องซ้าย: ขยายซ้าย, ตัดขวา
+# ขยายท่าใหม่ให้ตัวเท่ารูปยืนเดิม
+const GROW := {"soldier": 1.08, "dwarf": 1.25, "goblin": 1.28, "skeleton": 1.2, "bandit": 1.28, "cursed": 1.2}
 
 func _init() -> void:
+	var only := OS.get_cmdline_user_args()
 	for sheet_name in SHEETS:
+		if only and not sheet_name in only:
+			continue
 		var sheet := Image.load_from_file("res://art_source/%s.jpeg" % sheet_name)
 		sheet.convert(Image.FORMAT_RGBA8)
-		var w := sheet.get_width() / 4
-		var h := sheet.get_height() / 2
-		for i in 8:
-			var pic := sheet.get_region(Rect2i(i % 4 * w, i / 4 * h, w, h))
+		var count: int = SHEETS[sheet_name].size()
+		var across := 3 if count == 9 else 4
+		var w := sheet.get_width() / across
+		var h := sheet.get_height() * across / count
+		for i in count:
+			var more: Vector2i = SPILL.get(SHEETS[sheet_name][i], Vector2i.ZERO)
+			var pic := sheet.get_region(Rect2i(i % across * w - more.x, i / across * h, w + more.x - more.y, h))
 			_cut(pic)
 			var spot := pic.get_used_rect()
 			pic = pic.get_region(spot)
 			# ขนาดเดียวกันทั้งแผ่น ท่ายืนกับท่าฟันจึงตัวเท่ากัน
 			var zoom := (SIDE - 8.0) / maxi(w, h)
+			if sheet_name in ["poses", "walk"]:
+				zoom *= GROW.get(SHEETS[sheet_name][i].get_file().get_slice("_", 0), 1.0)
+			zoom = minf(zoom, (SIDE - 8.0) / maxi(pic.get_width(), pic.get_height()))
 			pic.resize(roundi(pic.get_width() * zoom), roundi(pic.get_height() * zoom), Image.INTERPOLATE_LANCZOS)
 			var out := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
 			out.blit_rect(pic, Rect2i(Vector2i.ZERO, pic.get_size()), Vector2i((SIDE - pic.get_width()) / 2, SIDE - 4 - pic.get_height()))

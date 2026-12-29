@@ -91,28 +91,35 @@ func _draw_soldier(i: int, shake: Vector2) -> void:
 	var felled_by := soldiers + i if i < monsters - soldiers else mini(i, monsters - 1)
 	var fallen := clock - _strike(felled_by) if i < lost else -1.0
 	var k := clampf(fallen / FALL, 0.0, 1.0)
-	var pose := "soldier_attack" if i < monsters and _lunge(i) > 0.0 else "soldier"
-	if i >= soldiers - dwarves:
-		pose = "dwarf"
-	_fighter(pose, at + Vector2(-26, 8) * k, -1.5 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
+	var pose := "dwarf" if i >= soldiers - dwarves else "soldier"
+	if k > 0.0:
+		pose += "_hit"
+	elif i < monsters and _lunge(i) > 0.0:
+		pose += "_attack"
+	_fighter(pose, at + Vector2(-26, 8) * k, -0.7 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
 
 func _draw_monster(i: int, shake: Vector2) -> void:
 	var run := clampf((clock - (i % 4) * 0.08) / RUN, 0.0, 1.0)
 	var at := _monster_home(i) + Vector2(420 * (1.0 - run), 0)
 	if run < 1.0:
-		at.y -= absf(sin(clock * 16.0 + i)) * 12
+		at.y -= absf(sin(clock * 16.0 + i)) * 5
 	if i < soldiers:
 		at = at.lerp(_meeting(i) + Vector2(24, 0), _lunge(i))
 		var k := clampf((clock - _strike(i)) / FALL, 0.0, 1.0)
 		if k < 1.0:
-			var pose := "goblin_attack" if run < 1.0 or _lunge(i) > 0.0 else "goblin"
-			_fighter(pose, at + Vector2(150 * k, -110 * sin(k * PI * 0.8)), 7.0 * k, Color(1, 1, 1, 1 - k), shake)
+			var pose := "goblin_hit" if k > 0.0 else _goblin(i, run, _lunge(i) > 0.0)
+			_fighter(pose, at + Vector2(150 * k, -110 * sin(k * PI * 0.8)), 1.6 * k, Color(1, 1, 1, 1 - k), shake)
 	else:
 		var go := clampf((clock - (_strike(i) - HIT)) / HIT, 0.0, 1.0)
 		at = at.lerp(_meeting(i) + Vector2(16, 0), go * go)
 		if go >= 1.0:
 			at.y -= absf(sin(clock * 9.0)) * 8
-		_fighter("goblin_attack" if run < 1.0 or go > 0.0 else "goblin", at, 0.0, Color.WHITE, shake)
+		_fighter(_goblin(i, run, go > 0.0), at, 0.0, Color.WHITE, shake)
+
+func _goblin(i: int, run: float, striking: bool) -> String:
+	if run < 1.0:
+		return "goblin_walk%d" % (int(clock * 8.0 + i) % 2)
+	return "goblin_attack" if striking else "goblin"
 
 ## 0 = อยู่ที่เดิม, 1 = ถึงจุดปะทะ แล้วถอยกลับ
 func _lunge(i: int) -> float:
@@ -124,7 +131,7 @@ func _lunge(i: int) -> float:
 func _fighter(picture: String, at: Vector2, turn: float, color: Color, shake: Vector2) -> void:
 	draw_set_transform(at + shake, turn)
 	# รูปชุดใหม่มีขอบว่างมากกว่า ขยายให้ตัวเท่ากัน โดยเท้าอยู่ที่เดิม
-	var size := FIGHTER if picture in ["goblin", "dwarf"] else FIGHTER * 1.3
+	var size := FIGHTER if picture != "goblin_attack" and (picture.begins_with("goblin") or picture.begins_with("dwarf")) else FIGHTER * 1.3
 	draw_texture_rect(UiKit.icon(picture), Rect2(-size / 2, FIGHTER / 2 - size, size, size), false, color)
 
 func _slash(at: Vector2, t: float) -> void:

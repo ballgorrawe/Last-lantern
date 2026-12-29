@@ -42,19 +42,22 @@ func _draw() -> void:
 	if angry and not flies:
 		at = at.lerp(Vector2(330, 100), sin(minf(1.0, after / 0.8) * PI))
 	draw_set_transform(at + shake, 0.35 * down)
-	draw_texture_rect(UiKit.icon(boss.picture + ("_attack" if angry and not flies else "")), Rect2(-DRAGON / 2, -DRAGON / 2, DRAGON, DRAGON), false, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.8))
+	var body := Rect2(-DRAGON / 2, -DRAGON / 2, DRAGON, DRAGON)
+	if angry and flies:   # รูปพ่นไฟตัวเล็กกว่าและเยื้องขวา ขยายให้ตัวทับรูปเดิม
+		body = Rect2(-DRAGON * 0.77, -DRAGON * 0.82, DRAGON * 1.32, DRAGON * 1.32)
+	draw_texture_rect(UiKit.icon(boss.picture + (("_fire" if flies else "_attack") if angry else "")), body, false, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.8))
 	var shown := mini(soldiers, 12)
 	for i in shown:
 		var home := _soldier_home(i)
 		var spot := home
-		var pose := "soldier"
+		var pose := "dwarf" if i >= soldiers - dwarves else "soldier"
+		var k := clampf((after - 0.5) / FALL, 0.0, 1.0) if i < lost else 0.0
 		if striking and int(t) % shown == i:
 			spot = home.lerp(LAIR - Vector2(80, 0), sin(fmod(t, 1.0) * PI))
-			pose = "soldier_attack"
-		var k := clampf((after - 0.5) / FALL, 0.0, 1.0) if i < lost else 0.0
-		if i >= soldiers - dwarves:
-			pose = "dwarf"
-		_fighter(pose, spot + Vector2(-26, 8) * k, -1.5 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
+			pose += "_attack"
+		elif k > 0.0:
+			pose += "_hit"
+		_fighter(pose, spot + Vector2(-26, 8) * k, -0.7 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
 	draw_set_transform(shake)
 	if striking and fmod(t, 1.0) > 0.4:
 		_slash(LAIR - Vector2(60, 0), fmod(t, 1.0))
