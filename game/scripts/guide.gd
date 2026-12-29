@@ -27,6 +27,7 @@ const FARM := CellData.Building.FARM
 const SAWMILL := CellData.Building.SAWMILL
 const MINE := CellData.Building.MINE
 const BARRACKS := CellData.Building.BARRACKS
+const MAGE := CellData.Building.MAGE
 const NIGHT_LINES := [
 	"คืนนี้หมอกเงียบผิดปกติ รีบขยายแสงไฟกันเถอะ",
 	"ได้กลิ่นขนมปังจากในค่าย ชาวบ้านเริ่มมีหวังแล้ว",
@@ -130,11 +131,19 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		return "ฟาร์มหลังแรกฟรี สร้างไว้ก่อนจะได้มีอาหารทุกวัน"
 	if game.can_scavenge() and game.stock.x == 0:
 		return "อาหารหมดแล้ว กดเก็บของป่าหรือจบวันเพื่อหาอาหาร"
-	if game.stage == 2:
+	if game.can_slay():
+		if game.power() >= game.dragon:
+			return "แรงเราพอแล้ว กดปุ่มมังกร จบเรื่องนี้กัน!"
+		return "ผนึกแตกครบ! มังกรแรง %d เราแรง %d เพิ่มทหารหรือหอ" % [game.dragon, game.power()]
+	if game.board.boss and game.days_to_fire() == 0:
+		return "คืนนี้มังกรพ่นไฟในเขตแดง! ที่ว่างจะมีหมอกกลับมา"
+	if game.stage >= 2:
 		if game.count(MINE) == 0:
 			return "สร้างเหมืองบนภูเขาข้างค่าย จะได้เหล็กทุกวัน"
 		if game.count(BARRACKS) == 0 and game.can_pay(Game.BUILD_COST[BARRACKS]):
 			return "ของพอสร้างค่ายทหารแล้ว ต้องมีที่ว่าง 2×2 ช่อง"
+		if game.stage >= 4 and game.count(MAGE) == 0 and game.count(BARRACKS) > 0 and game.can_pay(Game.BUILD_COST[MAGE]):
+			return "สร้างหอจอมเวท ไว้ล้างคำสาปอัศวินดำ"
 		if game.count(BARRACKS) > 0 and game.dwarves == 0:
 			return "ฝึกคนแคระไว้สักคน โครงกระดูกแพ้ค้อนเท่านั้น"
 	if game.board.cells.any(func(c: CellData): return c.scouted and not c.nest and not c.opened):

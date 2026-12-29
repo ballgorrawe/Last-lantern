@@ -1,0 +1,59 @@
+class_name Duel
+extends Battle
+## ฉากสู้มังกร: ทุกแรงของเราคือการฟันหนึ่งครั้ง ถ้ามังกรยังเหลือแรง มันพ่นไฟใส่แถวทหาร
+
+const START := 0.6
+const BLOW := 0.28
+const AFTER := 1.6
+const LAIR := Vector2(590, 100)
+const DRAGON := 230.0
+
+var before := 0
+var power := 0
+
+func _init(report: Dictionary) -> void:
+	super(report)
+	before = report.before
+	power = report.power
+
+func _length() -> float:
+	return _blows_end() + AFTER
+
+func _blows_end() -> float:
+	return START + power * BLOW
+
+func _draw() -> void:
+	var t := (clock - START) / BLOW
+	var hp := maxi(0, before - clampi(floori(t + 0.5), 0, power))
+	var after := maxf(0.0, clock - _blows_end())
+	var striking := t > 0.0 and t < power and hp > 0
+	var shake := Vector2(randf_range(-3, 3), randf_range(-3, 3)) if striking and fmod(t, 1.0) > 0.5 else Vector2.ZERO
+	draw_set_transform(shake)
+	draw_texture_rect(UiKit.icon("tent"), Rect2(0, 56, 120, 120), false)
+	var down := clampf(after / AFTER, 0.0, 1.0) if hp == 0 else 0.0
+	var at := LAIR + Vector2(0, 5 * sin(clock * 3.0) * (1.0 - down) + 50 * down)
+	draw_set_transform(at + shake, 0.35 * down)
+	draw_texture_rect(UiKit.icon("dragon"), Rect2(-DRAGON / 2, -DRAGON / 2, DRAGON, DRAGON), false, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.8))
+	var shown := mini(soldiers, 12)
+	for i in shown:
+		var home := _soldier_home(i)
+		var spot := home
+		var pose := "soldier"
+		if striking and int(t) % shown == i:
+			spot = home.lerp(LAIR - Vector2(80, 0), sin(fmod(t, 1.0) * PI))
+			pose = "soldier_attack"
+		var k := clampf((after - 0.5) / FALL, 0.0, 1.0) if i < lost else 0.0
+		if i >= soldiers - dwarves:
+			pose = "dwarf"
+		_fighter(pose, spot + Vector2(-26, 8) * k, -1.5 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
+	draw_set_transform(shake)
+	if striking and fmod(t, 1.0) > 0.4:
+		_slash(LAIR - Vector2(60, 0), fmod(t, 1.0))
+	if hp > 0 and after > 0.0 and after < 1.1:
+		for i in 6:
+			var size := 40.0 + i * 11
+			var spot := (LAIR + Vector2(-90, -20)).lerp(Vector2(250, 110), minf(1.0, after * 2.5) * (i + 1) / 6.0)
+			draw_texture_rect(UiKit.icon("fire"), Rect2(spot - Vector2(size, size) / 2, Vector2(size, size)), false, Color(1, 1, 1, 1.1 - after))
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(468, -6, 244, 14), Color("2a1b10"))
+	draw_rect(Rect2(470, -4, 240.0 * hp / Game.DRAGON_HP, 10), Color("d8452e"))

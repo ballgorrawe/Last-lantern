@@ -25,13 +25,30 @@ const HELP := [
 	[["helmet", 36], ">", ["goblin", 38]], "ทหารกันวันบุก",
 ]
 
-# เปิดด่าน 2: บอกของใหม่สี่อย่าง
-const TOWN := [
+# เปิดด่าน 2 ขึ้นไป: เนื้อเรื่องหนึ่งบรรทัด กับของใหม่สี่อย่าง
+const STORY := ["", "", "ช่างตีเหล็กคนแคระขอเข้าร่วมกับเรา", "หมู่บ้านข้างหน้าถูกโจรยึดไว้",
+	"พระราชาเคยทำสัญญากับมังกร เพื่อชุบชีวิตเจ้าหญิง", "ยกทัพบุกรังมังกร จบเรื่องนี้ด้วยมือเรา"]
+const NEW_THINGS := [[], [], [
 	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
 	[["barracks", 52], "=", "2×2"], "ค่ายทหารกินที่ 4 ช่อง",
 	[["barracks", 48], ">", ["helmet", 34], "+4"], "ยิ่งมีค่าย ยิ่งรับทหารได้",
 	[["dwarf", 44], ["swords", 28], ["skeleton", 44]], "โครงกระดูกแพ้คนแคระ",
-]
+], [
+	[["tower", 46], ["swords", 28], ["goblin", 40]], "หอหนึ่งหลังกันมอน 1 ตัว",
+	[["bandit", 44], ">", ["bread", 30], ["logs", 30]], "เผลอโดนโจร ของหาย",
+	[["swords", 30], ["bandit", 44], ">", ["bread", 30], ["iron", 30]], "ปราบโจร ได้ของเยอะ",
+	[["dwarf", 44], ["swords", 28], ["skeleton", 44]], "โครงกระดูกยังตามมา",
+], [
+	[["mage", 46], ["swords", 28], ["cursed", 44]], "หอจอมเวทล้างคำสาป",
+	[["cursed", 44], ">", ["soldier", 44], "+1"], "พ้นคำสาปแล้วมาช่วยเรา",
+	[["mage", 46], ">", ["lantern", 36], "+1"], "สร้างหอ ได้ตะเกียงเพิ่ม",
+	[["goblin", 38], ["bandit", 40], ["skeleton", 40]], "มอนบุกหนักขึ้น เตรียมทหาร",
+], [
+	[["seal", 40], ["seal", 40], ["seal", 40]], "หาผนึก 3 ชิ้นในหมอก",
+	[["dragon", 50], ">", ["fire", 40]], "มังกรพ่นไฟทุก %d วัน" % Game.FIRE_EVERY,
+	[["seal", 36], "3/3", ">", ["dragon", 50]], "ผนึกครบ จึงสู้มังกรได้",
+	[["helmet", 34], ["tower", 44], ["swords", 28], ["dragon", 50]], "ทหารและหอ ลดแรงมังกร",
+]]
 
 var game: Game
 var in_run := false   # มีรอบที่เล่นค้างอยู่
@@ -105,7 +122,7 @@ func home() -> void:
 		UiKit.set_gold(UiKit.button(right, "เล่นต่อ · วันที่ %d" % game.day, close, WIDE), true)
 	var start := UiKit.button(right, "เริ่มเกมใหม่", new_game.emit.bind(1), WIDE)
 	UiKit.set_gold(start, not in_run)
-	UiKit.button(right, "ด่าน 2 · ค่ายทหาร (ยาก)", new_game.emit.bind(2), WIDE)
+	UiKit.button(right, "เลือกด่าน", stages, WIDE)
 	UiKit.button(right, "วิธีเล่น", help.bind(home), WIDE)
 	if is_desktop:
 		UiKit.button(right, "ตั้งค่า", settings.bind(home), WIDE)
@@ -114,10 +131,11 @@ func home() -> void:
 ## เปิดเรื่องและบอกเป้าหมายก่อนเริ่มรอบ
 func intro() -> void:
 	var v := _open(true, close)
-	if game.stage == 2:
-		_heading(v, "ด่าน 2 · ค่ายทหาร", 26, UiKit.GOLD)
-		_cards(v, TOWN, 2, Vector2(220, 108))
-		UiKit.set_gold(UiKit.button(v, "เริ่มสร้างเมือง", close, WIDE), true)
+	if game.stage > 1:
+		_heading(v, _stage_name(game.stage), 26, UiKit.GOLD)
+		_heading(v, STORY[game.stage], 14)
+		_cards(v, NEW_THINGS[game.stage], 2, Vector2(230, 100))
+		UiKit.set_gold(UiKit.button(v, "ออกเดินทาง", close, WIDE), true)
 		return
 	_heading(v, "แสงสุดท้ายในหมอก", 26, UiKit.GOLD)
 	var row := HBoxContainer.new()
@@ -138,6 +156,16 @@ func intro() -> void:
 		UiKit.image(line, "res://assets/%s.png" % goal[0], Vector2(28, 28))
 		UiKit.label(line, 14, goal[1])
 	UiKit.set_gold(UiKit.button(v, "จุดตะเกียง แล้วออกเดินทาง", close, WIDE), true)
+
+func _stage_name(n: int) -> String:
+	return "ด่าน %d · %s" % [n, Game.STAGES[n].name]
+
+func stages() -> void:
+	var v := _open(true, home)
+	_heading(v, "เลือกด่าน", 24)
+	for n in range(1, Game.LAST_STAGE + 1):
+		UiKit.button(v, _stage_name(n), new_game.emit.bind(n), WIDE)
+	UiKit.button(v, "กลับ", home, Vector2(160, 40)).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 func pause() -> void:
 	var v := _open(false, close)
@@ -196,25 +224,35 @@ func settings(from: Callable) -> void:
 
 ## คืนที่มอนสเตอร์บุก: เทียบกำลังสองฝ่ายแล้วบอกผล
 func raid_night(line: String) -> void:
-	var next := finished if game.over() else day_end.bind(line)
-	var battle := Battle.new(game.report)
+	var report := game.report
+	var held: bool = report.lost == 0
+	_battle_page("มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "ทหาร 1 คน รับมอนสเตอร์ได้ 1 ตัว",
+		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนสเตอร์เกินมา %d ตัว เสียทหาร %d คน" % [report.raid - report.soldiers, report.lost],
+		held, finished if game.over() else day_end.bind(line))
+
+func dragon_fight(next: Callable) -> void:
+	var duel := game.duel
+	var slain := game.dragon == 0
+	_battle_page("สู้มังกร!  เรา %d ต่อ %d" % [duel.power, duel.before], Duel.new(duel), "ทหารและหอ ลดแรงมังกรอย่างละ 1",
+		"มังกรล้มแล้ว!" if slain else "มังกรเหลือแรง %d พ่นไฟใส่ เสียทหาร %d คน" % [game.dragon, duel.lost], slain, next)
+
+## หน้าฉากสู้: กดข้ามได้ จบฉากแล้วบอกผล
+func _battle_page(heading: String, battle: Battle, before: String, after: String, good: bool, next: Callable) -> void:
 	var go := func():
 		if battle.over:
 			next.call()
 		else:
 			battle.skip()
 	var v := _open(false, go)
-	var report := game.report
-	_heading(v, "มอนสเตอร์บุก!  %d ต่อ %d" % [report.raid, report.soldiers], 26, Color("ff9c8a"))
+	_heading(v, heading, 26, Color("ff9c8a"))
 	v.add_child(battle)
-	var words := UiKit.label(v, 17, "ทหาร 1 คน รับมอนสเตอร์ได้ 1 ตัว", UiKit.CREAM)
+	var words := UiKit.label(v, 17, before, UiKit.CREAM)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var button := UiKit.button(v, "ข้าม", go, WIDE)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	battle.finished.connect(func():
-		var held: bool = report.lost == 0
-		words.text = "ต้านไว้ได้! ไม่เสียใครเลย" if held else "มอนสเตอร์เกินมา %d ตัว เสียทหาร %d คน" % [report.raid - report.soldiers, report.lost]
-		words.add_theme_color_override("font_color", Color("b8f28a") if held else Color("ff9c8a"))
+		words.text = after
+		words.add_theme_color_override("font_color", Color("b8f28a") if good else Color("ff9c8a"))
 		button.text = "ต่อไป"
 		UiKit.set_gold(button, true))
 
@@ -265,9 +303,11 @@ func day_end(line: String) -> void:
 		_result(rows, "icons/helmet", "ทหารกินเสบียง", "อาหาร -%d" % report.eaten, RED)
 	if report.damaged > 0:
 		_result(rows, "characters/goblin", "มอนสเตอร์ตีตึกเสียหาย", "%d หลัง" % report.damaged, RED)
+	if report.burned:
+		_result(rows, "characters/dragon", "มังกรพ่นไฟ หมอกกลับมา", "", RED)
 	if farms + mills + mines == 0:
 		_result(rows, "icons/house", "ยังไม่มีสิ่งก่อสร้าง จึงไม่ได้ผลผลิต", "")
-	_result(rows, "icons/lantern", "ของที่มีตอนนี้", "อาหาร %d · ไม้ %d" % [game.stock.x, game.stock.y] + (" · เหล็ก %d" % game.stock.z if game.stage == 2 else ""), UiKit.INK)
+	_result(rows, "icons/lantern", "ของที่มีตอนนี้", "อาหาร %d · ไม้ %d" % [game.stock.x, game.stock.y] + (" · เหล็ก %d" % game.stock.z if game.stage >= 2 else ""), UiKit.INK)
 	_talk(v, line)
 	UiKit.set_gold(UiKit.button(v, "เริ่มวันที่ %d" % game.day, start_day, WIDE), true)
 
@@ -286,12 +326,25 @@ func _result(parent: Node, icon: String, text: String, value: String, color := C
 	UiKit.label(row, 14, text).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiKit.label(row, 16, value, color)
 
-func finished() -> void:
+## ฉากจบ: ผู้เล่นเลือกชะตาของหมอก
+func ending() -> void:
+	in_run = false
+	var v := _open(true, Callable())
+	_heading(v, "มังกรล้มแล้ว", 28, UiKit.GOLD)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	UiKit.picture_row(row, [["girl", 130]])
+	_heading(v, "เด็กหญิงคือเจ้าหญิงที่พระราชาชุบชีวิตไว้ด้วยหมอก\nถ้าหมอกหายไป นางจะหายไปด้วย", 15)
+	UiKit.button(v, "สลายหมอก คืนแสงให้แผ่นดิน", finished.bind("หมอกจางหาย เจ้าหญิงยิ้มลาในแสงเช้า"), WIDE)
+	UiKit.button(v, "เก็บหมอกไว้ เพื่อเจ้าหญิง", finished.bind("หมอกยังอยู่ แต่ตะเกียงดวงนี้จะไม่มีวันดับ"), WIDE)
+
+func finished(epilogue := "") -> void:
 	in_run = false
 	var won := game.board.won
 	var v := _open(false, close)
-	_heading(v, "ชนะแล้ว!" if won else "ค่ายแตกแล้ว", 32, UiKit.GOLD if won else Color("ff9c8a"))
-	_heading(v, "ปราบรังมอนสเตอร์ครบ แสงกลับมาแล้ว" if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)
+	_heading(v, "จบบริบูรณ์" if epilogue else "ชนะแล้ว!" if won else "ค่ายแตกแล้ว", 32, UiKit.GOLD if won else Color("ff9c8a"))
+	_heading(v, epilogue if epilogue else "ปราบรังมอนสเตอร์ครบ แสงกลับมาแล้ว" if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiKit.box("panel", 18, 24))
 	v.add_child(frame)
@@ -302,9 +355,9 @@ func finished() -> void:
 	for line in ["เล่นถึงวันที่ %d" % game.day, "สร้างเมือง %d หลัง" % built,
 			"ปราบรัง %d / %d" % [Board.NEST_COUNT - game.board.nests_left(), Board.NEST_COUNT]]:
 		UiKit.label(stats, 15, line).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var go_on := won and game.stage == 1
+	var go_on := won and game.stage < Game.LAST_STAGE
 	if go_on:
-		UiKit.set_gold(UiKit.button(v, "ไปด่าน 2 · ค่ายทหาร", new_game.emit.bind(2), WIDE), true)
+		UiKit.set_gold(UiKit.button(v, "ไป" + _stage_name(game.stage + 1), new_game.emit.bind(game.stage + 1), WIDE), true)
 	UiKit.set_gold(UiKit.button(v, "กระดานใหม่", new_game.emit.bind(game.stage), WIDE), not go_on)
 	if not go_on:
 		UiKit.button(v, "เล่นกระดานเดิม", replay.emit, WIDE)

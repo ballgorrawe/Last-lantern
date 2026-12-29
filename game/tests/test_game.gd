@@ -5,9 +5,11 @@ const FARM := CellData.Building.FARM
 const SAWMILL := CellData.Building.SAWMILL
 const MINE := CellData.Building.MINE
 const BARRACKS := CellData.Building.BARRACKS
+const TOWER := CellData.Building.TOWER
+const MAGE := CellData.Building.MAGE
 const GAMES := 40
 var fails := 0
-var stage := 2 if "stage2" in OS.get_cmdline_user_args() else 1   # แยกด่านจะได้รันพร้อมกันได้
+var stage := int(OS.get_cmdline_user_args()[0].trim_prefix("stage")) if OS.get_cmdline_user_args() else 1   # แยกด่านจะได้รันพร้อมกันได้
 
 func check(ok: bool, what: String) -> void:
 	if not ok:
@@ -38,9 +40,15 @@ func _init() -> void:
 		_raids()
 		_lesson()
 		_events()
-	else:
+	elif stage == 2:
 		_barracks()
 		_skeletons()
+	elif stage == 3:
+		_bandits()
+	elif stage == 4:
+		_cursed()
+	else:
+		_dragon()
 	var careful := _simulate(true)
 	var novice := _simulate(false)
 	print("CAREFUL ", careful, "\nNOVICE ", novice)
@@ -86,7 +94,7 @@ func _soldiers() -> void:
 	check(g.soldiers == 2 and g.hurt and g.points == 2 and not g.over(), "hitting a nest costs one soldier")
 	check(g.can_raid(nest), "a nest that was hit can be raided")
 	var stock := g.stock
-	check(not g.raid(nest).is_empty() and g.stock == stock + Game.LOOT - Game.RAID_COST, "raid gives land and loot")
+	check(not g.raid(nest).is_empty() and g.stock == stock + Game.LOOTS[CellData.Nest.GOBLIN] - Game.RAID_COST, "raid gives land and loot")
 	check(g.board.nests_left() == Board.NEST_COUNT - 1 and g.soldiers == 2 and g.board.at(nest).opened, "nest is gone for good")
 	var wrong := closed_safe(g)[0]
 	g.board.toggle_flag(wrong)
@@ -232,12 +240,19 @@ func _events() -> void:
 		check(g.event.choices.any(g.can_choose), "event always has a way out")
 	check(not g.can_choose({"soldiers": -1}), "event never takes the last soldier")
 
-## ด่าน 2: เหมือง ค่ายทหาร แล้วคนแคระ คืน true ถ้าใช้แต้มไปแล้ว
-func _town(g: Game) -> bool:
+## ด่าน 2 ขึ้นไป: เหมือง ค่ายทหาร หอ แล้วคนแคระ คืน true ถ้าใช้แต้มไปแล้ว
+func _town(g: Game, careful: bool) -> bool:
+	if g.can_slay():
+		while g.power() < g.dragon and g.hire():
+			pass
+		var ready := g.power() >= g.dragon or g.army() >= g.beds() if careful else g.power() >= 6
+		if ready and g.slay():
+			return true
 	if g.dwarves == 0:
 		g.train_dwarf()
-	for kind in [MINE, BARRACKS]:
-		if g.count(kind) < (1 if kind == MINE else 2) and not plots(g, kind).is_empty() and g.build(plots(g, kind)[0], kind):
+	var want := {MINE: 1, BARRACKS: 2, TOWER: 0 if g.stage < 3 else 2, MAGE: 0 if g.stage < 4 else 1}
+	for kind in want:
+		if g.count(kind) < want[kind] and not plots(g, kind).is_empty() and g.build(plots(g, kind)[0], kind):
 			return true
 	return false
 
@@ -276,27 +291,95 @@ func _barracks() -> void:
 func _skeletons() -> void:
 	var g := Game.new()
 	g.start(1, 2)
-	var bones := nests(g).filter(func(p: Vector2i): return g.board.at(p).bones)
-	check(bones.size() == Game.SKELETONS, "skeleton nests placed")
+	var bones := nests(g).filter(func(p: Vector2i): return g.board.at(p).kind == CellData.Nest.SKELETON)
+	check(bones.size() == 8, "skeleton nests placed")
 	var p: Vector2i = bones[0]
 	g.board.toggle_flag(p)
 	g.stock = Vector3i(50, 0, 0)
 	g.raid(p)
-	check(g.repelled and g.board.at(p).nest and g.board.at(p).scouted and g.soldiers == 3 and g.points == 2, "soldiers alone are pushed back but learn the nest")
+	check(g.repelled == "dwarf" and g.board.at(p).nest and g.board.at(p).scouted and g.soldiers == 3 and g.points == 2, "soldiers alone are pushed back but learn the nest")
 	g.raid(p)
 	check(g.points == 2 and not g.repelled, "a known skeleton nest costs nothing to try")
 	g.dwarves = 1
 	g.stock = Vector3i(50, 0, 0)
 	g.raid(p)
-	check(not g.board.at(p).nest and g.stock.z == Game.BONE_LOOT.z and g.dwarves == 1, "a dwarf clears the skeletons")
+	check(not g.board.at(p).nest and g.stock.z == Game.LOOTS[CellData.Nest.SKELETON].z and g.dwarves == 1, "a dwarf clears the skeletons")
 	g.start(1)
-	check(nests(g).all(func(q: Vector2i): return not g.board.at(q).bones), "stage one has no skeletons")
+	check(nests(g).all(func(q: Vector2i): return g.board.at(q).kind == CellData.Nest.GOBLIN), "stage one has only goblins")
+
+func of_kind(g: Game, kind: int) -> Array:
+	return nests(g).filter(func(p: Vector2i): return g.board.at(p).kind == kind)
+
+func _bandits() -> void:
+	var g := Game.new()
+	g.start(2, 3)
+	var p: Vector2i = of_kind(g, CellData.Nest.BANDIT)[0]
+	g.stock = Vector3i(9, 5, 1)
+	var cost: Vector3i = Game.OPEN_COST[g.board.at(p).terrain]
+	g.explore(p)
+	check(g.stolen == Vector3i(3, mini(3, 5 - cost.y), 0) and g.stock == Vector3i(9, 5, 1) - cost - g.stolen and g.soldiers == 2, "bandits steal when hit")
+	for c in g.board.cells:
+		c.monsters = 3 if c.nest else 0
+	var force := g.raid_force()
+	g.stock = Vector3i(9, 9, 9)
+	g.points = 3
+	check(g.build(plots(g, TOWER)[0], TOWER) and g.raid_force() == force - 1, "a tower holds one monster")
+	for c in g.board.cells:
+		c.damaged = c.building == TOWER
+	check(g.raid_force() == force, "a damaged tower does not help")
+
+func _cursed() -> void:
+	var g := Game.new()
+	g.start(2, 4)
+	var p: Vector2i = of_kind(g, CellData.Nest.CURSED)[0]
+	g.board.reveal_nest(p)
+	g.stock = Vector3i(30, 30, 30)
+	g.raid(p)
+	check(g.points == 3 and g.board.at(p).nest, "cursed knights need a mage tower")
+	check(g.build(plots(g, MAGE)[0], MAGE) and g.lanterns == 4, "mage tower gives a lantern")
+	g.raid(p)
+	check(not g.board.at(p).nest and g.soldiers == 4, "a freed knight joins")
+
+func _dragon() -> void:
+	var g := Game.new()
+	for s in 20:
+		g.start(s, 5)
+		var seals := g.board.seals()
+		check(seals.size() == Game.SEALS, "three seals")
+	check(not g.can_slay() and not g.slay(), "seals protect the dragon")
+	for p in closed_safe(g):
+		g.board.open(p)
+	g.fire_at = Vector2i(9, 9)
+	g.day = Game.FIRE_EVERY
+	var burned := g.board.neighbors(g.fire_at).filter(func(p: Vector2i): return g.board.at(p).opened)
+	g.end_day()
+	check(not burned.is_empty() and burned.all(func(p: Vector2i): return not g.board.at(p).opened and g.board.at(p).scouted), "fire brings the fog back but the land is known safe")
+	for i in 200:
+		var f := g._next_fire()
+		check(maxi(absi(f.x - Board.CAMP.x), absi(f.y - Board.CAMP.y)) > 2, "fire never reaches the camp")
+	for p in nests(g):
+		g.board.clear_nest(p)
+	check(not g.over() and g.can_slay(), "clearing nests does not end the boss stage")
+	g.day = 1
+	g.points = 3
+	g.stock = Vector3i(20, 0, 0)
+	g.soldiers = 8
+	check(g.slay() and g.dragon == Game.DRAGON_HP - 8 and g.soldiers == 8 - ceili((Game.DRAGON_HP - 8) / 3.0) and not g.over(), "a weak attack wounds the dragon and costs soldiers")
+	g.soldiers = g.dragon
+	check(g.slay() and g.dragon == 0 and g.board.won and g.duel.lost == 0, "the dragon falls")
+	g.start(1, 5)
+	for p in nests(g):
+		g.board.clear_nest(p)
+	g.stock = Vector3i(20, 0, 0)
+	g.soldiers = 2
+	g.slay()
+	check(g.over() and g.board.lost, "losing everyone to the dragon is a loss")
 
 func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	if g.event:
 		var open: Array = g.event.choices.filter(g.can_choose)
 		g.choose(open[0 if careful else rng.randi_range(0, open.size() - 1)])
-	if g.count(FARM) == 0 and g.build(plots(g, FARM)[0], FARM):
+	if g.count(FARM) == 0 and not plots(g, FARM).is_empty() and g.build(plots(g, FARM)[0], FARM):
 		return
 	if careful and g.days_to_raid() <= 2:
 		while g.army() < g.raid_force() + 1 and g.hire():
@@ -306,7 +389,7 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		g.hire()
 	if careful and g.soldiers < 2:
 		g.hire()
-	if g.stage == 2 and _town(g):
+	if g.stage >= 2 and _town(g, careful):
 		return
 	if g.over():
 		return
@@ -322,7 +405,7 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		else:
 			g.end_day()
 		return
-	var goals: Array = known.nests.filter(func(q: Vector2i): return g.dwarves > 0 or not (g.board.at(q).scouted and g.board.at(q).bones))
+	var goals: Array = known.nests.filter(func(q: Vector2i): return not (g.board.at(q).scouted and g.missing(q)))
 	if not goals.is_empty():
 		var p: Vector2i = goals[0]
 		if not g.board.at(p).flagged:
@@ -340,8 +423,8 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		g.explore(p)
 		if g.day != day or g.points != points or g.over():
 			return
-	if known.safe.is_empty():
-		var options := cells_where(g, func(h: Game, p: Vector2i): return not h.board.at(p).opened)
+	var options := cells_where(g, func(h: Game, p: Vector2i): return not h.board.at(p).opened)
+	if known.safe.is_empty() and not options.is_empty():
 		var p := options[rng.randi_range(0, options.size() - 1)]
 		if careful and g.use_lantern(p):
 			return

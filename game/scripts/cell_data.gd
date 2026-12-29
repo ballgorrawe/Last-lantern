@@ -3,13 +3,15 @@ extends RefCounted
 ## ข้อมูลของช่องหนึ่งช่องบนกระดาน
 
 enum Terrain { GRASS, FOREST, HILL }
-enum Building { NONE, FARM, SAWMILL, MINE, BARRACKS }
+enum Building { NONE, FARM, SAWMILL, MINE, BARRACKS, TOWER, MAGE }
+enum Nest { GOBLIN, SKELETON, BANDIT, CURSED, SEAL }
 
 var terrain := Terrain.GRASS
 var building := Building.NONE
 var cell := Vector2i(-1, -1)    # ตำแหน่งของช่องนี้ ตั้งเมื่อมีตึก
 var front := Vector2i(-1, -1)   # ช่องหน้าสุดของตึกที่กินหลายช่อง
-var bones := false     # รังโครงกระดูก ต้องใช้คนแคระ
+var kind := Nest.GOBLIN   # ใครอยู่ในรัง
+var looted := false    # เก็บหีบบนภูเขาไปแล้ว
 var nest := false      # มีรังมอนสเตอร์
 var opened := false    # เปิดหมอกแล้ว
 var flagged := false   # ปักธงแล้ว

@@ -10,8 +10,9 @@ var seed_value := 0
 var cells: Array[CellData] = []
 var lost := false
 var won := false
+var boss := false      # ด่านมังกร ปราบรังครบยังไม่ชนะ
 
-func setup(new_seed: int, skeletons := 0) -> void:
+func setup(new_seed: int, kinds := {}) -> void:
 	seed_value = new_seed
 	lost = false
 	won = false
@@ -30,20 +31,32 @@ func setup(new_seed: int, skeletons := 0) -> void:
 	for c in cells:
 		if c.nest:
 			c.monsters = rng.randi_range(0, 2)
-	if skeletons > 0:
-		_place_skeletons(skeletons)
+	if not kinds.is_empty():
+		_place_kinds(kinds)
 		# มีภูเขาข้างกองไฟเสมอ จะได้สร้างเหมืองได้ทุกกระดาน
 		at(neighbors(CAMP).filter(func(p: Vector2i): return at(p).terrain == CellData.Terrain.GRASS)[0]).terrain = CellData.Terrain.HILL
 
-## รังที่ไกลแคมป์ที่สุดเป็นโครงกระดูก ผู้เล่นจึงมีเวลาสร้างค่ายก่อนเจอ
-func _place_skeletons(n: int) -> void:
+## รังพิเศษอยู่ไกลแคมป์ที่สุด ผู้เล่นจึงมีเวลาเตรียมตัวก่อนเจอ (kinds: ชนิดรัง -> จำนวน เรียงจากไกลสุด)
+func _place_kinds(kinds: Dictionary) -> void:
 	var far: Array[Vector2i] = []
 	for i in cells.size():
 		if cells[i].nest:
 			far.append(Vector2i(i % SIZE, i / SIZE))
 	far.sort_custom(func(a: Vector2i, b: Vector2i): return (a - CAMP).length_squared() > (b - CAMP).length_squared())
-	for p in far.slice(0, n):
-		at(p).bones = true
+	for kind in kinds:
+		for i in kinds[kind]:
+			var spot := 0
+			if kind == CellData.Nest.SEAL:   # ผนึกกระจายกัน ไม่อยู่มุมเดียว
+				spot = maxi(0, far.find_custom(func(p: Vector2i): return seals().all(
+					func(q: Vector2i): return maxi(absi(p.x - q.x), absi(p.y - q.y)) >= 6)))
+			at(far.pop_at(spot)).kind = kind
+
+func seals() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i in cells.size():
+		if cells[i].nest and cells[i].kind == CellData.Nest.SEAL:
+			out.append(Vector2i(i % SIZE, i / SIZE))
+	return out
 
 func _pick_nests(rng: RandomNumberGenerator) -> Dictionary:
 	var nests := {}
@@ -120,7 +133,7 @@ func reveal_nest(p: Vector2i) -> void:
 func clear_nest(p: Vector2i) -> Array[Vector2i]:
 	var c := at(p)
 	c.nest = false
-	c.bones = false
+	c.kind = CellData.Nest.GOBLIN
 	c.flagged = false
 	c.monsters = 0
 	for n in neighbors(p):
@@ -130,7 +143,7 @@ func clear_nest(p: Vector2i) -> Array[Vector2i]:
 		if at(n).opened and at(n).number == 0:
 			for m in neighbors(n):
 				newly.append_array(open(m))
-	won = nests_left() == 0
+	won = not boss and nests_left() == 0
 	return newly
 
 func nests_left() -> int:

@@ -30,7 +30,9 @@ var plan: Array[Vector2i] = []       # ช่องที่ตึกจะก�
 var hint := ""                       # ข้อความเหนือช่องที่เมาส์ชี้
 var clock := 0.0
 var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
-var clash_bones := false
+var clash_kind := CellData.Nest.GOBLIN
+var fire := Vector2i(-1, -1)         # กลางพื้นที่ที่มังกรจะพ่นไฟ
+var fire_text := ""
 var held := false       # กดเมาส์ซ้ายค้างอยู่บนกระดาน
 var dragged := false
 var press_at := Vector2.ZERO
@@ -42,13 +44,17 @@ func _ready() -> void:
 	for n in ["grass", "flower", "path", "fog1", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	tex["flag"] = load("res://assets/buildings/flag.png")
-	for n in ["goblin", "soldier_attack", "skeleton", "dwarf"]:
+	tex["seal"] = load("res://assets/icons/seal.png")
+	for n in ["goblin", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
-	for n in ["tent", "farm", "mill", "mine", "barracks"]:
+	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 
 const BUILDINGS := {CellData.Building.FARM: "farm", CellData.Building.SAWMILL: "mill",
-	CellData.Building.MINE: "mine", CellData.Building.BARRACKS: "barracks"}
+	CellData.Building.MINE: "mine", CellData.Building.BARRACKS: "barracks",
+	CellData.Building.TOWER: "tower", CellData.Building.MAGE: "mage"}
+const DWELLERS := {CellData.Nest.GOBLIN: "goblin", CellData.Nest.SKELETON: "skeleton",
+	CellData.Nest.BANDIT: "bandit", CellData.Nest.CURSED: "cursed", CellData.Nest.SEAL: "seal"}
 const FADE := 0.35
 const POP := 0.4
 const FLOAT := 1.5
@@ -70,9 +76,9 @@ func pop_building(p: Vector2i) -> void:
 	pop[p] = POP
 
 ## ทหารพุ่งเข้าฟันมอนสเตอร์ในรังกระเด็น
-func fight(p: Vector2i, bones: bool) -> void:
+func fight(p: Vector2i, kind: int) -> void:
 	clash[p] = CLASH
-	clash_bones = bones
+	clash_kind = kind
 
 func say(p: Vector2i, text: String, color: Color) -> void:
 	floats.clear()   # ทีละข้อความ จะได้ไม่ทับกัน
@@ -132,6 +138,8 @@ func _draw() -> void:
 	for y in Board.SIZE:
 		for x in Board.SIZE:
 			_draw_mark(Vector2i(x, y))
+	if board.inside(fire):
+		_draw_fire()
 	if board.inside(target):
 		var glow := 0.5 + 0.5 * sin(clock * 6.0)
 		_outline(target, Color(1.0, 0.85, 0.3, 0.35 + 0.65 * glow), 4.0)
@@ -145,14 +153,27 @@ func _draw() -> void:
 		var t: float = 1.0 - clash[p] / CLASH
 		var rush := minf(1.0, t / 0.35)
 		var fly := maxf(0.0, (t - 0.35) / 0.65)
-		_sprite("skeleton" if clash_bones else "goblin", top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
-		_sprite("dwarf" if clash_bones else "soldier_attack", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
+		_sprite(DWELLERS[clash_kind], top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
+		_sprite("dwarf" if clash_kind == CellData.Nest.SKELETON else "soldier_attack", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
 		if fly > 0.0 and fly < 0.3:
 			draw_arc(top_of(p) + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - fly * 3), 6.0)
 	for f in floats:
 		var gone: float = 1.0 - f.left / FLOAT
 		var at_pos: Vector2 = f.at + Vector2(0, 4 - 34 * gone)
 		_caption(at_pos, f.text, 20, Color(f.color, minf(1.0, f.left / 0.5)))
+
+## พื้นที่ที่มังกรเล็ง กับมังกรที่บินวนอยู่ข้างบน
+func _draw_fire() -> void:
+	var glow := 0.5 + 0.5 * sin(clock * 4.0)
+	var top := top_of(fire)
+	var w := HALF_W * 3
+	var h := HALF_H * 3
+	var zone := PackedVector2Array([top - Vector2(0, HALF_H * 2), top + Vector2(w, HALF_H), top + Vector2(0, HALF_H * 4), top + Vector2(-w, HALF_H)])
+	draw_colored_polygon(zone, Color(1.0, 0.25, 0.1, 0.12 + 0.14 * glow))
+	zone.append(zone[0])
+	draw_polyline(zone, Color("ff6a3d"), 3.0, true)
+	_sprite("dragon", top + Vector2(20 * sin(clock), -h - 6 + 5 * sin(clock * 2.6)), 84, 0, Color(1, 1, 1, 0.92))
+	_caption(top + Vector2(0, -h + 34), fire_text, 13, Color("ffd0a8"))
 
 func _draw_mark(p: Vector2i) -> void:
 	var c := board.at(p)
@@ -249,7 +270,7 @@ func _draw_cell(p: Vector2i) -> void:
 	else:
 		_fog(c, top)
 		if c.scouted and c.nest:
-			_sprite("skeleton" if c.bones else "goblin", top, 46, 0)
+			_sprite(DWELLERS[c.kind], top, 46, 0)
 		elif c.flagged:
 			_sprite("flag", top, 42, -2)
 	if highlight.has(p):

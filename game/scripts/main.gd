@@ -1,17 +1,20 @@
 extends Node2D
 ## หน้าเล่น: ต่อกติกา (Game) เข้ากับภาพ (BoardView) และปุ่ม
 
-enum Mode { EXPLORE, FLAG, FARM, SAWMILL, RAID, LANTERN, MINE, BARRACKS }
+enum Mode { EXPLORE, FLAG, FARM, SAWMILL, RAID, LANTERN, MINE, BARRACKS, TOWER, MAGE }
 const BUILD_KIND := {
 	Mode.FARM: CellData.Building.FARM,
 	Mode.SAWMILL: CellData.Building.SAWMILL,
 	Mode.MINE: CellData.Building.MINE,
 	Mode.BARRACKS: CellData.Building.BARRACKS,
+	Mode.TOWER: CellData.Building.TOWER,
+	Mode.MAGE: CellData.Building.MAGE,
 }
 
 const MODE_NAMES := {
 	Mode.EXPLORE: "สำรวจ", Mode.FLAG: "ปักธง", Mode.FARM: "ฟาร์ม", Mode.SAWMILL: "โรงเลื่อย",
 	Mode.RAID: "บุกรัง", Mode.LANTERN: "ส่องตะเกียง", Mode.MINE: "เหมือง", Mode.BARRACKS: "ค่ายทหาร",
+	Mode.TOWER: "หอสังเกตการณ์", Mode.MAGE: "หอจอมเวท",
 }
 const MIN_ZOOM := 8.0 / Board.SIZE   # เห็นทั้งแมป
 const MAX_ZOOM := 2.0
@@ -31,6 +34,7 @@ var wood_label: Label
 var iron_label: Label
 var dwarf_label: Label
 var dwarf_button: Button
+var dragon_button: Button
 var day_label: Label
 var soldier_label: Label
 var raid_label: Label
@@ -147,6 +151,11 @@ func _build_ui() -> void:
 			view.say(Board.CAMP, game.message, BAD)
 		_refresh())
 	dwarf_button.tooltip_text = "ฝึกคนแคระ"
+	_mode_button(Mode.TOWER, Rect2(546, 190, 144, 42))
+	_mode_button(Mode.MAGE, Rect2(694, 190, 142, 42))
+	dragon_button = _button("", Rect2(546, 296, 144, 42), _fight_dragon)
+	dragon_button.tooltip_text = "สู้มังกร"
+	UiKit.set_gold(dragon_button, true)
 	_mode_button(Mode.EXPLORE, Rect2(694, 250, 69, 42))
 	_mode_button(Mode.FLAG, Rect2(767, 250, 69, 42))
 	_mode_button(Mode.RAID, Rect2(694, 296, 69, 42))
@@ -187,7 +196,9 @@ func _place_board() -> void:
 	var s := get_viewport_rect().size
 	var k := _board_scale()
 	var middle := BoardView.ORIGIN + Vector2(0, BoardView.HALF_H * Board.SIZE)
-	var room := Vector2(BoardView.HALF_W, BoardView.HALF_H) * Board.SIZE - (s * 0.5 - Vector2(190, 70)) / k
+	# เผื่อที่ให้แผงปุ่มขวา ช่องริมแมปต้องเลื่อนพ้นปุ่มได้ (ด่าน 2 ขึ้นไปมีปุ่มสองแถว)
+	var side := 190.0 if game.stage == 1 else 340.0
+	var room := Vector2(BoardView.HALF_W, BoardView.HALF_H) * Board.SIZE - (s * 0.5 - Vector2(side, 70)) / k
 	room = room.max(Vector2.ZERO)
 	focus = focus.clamp(middle - room, middle + room)
 	view.scale = Vector2(k, k)
@@ -363,7 +374,7 @@ func _on_tapped(p: Vector2i) -> void:
 	var day := game.day
 	var points_left := game.points
 	var nests := game.board.nests_left()
-	var bones := game.board.at(p).bones
+	var kind := game.board.at(p).kind
 	var loot := game.loot(p)
 	var done := false
 	if mode == Mode.EXPLORE or mode == Mode.RAID:
@@ -382,17 +393,18 @@ func _on_tapped(p: Vector2i) -> void:
 	if game.hurt:
 		_shake()
 	if game.board.nests_left() < nests:
-		view.fight(p, bones)
+		view.fight(p, kind)
 	if game.board.won:
 		view.say(p, "ปราบรังครบแล้ว!", GOOD)
 	elif game.board.nests_left() < nests:
-		view.say(p, "ยึดรังสำเร็จ! " + Game.icons(loot, "+"), GOOD)
+		view.say(p, ("ผนึกแตกแล้ว! " if kind == CellData.Nest.SEAL else "ยึดรังสำเร็จ! ") + Game.icons(loot, "+")
+			+ (" +1{helmet}" if kind == CellData.Nest.CURSED else ""), GOOD)
 	elif game.repelled:
-		view.say(p, "โครงกระดูก! ต้องมี{dwarf}", BAD)
+		view.say(p, Game.NEED_TEXT[game.repelled], BAD)
 	elif was_raid:
 		view.say(p, "ไม่มีรัง! -1{helmet}", BAD)
 	elif was_explore and game.board.at(p).nest:
-		view.say(p, "โดนรัง! -1{helmet}", BAD)
+		view.say(p, ("โดนโจรขโมย! -1{helmet} " if game.stolen else "โดนรัง! -1{helmet} ") + Game.icons(game.stolen, "-"), BAD)
 	elif was_explore and game.board.at(p).terrain == CellData.Terrain.HILL:
 		view.say(p, "เจอหีบ! " + Game.icons(game.chest(), "+"), GOOD)
 	elif was_explore:
@@ -427,6 +439,28 @@ func _meet(day: int) -> void:
 			view.say(nest if nest.x >= 0 else Board.CAMP, Game.choice_text(choice), GOOD)
 		if game.day != day:
 			_day_over(1.2)
+		_refresh())
+
+func _fight_dragon() -> void:
+	if busy:
+		return
+	var day := game.day
+	if not game.slay():
+		view.say(Board.CAMP, game.message, BAD)
+		return
+	mode = Mode.EXPLORE
+	busy = true
+	_refresh()
+	menu.dragon_fight(func():
+		busy = false
+		if game.day != day:
+			_day_over(0.0)
+		elif game.board.won:
+			menu.ending()
+		elif game.over():
+			menu.finished()
+		else:
+			menu.close()
 		_refresh())
 
 func _light(p: Vector2i) -> void:
@@ -501,7 +535,7 @@ func _update_hint() -> void:
 	elif mode == Mode.FLAG and not c.opened:
 		view.hint = "เอาธงออก" if c.flagged else "{pennant}"
 	elif mode == Mode.RAID and game.can_raid(view.hover):
-		view.hint = "โครงกระดูก! ต้องมี{dwarf}" if c.scouted and c.bones and game.dwarves == 0 else "{swords} " + Game.icons(Game.RAID_COST, "-")
+		view.hint = Game.NEED_TEXT[game.missing(view.hover)] if c.scouted and game.missing(view.hover) else "{swords} " + Game.icons(Game.RAID_COST, "-")
 	elif mode == Mode.LANTERN:
 		view.hint = "{lantern}"
 	elif c.damaged:
@@ -523,6 +557,10 @@ func _bolt(b: Button) -> void:
 func _yield_text(kind: int, number: int) -> String:
 	if kind == CellData.Building.BARRACKS:
 		return "รับทหารเพิ่ม %d{helmet}" % Game.BARRACKS_BEDS
+	if kind == CellData.Building.TOWER:
+		return "กันมอนได้ 1{goblin}"
+	if kind == CellData.Building.MAGE:
+		return "ล้างคำสาปได้ +1{lantern}"
 	return "%s ทุกวัน" % Game.icons(Game.OUTPUT[kind] * Game.multiplier(number), "+")
 
 ## ปุ่มที่มีราคา: รูปของที่ได้ กับรูปของที่ต้องจ่าย (แดง = ของไม่พอ)
@@ -602,13 +640,21 @@ func _refresh() -> void:
 	_set_stock(wood_label, str(game.stock.y))
 	_box_of(food_label).tooltip_text = "อาหาร ได้วันละ %d ทหารกิน %d" % [got.x, game.upkeep()]
 	_box_of(wood_label).tooltip_text = "ไม้ ได้วันละ %d" % got.y
-	var town := game.stage == 2
+	var town := game.stage >= 2
 	_set_stock(iron_label, str(game.stock.z))
 	_box_of(iron_label).tooltip_text = "เหล็ก ได้วันละ %d ใช้สร้างค่ายและฝึกคนแคระ" % got.z
 	_set_stock(dwarf_label, str(game.dwarves))
 	for c in [_box_of(iron_label), dwarf_label, dwarf_label.get_parent().get_child(2),
 			dwarf_button, mode_buttons[Mode.MINE], mode_buttons[Mode.BARRACKS]]:
 		c.visible = town
+	mode_buttons[Mode.TOWER].visible = game.stage >= 3
+	mode_buttons[Mode.MAGE].visible = game.stage >= 4
+	_place(scavenge_button, Rect2(574, 236, 116, 42) if game.stage >= 4 else Rect2(720, 190, 116, 42))
+	dragon_button.visible = game.can_slay()
+	UiKit.fill(dragon_button, [["dragon", 36], " %d" % Game.SLAY_COST.x, ["bread", 24]])
+	_bolt(dragon_button)
+	view.fire = game.fire_at if not game.over() else Vector2i(-1, -1)
+	view.fire_text = "คืนนี้พ่นไฟ!" if game.days_to_fire() == 0 else "พ่นไฟอีก %d วัน" % game.days_to_fire()
 	goal_panel.get_parent().add_theme_constant_override("separation", 3 if town else 10)
 	progress.visible = not town   # ที่บนแถบไม่พอสำหรับหลอดกับเหล็ก
 	_set_stock(soldier_label, str(game.soldiers))
@@ -626,10 +672,15 @@ func _refresh() -> void:
 	day_label.text = "วันที่ %d" % game.day
 	progress.value = progress.max_value - board.nests_left()
 	title.text = "รัง %d/%d" % [progress.value, progress.max_value]
+	goal_panel.tooltip_text = "ปราบรังให้หมดคือชนะ"
+	if board.boss:
+		var seals := board.seals().size()
+		title.text = "ผนึก %d/%d" % [Game.SEALS - seals, Game.SEALS] if seals else "มังกร %d" % game.dragon
+		goal_panel.tooltip_text = "ทำลายผนึก 3 ชิ้น แล้วสู้มังกร ทหารกับหอลดแรงมันได้อย่างละ 1"
 	if board.lost:
 		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
-		speech.text = "ปราบรังครบแล้ว เราทำได้!"
+		speech.text = "มังกรล้มแล้ว เราทำได้!" if board.boss else "ปราบรังครบแล้ว เราทำได้!"
 	else:
 		speech.text = guide.speech(BUILD_KIND.get(mode, CellData.Building.NONE), mode == Mode.FLAG, mode == Mode.RAID, mode == Mode.LANTERN)
 	for c in advice:
@@ -645,6 +696,8 @@ func _refresh() -> void:
 	_price(hire_button, "soldier", Game.HIRE_COST)
 	_price(mode_buttons[Mode.MINE], "mine", game.build_cost(CellData.Building.MINE))
 	_price(mode_buttons[Mode.BARRACKS], "barracks", game.build_cost(CellData.Building.BARRACKS))
+	_price(mode_buttons[Mode.TOWER], "tower", game.build_cost(CellData.Building.TOWER))
+	_price(mode_buttons[Mode.MAGE], "mage", game.build_cost(CellData.Building.MAGE))
 	_price(dwarf_button, "dwarf", Game.DWARF_COST)
 	for m in BUILD_KIND:
 		_bolt(mode_buttons[m])
