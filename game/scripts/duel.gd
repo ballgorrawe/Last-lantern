@@ -19,12 +19,15 @@ func _init(report: Dictionary) -> void:
 func _length() -> float:
 	return _blows_end() + AFTER
 
+func _strikes() -> int:
+	return clampi(floori((clock - START) / BLOW + 0.5), 0, power)
+
 func _blows_end() -> float:
 	return START + power * BLOW
 
 func _draw() -> void:
 	var t := (clock - START) / BLOW
-	var hp := maxi(0, before - clampi(floori(t + 0.5), 0, power))
+	var hp := maxi(0, before - _strikes())
 	var after := maxf(0.0, clock - _blows_end())
 	var striking := t > 0.0 and t < power and hp > 0
 	var shake := Vector2(randf_range(-3, 3), randf_range(-3, 3)) if striking and fmod(t, 1.0) > 0.5 else Vector2.ZERO

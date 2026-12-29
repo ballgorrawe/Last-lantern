@@ -28,6 +28,24 @@ const HELP := [
 # เปิดด่าน 2 ขึ้นไป: เนื้อเรื่องหนึ่งบรรทัด กับของใหม่สี่อย่าง
 const STORY := ["", "", "ช่างตีเหล็กคนแคระขอเข้าร่วมกับเรา", "หมู่บ้านข้างหน้าถูกโจรยึดไว้",
 	"พระราชาเคยทำสัญญากับมังกร เพื่อชุบชีวิตเจ้าหญิง", "ยกทัพบุกรังมังกร จบเรื่องนี้ด้วยมือเรา"]
+# บทพูดก่อนเริ่มด่าน 2 ขึ้นไป: รูป ชื่อ คำพูด (ขึ้นบรรทัดเอง เว็บตัดคำไทยไม่ได้)
+const TALES := [[], [], [
+	["girl", "เด็กหญิง", "ข้าเห็นแสงไฟ เลยเดินตามมา\nขออยู่ด้วยได้ไหม"],
+	["knight", "อัศวินเฝ้าตะเกียง", "เด็กคนเดียวกลางหมอก?\nแล้วตราที่เจ้าถือ... นั่นตราราชวงศ์"],
+	["dwarf", "ช่างตีเหล็กคนแคระ", "มีไฟ มีคน ก็ต้องมีค้อน!\nหาเหล็กมา ข้าจะช่วยรบเอง"],
+], [
+	["refugee", "ชาวบ้าน", "โจรยึดหมู่บ้านของเราไว้\nช่วยพวกเราด้วย!"],
+	["girl", "เด็กหญิง", "ท่านอัศวิน ทำไมหมอก\nถึงไม่เคยทำร้ายข้าเลย"],
+	["knight", "อัศวินเฝ้าตะเกียง", "ข้าก็สงสัยเหมือนกัน...\nอยู่ใกล้แสงตะเกียงไว้นะ"],
+], [
+	["cursed", "อัศวินต้องสาป", "ข้าเคยเป็นองครักษ์ของพระราชา\nก่อนที่หมอกจะมา"],
+	["cursed", "อัศวินต้องสาป", "เมื่อเจ้าหญิงสิ้นใจ พระราชาทำสัญญา\nกับมังกร แลกชีวิตนางคืนมา"],
+	["girl", "เด็กหญิง", "เจ้าหญิงองค์นั้น...\nถือตราแบบเดียวกับข้าหรือเปล่า"],
+], [
+	["girl", "เจ้าหญิง", "ข้าจำได้แล้ว\nหมอกนี้คือลมหายใจของข้าเอง"],
+	["knight", "อัศวินเฝ้าตะเกียง", "ถ้ามังกรล้ม ชะตาของหมอก\nจะอยู่ในมือพวกเรา"],
+	["girl", "เจ้าหญิง", "ไปกันเถอะ\nมีท่านอยู่ ข้าไม่กลัวแล้ว"],
+]]
 const NEW_THINGS := [[], [], [
 	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
 	[["barracks", 52], "=", "2×2"], "ค่ายทหารกินที่ 4 ช่อง",
@@ -119,17 +137,69 @@ func home() -> void:
 	_heading(left, "สำรวจหมอก สร้างเมือง และเอาชีวิตรอด", 14, Color("d9c9a4"))
 	var right := _column(row, 8)
 	if in_run:
-		UiKit.set_gold(UiKit.button(right, "เล่นต่อ · วันที่ %d" % game.day, close, WIDE), true)
-	var start := UiKit.button(right, "เริ่มเกมใหม่", new_game.emit.bind(1), WIDE)
+		UiKit.set_gold(UiKit.button(right, "เล่นต่อ · ด่าน %d วันที่ %d" % [game.stage, game.day], close, WIDE), true)
+	var start := UiKit.button(right, "เริ่มเกมใหม่", _new_run.bind(new_game.emit.bind(1)), WIDE)
 	UiKit.set_gold(start, not in_run)
 	UiKit.button(right, "เลือกด่าน", stages, WIDE)
-	UiKit.button(right, "วิธีเล่น", help.bind(home), WIDE)
+	_help_and_sound(right, home)
 	if is_desktop:
 		UiKit.button(right, "ตั้งค่า", settings.bind(home), WIDE)
 		UiKit.button(right, "ออกจากเกม", func(): get_tree().quit(), WIDE)
 
-## เปิดเรื่องและบอกเป้าหมายก่อนเริ่มรอบ
+func _help_and_sound(parent: Node, from: Callable) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	UiKit.button(row, "วิธีเล่น", help.bind(from), Vector2(148, 44))
+	var b := UiKit.button(row, Sound.LEVEL_NAMES[Sound.it.level], _next_sound, Vector2(148, 44))
+	b.pressed.connect(func(): b.text = Sound.LEVEL_NAMES[Sound.it.level])
+
+func _next_sound() -> void:
+	Sound.it.set_level((Sound.it.level + 1) % Sound.LEVEL_NAMES.size())
+	save_setting("sound", "level", Sound.it.level)
+
+## เริ่มรอบใหม่ทับรอบที่ค้างอยู่ ต้องถามก่อน
+func _new_run(start: Callable) -> void:
+	if not in_run:
+		start.call()
+		return
+	var v := _open(true, home)
+	_heading(v, "ทิ้งเกมที่เล่นค้างไว้?", 26, UiKit.GOLD)
+	_heading(v, "ด่าน %d วันที่ %d จะหายไป" % [game.stage, game.day], 15)
+	UiKit.set_gold(UiKit.button(v, "เล่นเกมเดิมต่อ", close, WIDE), true)
+	UiKit.button(v, "ทิ้ง แล้วเริ่มใหม่", start, WIDE)
+	UiKit.button(v, "กลับ", home, WIDE)
+
+## บทพูดก่อนเริ่มด่าน ทีละคน จบแล้วบอกของใหม่
 func intro() -> void:
+	_tale(0)
+
+func _tale(at: int) -> void:
+	var lines: Array = TALES[game.stage]
+	if at >= lines.size():
+		_briefing()
+		return
+	var go := _tale.bind(at + 1)
+	var v := _open(true, go)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	v.add_child(row)
+	UiKit.image(row, "", Vector2(170, 210)).texture = UiKit.trimmed(lines[at][0])
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(400, 150)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 28, 28))
+	row.add_child(frame)
+	var words := _column(frame, 4)
+	UiKit.label(words, 20, lines[at][1], RED)
+	UiKit.label(words, 18, lines[at][2])
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(buttons)
+	UiKit.button(buttons, "ข้ามเรื่อง", _briefing, Vector2(140, 44))
+	UiKit.set_gold(UiKit.button(buttons, "ต่อไป", go, Vector2(240, 44)), true)
+
+## บอกเป้าหมายและของใหม่ก่อนเริ่มรอบ
+func _briefing() -> void:
 	var v := _open(true, close)
 	if game.stage > 1:
 		_heading(v, _stage_name(game.stage), 26, UiKit.GOLD)
@@ -164,14 +234,14 @@ func stages() -> void:
 	var v := _open(true, home)
 	_heading(v, "เลือกด่าน", 24)
 	for n in range(1, Game.LAST_STAGE + 1):
-		UiKit.button(v, _stage_name(n), new_game.emit.bind(n), WIDE)
+		UiKit.button(v, _stage_name(n), _new_run.bind(new_game.emit.bind(n)), WIDE)
 	UiKit.button(v, "กลับ", home, Vector2(160, 40)).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 func pause() -> void:
 	var v := _open(false, close)
 	_heading(v, "พักเกม")
 	UiKit.set_gold(UiKit.button(v, "เล่นต่อ", close, WIDE), true)
-	UiKit.button(v, "วิธีเล่น", help.bind(pause), WIDE)
+	_help_and_sound(v, pause)
 	if is_desktop:
 		UiKit.button(v, "ตั้งค่า", settings.bind(pause), WIDE)
 	UiKit.button(v, "เริ่มกระดานนี้ใหม่", replay.emit, WIDE)
@@ -207,7 +277,7 @@ func help(from: Callable) -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(buttons)
 	UiKit.button(buttons, "กลับ", from, Vector2(160, 40))
-	UiKit.set_gold(UiKit.button(buttons, "เล่นบทสอน", tutorial.emit, Vector2(160, 40)), true)
+	UiKit.set_gold(UiKit.button(buttons, "เล่นบทสอน", _new_run.bind(tutorial.emit), Vector2(160, 40)), true)
 
 func settings(from: Callable) -> void:
 	var v := _open(backdrop.visible, from)
@@ -342,6 +412,8 @@ func ending() -> void:
 func finished(epilogue := "") -> void:
 	in_run = false
 	var won := game.board.won
+	if not epilogue:   # ฉากจบเล่นเสียงไปแล้ว
+		Sound.play("win" if won else "lose")
 	var v := _open(false, close)
 	_heading(v, "จบบริบูรณ์" if epilogue else "ชนะแล้ว!" if won else "ค่ายแตกแล้ว", 32, UiKit.GOLD if won else Color("ff9c8a"))
 	_heading(v, epilogue if epilogue else "ปราบรังมอนสเตอร์ครบ แสงกลับมาแล้ว" if won else "ทหารหมดค่าย ลองจ้างเพิ่มก่อนวันบุก", 15)

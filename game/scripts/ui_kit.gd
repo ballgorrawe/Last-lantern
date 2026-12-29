@@ -62,6 +62,7 @@ static func button(parent: Node, text: String, action: Callable, min_size := Vec
 	b.text = text
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(Sound.play.bind("tap"))
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b

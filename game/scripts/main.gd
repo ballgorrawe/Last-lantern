@@ -33,6 +33,7 @@ var wood_label: Label
 var iron_label: Label
 var dwarf_label: Label
 var shop := Shop.new()
+var asked := Guide.NOWHERE   # ช่องที่นิ้วแตะไว้ รอแตะซ้ำเพื่อวางตึก
 var shop_button: Button
 var holding_panel: Control   # ของที่ซื้อมา รอวาง แทนปุ่มอื่นด้านขวา
 var holding_card: Button
@@ -85,6 +86,7 @@ func _ready() -> void:
 	layer.add_child(ui)
 	_build_ui()
 
+	add_child(Sound.new())
 	menu.game = game
 	guide.game = game
 	menu.seed_chosen.connect(_start)
@@ -102,6 +104,9 @@ func _ready() -> void:
 
 	get_viewport().size_changed.connect(_fit_board)
 	_fit_board()
+	if game.recall():
+		_show_run()
+		menu.in_run = true
 	menu.home()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -354,20 +359,33 @@ func _mode_button(m: Mode, rect: Rect2) -> void:
 
 func _start(new_seed: int, stage := game.stage) -> void:
 	game.start(new_seed, stage)
-	run += 1
-	busy = false
-	mode = Mode.EXPLORE
-	shop.hide()
-	zoom = 1.0
-	focus = _center_of(Board.CAMP)
-	_place_board()
-	view.clear_effects()
+	_show_run()
 	guide.stop()
 	if stage == 1 and new_seed == Guide.SEED and not Menu.setting("tutorial", "done", false):
 		guide.begin()
 	menu.in_run = true
 	menu.close()
 	_refresh()
+
+## ล้างหน้าจอให้พร้อมสำหรับรอบใน game
+func _show_run() -> void:
+	run += 1
+	busy = false
+	mode = Mode.EXPLORE
+	asked = Guide.NOWHERE
+	shop.hide()
+	zoom = 1.0
+	focus = _center_of(Board.CAMP)
+	_place_board()
+	view.clear_effects()
+	_refresh()
+
+## บันทึกเองทุกครั้งที่กระดานเปลี่ยน จบรอบแล้วลบทิ้ง (บทสอนไม่บันทึก เริ่มใหม่ได้เลย)
+func _keep() -> void:
+	if game.over() or guide.teaching():
+		game.forget()
+	elif menu.in_run and not busy:
+		game.keep()
 
 func _on_tapped(p: Vector2i) -> void:
 	if busy or game.over() or (guide.teaching() and p != guide.cell):
@@ -390,8 +408,20 @@ func _on_tapped(p: Vector2i) -> void:
 		view.animate(game.explore(p) if mode == Mode.EXPLORE else game.raid(p), p)
 		done = game.points != points_left or game.day != day
 	else:
-		done = game.build(p, BUILD_KIND[mode])
+		var kind_held: int = BUILD_KIND[mode]
+		if game.can_build(asked, kind_held) and game.footprint(asked, kind_held).has(p):
+			p = asked
+		elif view.by_touch and not guide.teaching() and game.can_build(p, kind_held):
+			asked = p
+			view.hover = p
+			Sound.play("tap")
+			_refresh()
+			return
+		done = game.build(p, kind_held)
 		if done:
+			Sound.play("build")
+			asked = Guide.NOWHERE
+			view.hover = Guide.NOWHERE if view.by_touch else view.hover
 			view.pop_building(game.board.at(p).front)
 			mode = Mode.EXPLORE
 	if not done:
@@ -401,8 +431,12 @@ func _on_tapped(p: Vector2i) -> void:
 	_taught()
 	if game.hurt:
 		_shake()
+		Sound.play("hit")
+	elif was_explore:
+		Sound.play("coin" if game.board.at(p).terrain == CellData.Terrain.HILL else "open")
 	if game.board.nests_left() < nests:
 		view.fight(p, kind)
+		Sound.play("sword")
 	if game.board.won:
 		view.say(p, "ปราบรังครบแล้ว!", GOOD)
 	elif game.board.nests_left() < nests:
@@ -434,6 +468,7 @@ func _on_tapped(p: Vector2i) -> void:
 func _meet(day: int) -> void:
 	busy = true
 	_refresh()
+	Sound.play("chime")
 	var now := run
 	await get_tree().create_timer(0.7).timeout
 	if now != run:
@@ -460,11 +495,13 @@ func _fight_dragon() -> void:
 	mode = Mode.EXPLORE
 	busy = true
 	_refresh()
+	Sound.play("roar")
 	menu.dragon_fight(func():
 		busy = false
 		if game.day != day:
 			_day_over(0.0)
 		elif game.board.won:
+			Sound.play("win")
 			menu.ending()
 		elif game.over():
 			menu.finished()
@@ -475,6 +512,7 @@ func _fight_dragon() -> void:
 func _light(p: Vector2i) -> void:
 	if game.use_lantern(p):
 		view.say(p, "{lantern}", GOOD)
+		Sound.play("chime")
 		_taught()
 		mode = Mode.EXPLORE
 	else:
@@ -502,13 +540,17 @@ func _day_over(delay: float) -> void:
 	if now != run:
 		return
 	busy = false
+	_keep()
 	if game.over():
 		menu.in_run = false
 	if game.report.raid > 0:
+		Sound.play("horn")
 		menu.raid_night(guide.night_line())
 	elif game.over():
 		menu.finished()
 	else:
+		if game.report.burned:
+			Sound.play("roar")
 		menu.day_end(guide.night_line())
 
 ## เว้นจังหวะให้เห็นกระดานก่อนขึ้นหน้าจบรอบ
@@ -547,6 +589,9 @@ func _update_hint() -> void:
 		view.hint = Game.NEED_TEXT[game.missing(view.hover)] if c.scouted and game.missing(view.hover) else "{swords} " + Game.icons(Game.RAID_COST, "-")
 	elif mode == Mode.LANTERN:
 		view.hint = "{lantern}"
+	elif BUILD_KIND.has(mode) and view.hover == asked:
+		view.plan = game.footprint(asked, BUILD_KIND[mode])
+		view.hint = "แตะซ้ำ " + _yield_text(BUILD_KIND[mode], c.number)
 	elif c.damaged:
 		view.hint = "เสียหาย ซ่อมเสร็จเมื่อจบวัน"
 	elif BUILD_KIND.has(mode) and game.can_build(view.hover, BUILD_KIND[mode]):
@@ -576,10 +621,12 @@ func _yield_text(kind: int, number: int) -> String:
 func _on_bought(id: String) -> void:
 	if Shop.GOODS[id].has("kind"):
 		mode = BUILD_KIND.find_key(Shop.GOODS[id].kind)
+		asked = Guide.NOWHERE
 		UiKit.fill(holding_card, [[id, 48], Shop.GOODS[id].name])
 		UiKit.fill(holding_price, ["ราคา "] + Shop.price(shop.cost(id)))
 		shop.hide()
 	elif game.hire() if id == Shop.SOLDIER else game.train_dwarf():
+		Sound.play("coin")
 		if guide.teaching():
 			shop.hide()
 	_taught()
@@ -699,7 +746,7 @@ func _refresh() -> void:
 	elif board.won:
 		speech.text = "มังกรล้มแล้ว เราทำได้!" if board.boss else "ปราบรังครบแล้ว เราทำได้!"
 	else:
-		speech.text = guide.speech(BUILD_KIND.get(mode, CellData.Building.NONE), mode == Mode.FLAG, mode == Mode.RAID, mode == Mode.LANTERN)
+		speech.text = Guide.AGAIN if placing and asked != Guide.NOWHERE else guide.speech(BUILD_KIND.get(mode, CellData.Building.NONE), mode == Mode.FLAG, mode == Mode.RAID, mode == Mode.LANTERN)
 	for c in advice:
 		c.visible = not guide.teaching()
 	UiKit.fill(mode_buttons[Mode.EXPLORE], [["spyglass", 32]])
@@ -723,3 +770,4 @@ func _refresh() -> void:
 				view.highlight.append(p)
 	_update_hint()
 	_show_lesson()
+	_keep()

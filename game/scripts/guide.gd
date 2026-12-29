@@ -117,6 +117,8 @@ func _hidden_nests(p: Vector2i) -> int:
 func _sure_nests(flagged: bool) -> Array:
 	return game.board.deduce().nests.filter(func(p: Vector2i): return game.board.at(p).flagged == flagged)
 
+const AGAIN := "แตะซ้ำที่เดิมเพื่อวาง\nหรือแตะช่องอื่นเพื่อย้าย"
+
 func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: bool) -> String:
 	if build_mode != CellData.Building.NONE:
 		return "ค่ายทหารกินที่ 2×2 ช่อง แตะช่องกรอบเหลือง" if build_mode == BARRACKS else "แตะช่องเหลืองเพื่อวาง แล้วค่อยจ่ายของ"

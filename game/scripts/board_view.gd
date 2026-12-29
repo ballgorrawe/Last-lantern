@@ -26,6 +26,7 @@ var floats: Array[Dictionary] = []   # ข้อความที่ลอย�
 var warn: Array[Vector2i] = []       # รังที่คืนนี้จะออกมาตีตึก
 var target := Vector2i(-1, -1)       # ช่องที่บทสอนชี้
 var hover := Vector2i(-1, -1)
+var by_touch := false   # การแตะล่าสุดมาจากนิ้ว ไม่ใช่เมาส์
 var plan: Array[Vector2i] = []       # ช่องที่ตึกจะกินถ้าแตะตรงที่ชี้
 var holding := CellData.Building.NONE   # ตึกที่ซื้อมา รอวาง
 var hint := ""                       # ข้อความเหนือช่องที่เมาส์ชี้
@@ -148,7 +149,7 @@ func _draw() -> void:
 		_outline(p, Color("ffe27a"), 4.0)
 	if not plan.is_empty() and BUILDINGS.has(holding):   # เงาตึกก่อนวาง
 		var big := plan.size() > 1
-		_sprite(BUILDINGS[holding], top_of(plan[-1]), 128.0 if big else 60.0, 12 if big else 4, Color(1, 1, 1, 0.65))
+		_sprite(BUILDINGS[holding], top_of(plan[-1]), 128.0 if big else 60.0, 12 if big else 4, Color(1, 1, 1, 0.9))
 	if board.inside(hover) and not board.lost and not board.won:
 		_outline(hover, Color.WHITE, 2.0)
 		if hint != "":
@@ -318,6 +319,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				# แตะ = กดแล้วปล่อยที่เดิม ถ้าลากคือเลื่อนแมป
 				if held and not dragged and board.inside(_cell_under(event)):
+					by_touch = event.device == InputEvent.DEVICE_ID_EMULATION
 					tapped.emit(_cell_under(event))
 				held = false
 		elif not event.pressed:

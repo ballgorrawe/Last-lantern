@@ -49,6 +49,7 @@ func _init() -> void:
 		_cursed()
 	else:
 		_dragon()
+		_save()
 	var careful := _simulate(true)
 	var novice := _simulate(false)
 	print("CAREFUL ", careful, "\nNOVICE ", novice)
@@ -160,6 +161,30 @@ func _raids() -> void:
 		return
 	check(false, "no farm plot beside a nest")
 
+
+## บันทึกกลางรอบแล้วเปิดใหม่ ต้องได้เกมเดิมทุกค่า และสุ่มต่อเหมือนเดิม
+func _save() -> void:
+	var g := Game.new()
+	g.start(11, 5)
+	var rng := RandomNumberGenerator.new()
+	for i in 14:
+		g.soldiers = 9
+		_turn(g, rng, true)
+	check(not g.over(), "still playing when saved")
+	g.keep()
+	var h := Game.new()
+	check(h.recall(), "save loads")
+	for pair in [[g, h], [g.board, h.board]] + range(g.board.cells.size()).map(func(i: int): return [g.board.cells[i], h.board.cells[i]]):
+		for prop in pair[0].get_property_list():
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not prop.name in ["board", "luck", "cells", "report", "message", "hurt", "repelled", "stolen", "event", "duel"]:
+				check(pair[0].get(prop.name) == pair[1].get(prop.name), "saved " + prop.name)
+	check(g.luck.randi() == h.luck.randi(), "luck goes on")
+	var f := FileAccess.open(Game.SAVE, FileAccess.WRITE)
+	f.store_string("broken")
+	f.close()
+	check(not Game.new().recall(), "a broken save is ignored")
+	g.forget()
+	check(not Game.new().recall(), "forget removes the save")
 
 ## กระดานสอนต้องมีช่องให้ชี้ครบทุกขั้น ถ้าเปลี่ยนวิธีสุ่มกระดานแล้วพัง ให้หา Guide.SEED ใหม่
 func _lesson() -> void:

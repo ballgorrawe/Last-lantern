@@ -127,6 +127,48 @@ func start(new_seed: int, new_stage := 1) -> void:
 	report = {}
 	message = ""
 
+## บันทึกรอบที่เล่นค้าง ใช้ค่าสุ่มต่อจากเดิม ปิดแล้วเปิดใหม่จึงเปลี่ยนโชคไม่ได้
+const SAVE := "user://run.save"
+const SAVE_VERSION := 1   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
+const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance"]
+const KEPT_BOARD := ["seed_value", "boss"]
+const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
+	"scouted", "monsters", "damaged", "number"]
+
+func keep() -> void:
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f:
+		f.store_var({"version": SAVE_VERSION, "luck": [luck.seed, luck.state], "game": _pack(self, KEPT),
+			"board": _pack(board, KEPT_BOARD), "cells": board.cells.map(_pack.bind(KEPT_CELL))})
+
+func _pack(from: Object, names: Array) -> Array:
+	return names.map(func(n: String): return from.get(n))
+
+## เล่นต่อจากที่บันทึก คืน false ถ้าไม่มีหรือไฟล์ใช้ไม่ได้
+func recall() -> bool:
+	var f := FileAccess.open(SAVE, FileAccess.READ)
+	if f == null or f.get_length() == 0:
+		return false
+	var data: Variant = f.get_var()
+	if not data is Dictionary or data.get("version") != SAVE_VERSION or data.cells.size() != Board.SIZE * Board.SIZE:
+		return false
+	start(data.board[0], data.game[0])
+	_unpack(self, KEPT, data.game)
+	_unpack(board, KEPT_BOARD, data.board)
+	for i in board.cells.size():
+		_unpack(board.cells[i], KEPT_CELL, data.cells[i])
+	luck.seed = data.luck[0]
+	luck.state = data.luck[1]
+	return true
+
+func _unpack(to: Object, names: Array, values: Array) -> void:
+	for i in names.size():
+		to.set(names[i], values[i])
+
+func forget() -> void:
+	if FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(SAVE)
+
 func over() -> bool:
 	return board.lost or board.won
 

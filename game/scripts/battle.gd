@@ -16,6 +16,7 @@ var dwarves := 0
 var lost := 0
 var clock := 0.0
 var over := false
+var struck := 0   # ฟันไปแล้วกี่ครั้ง ใช้เล่นเสียงดาบ
 
 func _init(report: Dictionary) -> void:
 	soldiers = report.soldiers
@@ -33,10 +34,16 @@ func _length() -> float:
 
 func _process(delta: float) -> void:
 	clock += delta
+	if _strikes() > struck:
+		struck = _strikes()
+		Sound.play("sword")
 	if not over and clock >= _length():
 		over = true
 		finished.emit()
 	queue_redraw()
+
+func _strikes() -> int:
+	return clampi(floori((clock - RUN - HIT) / GAP) + 1, 0, monsters)
 
 func _strike(i: int) -> float:
 	return RUN + i * GAP + HIT
