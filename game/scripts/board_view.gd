@@ -200,7 +200,8 @@ func _draw_mark(p: Vector2i) -> void:
 	var c := board.at(p)
 	if c.opened and c.number > 0 and reveal.get(p, 0.0) <= FADE:
 		var color: Color = NUMBER_COLORS[mini(c.number, 4) - 1]
-		var heads := board.kinds_near(p).filter(func(k: int): return HEADS.has(k))
+		var near := board.kinds_near(p)
+		var heads := HEADS.keys().filter(func(k: int): return near.has(k))
 		var step := minf(16.0, 36.0 / maxi(1, heads.size()))   # หลายหัวซ้อนกันจะได้ไม่ล้นช่อง
 		var spot := top_of(p) - Vector2(heads.size() * step / 2, 0)
 		var middle := HALF_H

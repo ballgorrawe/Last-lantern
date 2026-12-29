@@ -60,6 +60,8 @@ var focus := Vector2.ZERO   # จุดบนกระดานที่อย�
 var gear: TextureButton
 var danger := PanelContainer.new()   # การโจมตีครั้งถัดไป
 var danger_rows := VBoxContainer.new()
+var info := PanelContainer.new()   # ตัวเลขที่ชี้หรือแตะอยู่ แปลว่าอะไร
+var info_rows := VBoxContainer.new()
 
 func _ready() -> void:
 	var back := CanvasLayer.new()
@@ -141,6 +143,14 @@ func _build_ui() -> void:
 	danger_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	danger.add_child(danger_rows)
 	ui.add_child(danger)
+
+	info.add_theme_stylebox_override("panel", UiKit.box("panel", 16, 24))
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_rows.add_theme_constant_override("separation", 0)
+	info.add_child(info_rows)
+	info.hide()
+	ui.add_child(info)
 
 	flash = ColorRect.new()
 	flash.color = Color(0.8, 0.1, 0.05)
@@ -224,6 +234,7 @@ func _place_board() -> void:
 	focus = focus.clamp(middle - room, middle + room)
 	view.scale = Vector2(k, k)
 	view.position = _screen_middle() - focus * k
+	info.hide()
 
 func _screen_middle() -> Vector2:
 	return get_viewport_rect().size / 2 + Vector2(0, 22)
@@ -400,6 +411,8 @@ func _keep() -> void:
 func _on_tapped(p: Vector2i) -> void:
 	if busy or game.over() or (guide.teaching() and p != guide.cell):
 		return
+	if view.by_touch and not BUILD_KIND.has(mode):   # นิ้วชี้ค้างไม่ได้ แตะเลขแทนการชี้ แตะซ้ำคือปิด
+		view.hover = p if game.board.at(p).opened and p != view.hover else Guide.NOWHERE
 	if mode == Mode.FLAG:
 		_on_flag(p)
 		return
@@ -421,6 +434,9 @@ func _on_tapped(p: Vector2i) -> void:
 			_day_over(1.0)
 		else:
 			_refresh()
+		return
+	if _explains(p):
+		_update_hint()
 		return
 	var was_raid := mode == Mode.RAID
 	var was_explore := mode == Mode.EXPLORE
@@ -612,10 +628,13 @@ func _on_flag(p: Vector2i) -> void:
 func _update_hint() -> void:
 	view.hint = ""
 	view.plan.clear()
+	info.hide()
 	if game.board.cells.is_empty() or not game.board.inside(view.hover) or view.hover == Board.CAMP:
 		return
 	var c := game.board.at(view.hover)
-	if view.hover == game.board.lair():
+	if _explains(view.hover) and not c.damaged and mode != Mode.LANTERN:
+		_explain(view.hover)
+	elif view.hover == game.board.lair():
 		view.hint = "แตะดูบอส"
 	elif mode == Mode.EXPLORE and not c.opened:
 		view.hint = ("{goblin} กด {swords}" if game.can_raid(view.hover) else "{goblin} ยังเดินไปไม่ถึง") if c.scouted and c.nest else "มีธงอยู่" if c.flagged else Game.icons(Game.OPEN_COST[c.terrain], "-")
@@ -637,8 +656,56 @@ func _update_hint() -> void:
 		view.hint = _yield_text(BUILD_KIND[mode], c.number)
 	elif c.building != CellData.Building.NONE:
 		view.hint = _yield_text(c.building, c.number)
-	elif c.opened and c.number > 0:
+	elif c.opened and c.number > 0:   # ระหว่างบทสอน
 		view.hint = "%d{goblin} รอบช่องนี้" % c.number
+
+## ช่องที่ชี้แล้วมีคำอธิบายตัวเลข
+func _explains(p: Vector2i) -> bool:
+	var c := game.board.at(p)
+	return c.opened and c.number > 0 and not BUILD_KIND.has(mode) and not guide.teaching() and not busy and not game.over()
+
+## กล่องแปลตัวเลข: มีใครกี่ฐาน ต้องใช้อะไร และได้ผลผลิตเท่าไร วางข้างช่องไม่ให้บังหมอกรอบ ๆ
+func _explain(p: Vector2i) -> void:
+	for old in info_rows.get_children():
+		info_rows.remove_child(old)
+		old.queue_free()
+	var c := game.board.at(p)
+	var good := Color("2f6b1f")
+	var red := Color("b02a1a")
+	UiKit.picture_row(info_rows, ["รอบช่องนี้มีศัตรู %d แห่ง" % c.number], 15)
+	var kinds := game.board.kinds_near(p)
+	if game.board.boss:   # ผนึกต้องหาเอง จึงนับรวมกับก็อบลิน
+		kinds = kinds.map(func(k: int): return CellData.Nest.GOBLIN if k == CellData.Nest.SEAL else k)
+	for kind in [CellData.Nest.GOBLIN, CellData.Nest.SKELETON, CellData.Nest.BANDIT, CellData.Nest.CURSED, CellData.Nest.BOSS]:
+		if not kinds.has(kind):
+			continue
+		var row := []
+		var color := good
+		match kind:
+			CellData.Nest.GOBLIN:
+				row = [["goblin", 28], "%s %d  ตีได้เลย" % ["ก็อบลินหรือผนึก" if game.board.boss else "ก็อบลิน", kinds.count(kind)]]
+			CellData.Nest.SKELETON:
+				row = [["skeleton", 28], "โครงกระดูก %d  %s" % [kinds.count(kind), "มีคนแคระแล้ว" if game.dwarves else "ต้องมีคนแคระ"], ["dwarf", 26]]
+				color = good if game.dwarves else red
+			CellData.Nest.BANDIT:
+				row = [["bandit", 28], "โจร %d  เปิดโดนแล้วของหาย" % kinds.count(kind)]
+			CellData.Nest.CURSED:
+				var ready := game.working(CellData.Building.MAGE) > 0
+				row = [["cursed", 28], "อัศวินต้องสาป %d  %s" % [kinds.count(kind), "มีหอจอมเวทแล้ว" if ready else "ต้องมีหอจอมเวท"], ["mage", 26]]
+				color = good if ready else red
+			CellData.Nest.BOSS:
+				row = [["lair", 28], "ถ้ำบอส"]
+				color = UiKit.INK
+		UiKit.picture_row(info_rows, row, 14, color).alignment = BoxContainer.ALIGNMENT_BEGIN
+	var gives := _yield_text(c.building, c.number) if c.building != CellData.Building.NONE else "ผลผลิตช่องนี้ %d เท่า" % game.multiplier(c.number)
+	UiKit.picture_row(info_rows, UiKit.parts(gives, 20), 13, Color("7a5a34"))
+	view.plan.assign(game.board.neighbors(p).filter(func(n: Vector2i): return not game.board.at(n).opened))
+	info.show()
+	info.reset_size()
+	var middle := view.position + _center_of(p) * view.scale
+	var away := BoardView.HALF_W * 2 * view.scale.x + 6
+	var left := middle.x - away - info.size.x if middle.x > ui.size.x / 2 else middle.x + away
+	info.position = Vector2(left, middle.y - info.size.y / 2).clamp(Vector2(4, 46), ui.size - info.size - Vector2(4, 4))
 
 ## สายฟ้าเล็กมุมปุ่ม = กดใช้แล้วเสียแรง 1
 func _bolt(b: Button) -> void:
