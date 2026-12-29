@@ -69,7 +69,14 @@ func _ready() -> void:
 	tex["seal"] = load("res://assets/icons/seal.png")
 	tex["ice"] = load("res://assets/tiles/ice.png")
 	tex["frozen"] = load("res://assets/icons/frozen.png")
-	tex["glow"] = load("res://assets/tiles/glow.png")
+	var soft := GradientTexture2D.new()   # แสงขอบนุ่ม
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
+	soft.gradient = Gradient.new()
+	soft.gradient.set_color(0, Color.WHITE)
+	soft.gradient.set_color(1, Color(1, 1, 1, 0))
+	tex["glow"] = soft
 	for n in ["guard", "goblin", "soldier", "skeleton", "dwarf", "bandit", "cursed", "wolf", "troll", "witch"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage", "storehouse"]:
@@ -183,7 +190,10 @@ func _draw() -> void:
 			var p := Vector2i(x, s - x)
 			if board.inside(p):
 				_draw_cell(p)
+	_firelight(top_of(board.camp))
 	for q in board.land:
+		if board.at(q).building == CellData.Building.BONFIRE:
+			_firelight(top_of(q) + Vector2(20, -6))
 		if board.at(q).building != CellData.Building.NONE and threats.has(board.at(q).front):
 			_outline(q, Color(1.0, 0.25, 0.15, 0.55 + 0.45 * sin(clock * 5.0)), 4.0)
 	for c in board.cells:
@@ -290,12 +300,16 @@ func _smoke(at: Vector2, beat: float, dark: bool) -> void:
 		var tint := Color(0.16, 0.14, 0.15) if dark else Color(0.92, 0.9, 0.88)
 		draw_circle(at + Vector2(sin(t * 5.0 + beat * 9) * 4 + t * 9, -t * 30), 2.0 + t * 5.0, Color(tint, (0.5 if dark else 0.3) * sin(t * PI)))
 
-## แสงกองไฟวูบไหว กับสะเก็ดไฟ
-func _campfire(top: Vector2) -> void:
-	var flicker := 0.75 + 0.15 * sin(clock * 9.0) + 0.1 * sin(clock * 23.0)
-	var wide := 120.0 + 8 * flicker
+## แสงส้มนุ่ม ๆ รอบกองไฟ ค่อย ๆ วูบ วาดหลังพื้นทุกช่องจึงสว่างเท่ากันทุกด้าน
+func _firelight(top: Vector2) -> void:
+	var wide := 170.0 + 6.0 * sin(clock * 1.6)
 	var at := top + Vector2(-20, 24)
-	draw_texture_rect(tex["glow"], Rect2(at - Vector2(wide, wide * 0.6) / 2, Vector2(wide, wide * 0.6)), false, Color(1.0, 0.75, 0.35, 0.4 * flicker))
+	draw_texture_rect(tex["glow"], Rect2(at - Vector2(wide, wide * 0.55) / 2, Vector2(wide, wide * 0.55)), false,
+		Color(1.0, 0.58, 0.2, 0.34 + 0.05 * sin(clock * 1.6) + 0.02 * sin(clock * 3.7)))
+
+## สะเก็ดไฟลอยจากกองไฟ
+func _campfire(top: Vector2) -> void:
+	var at := top + Vector2(-20, 24)
 	for i in 5:
 		var t := fposmod(clock * 0.5 + i * 0.21, 1.0)
 		draw_circle(at + Vector2(sin(clock * 2.0 + i * 2) * 6, -6 - t * 34), 1.6 * (1.0 - t), Color(1.0, 0.7, 0.25, 1.0 - t))
