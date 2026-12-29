@@ -45,7 +45,7 @@ const HOUSE_STORE := Vector3i(6, 6, 3)    # คลังหนึ่งหลั
 const STAGES := [
 	{},
 	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "raid": Vector2i(2, 2), "nests": {CellData.Nest.BOSS: 1}},
-	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 3), "nests": {CellData.Nest.SKELETON: 8}},
+	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 3), "nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 8}},
 	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(3, 4),
 		"nests": {CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
 	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(3, 4),
@@ -57,6 +57,7 @@ const LAST_STAGE := 5
 # บอสประจำด่าน ล้มได้คือชนะ power = แรงตอนเริ่ม ลดลง 1 ต่อรังที่ปราบ (มังกรลดด้วยการสู้แทน)
 const BOSSES := {
 	1: {"name": "ราชาก็อบลิน", "picture": "goblin_king", "power": 20},
+	2: {"name": "แม่ทัพโครงกระดูก", "picture": "skeleton_general", "power": 20, "dwarf": true},   # dwarf = ต้องมีคนแคระจึงสู้ได้
 	5: {"name": "มังกร", "picture": "dragon", "power": 18},
 }
 const TOWN_CHEST := Vector3i(4, 4, 2)
@@ -660,7 +661,11 @@ func _burn() -> void:
 func can_slay() -> bool:
 	if over():
 		return false
-	return board.seals().is_empty() if board.boss else board.lair() != NOWHERE and reached(board.lair())
+	return board.seals().is_empty() if board.boss else board.lair() != NOWHERE and reached(board.lair()) and not boss_needs_dwarf()
+
+## บอสด่านนี้แพ้ค้อนคนแคระ แต่เรายังไม่มีคนแคระ
+func boss_needs_dwarf() -> bool:
+	return BOSSES[stage].has("dwarf") and dwarves == 0
 
 ## แรงบอสตอนนี้
 func foe() -> int:
@@ -750,7 +755,11 @@ func can_pay(cost: Vector3i) -> bool:
 
 func _pay(cost: Vector3i) -> bool:
 	if not can_pay(cost):
-		message = "ต้องใช้ " + icons(cost)
+		var lack := PackedStringArray()
+		for axis in 3:
+			if stock[axis] < cost[axis]:
+				lack.append("%s ไม่พอ! ต้องใช้ %d มี %d" % [["{bread}", "{logs}", "{iron}"][axis], cost[axis], stock[axis]])
+		message = "  ".join(lack)
 		_note("short", {"cost": _list(cost)})
 		return false
 	stock -= cost

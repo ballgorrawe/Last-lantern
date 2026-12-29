@@ -186,6 +186,14 @@ func _boss() -> void:
 	walk(g, g.board.lair())
 	g.stock = Vector3i(40, 0, 0)
 	check(g.slay() and g.board.lost, "rushing the boss is a loss")
+	g.start(1, 2)
+	check(g.board.lair() != Game.NOWHERE and g.foe() == Game.BOSSES[2].power, "stage two has its own boss")
+	walk(g, g.board.lair())
+	g.stock = Vector3i(40, 0, 0)
+	g.soldiers = 40
+	check(g.boss_needs_dwarf() and not g.can_slay() and not g.slay(), "the skeleton general needs a dwarf")
+	g.dwarves = 1
+	check(g.slay() and g.board.won, "with a dwarf the general falls")
 
 ## มอนที่ตีค่ายเริ่มน้อยแล้วเพิ่ม และไม่มีใครพังตึกช่วงต้น
 func _pressure() -> void:
@@ -479,7 +487,7 @@ func _events() -> void:
 
 ## ด่าน 2 ขึ้นไป: เหมือง ค่ายทหาร หอ แล้วคนแคระ คืน true ถ้าใช้แต้มไปแล้ว
 func _town(g: Game, careful: bool) -> bool:
-	if g.can_slay():
+	if g.board.boss and g.can_slay():
 		while g.power() < g.dragon and g.hire():
 			pass
 		var ready := g.power() >= g.dragon or g.army() >= g.beds() if careful else g.power() >= 6

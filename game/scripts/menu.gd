@@ -44,9 +44,9 @@ const STORY := ["", "", "ช่างตีเหล็กคนแคระข�
 	"พระราชาเคยทำสัญญากับมังกร เพื่อชุบชีวิตเจ้าหญิง", "ยกทัพบุกรังมังกร จบเรื่องนี้ด้วยมือเรา"]
 const NEW_THINGS := [[], [], [
 	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
-	[["barracks", 52], "=", "2×2"], "ค่ายทหารกินที่ 4 ช่อง",
-	[["barracks", 48], ">", ["helmet", 34], "+4"], "ยิ่งมีค่าย ยิ่งรับทหารได้",
+	[["barracks", 48], "2×2 >", ["helmet", 34], "+4"], "ค่ายทหารกินที่ 4 ช่อง",
 	[["dwarf", 44], ["swords", 28], ["skeleton", 44]], "โครงกระดูกแพ้คนแคระ",
+	[["dwarf", 44], ["swords", 28], ["skeleton_general", 52]], "ชนะเมื่อล้มแม่ทัพ",
 ], [
 	[["tower", 46], ["swords", 28], ["goblin", 40]], "หอหนึ่งหลังกันมอน 1 ตัว",
 	[["bandit", 44], ">", ["bread", 30], ["logs", 30]], "เผลอโดนโจร ของหาย",
@@ -242,6 +242,7 @@ func _briefing() -> void:
 	if game.stage > 1:
 		_heading(v, _stage_name(game.stage), 26, UiKit.GOLD)
 		_heading(v, STORY[game.stage], 14)
+		_heading(v, "เราย้ายมาตั้งค่ายใหม่ ทหารชุดเดิมอยู่เฝ้าเมืองเก่า มากับเรา %d คน\nค่ายใหม่รับได้ %d คน สร้างค่ายทหารเพื่อรับเพิ่ม" % [Game.START_SOLDIERS, Game.CAMP_BEDS], 14)
 		_cards(v, NEW_THINGS[game.stage], 2, Vector2(230, 100))
 		UiKit.set_gold(UiKit.button(v, "ออกเดินทาง", _set_out, WIDE), true)
 		return
@@ -465,11 +466,13 @@ func ask_boss(fight: Callable) -> void:
 	var box := _column(frame, 6)
 	UiKit.picture_row(box, [["soldier", 60], "เรา %d  " % game.power(), ["swords", 36], "  บอส %d" % game.foe(), [boss.picture, 110]], 22)
 	var outcome := "แรงเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "แรงเรายังไม่พอ ถ้าสู้ตอนนี้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
-	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if game.boss_needs_dwarf():
+		outcome = "%sแพ้ค้อนเท่านั้น ต้องมีคนแคระก่อน" % boss.name
+	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 and not game.boss_needs_dwarf() else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var how := "ทหาร 1 คน หรือหอ 1 หลัง ให้แรงเรา 1"
 	if not game.board.boss:
 		how += "\nปราบรัง 1 รัง บอสอ่อนลง 1 ถ้าสู้ไม่ชนะ บอสจะหายดี"
-		if not ready:
+		if not game.reached(game.board.lair()):
 			how += "\nต้องเปิดหมอกทำทางไปให้ถึงถ้ำของมันก่อน จึงสู้ได้"
 	UiKit.label(box, 14, how).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := HBoxContainer.new()
