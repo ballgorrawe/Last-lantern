@@ -62,8 +62,6 @@ const STAGES := [
 ]
 const DRAGON_STAGE := 5
 const LAST_STAGE := 6
-# การ์ดที่ติดตัวไปทั้งด่านนั้น ตามที่เลือกหลังล้มบอสด่านก่อน: [ไว้ชีวิต, เอาประโยชน์] ไว้ชีวิตนับไปเปิดตอนจบด้วย
-const SPOILS := {2: ["wall", "plow"], 3: ["shield", "axe"], 4: ["step", "spoils"], 5: ["holy", "levy"], 6: ["ember", "shield"]}
 # บอสประจำด่าน ล้มได้คือชนะ power = พลังตอนเริ่ม ลดลง MIGHT ต่อรังที่ปราบ (มังกรลดด้วยการสู้แทน)
 # kind = แพ้ทางเหมือนศัตรูชนิดไหน
 const LAIR_LOCK := 12                 # ต้องปราบรังเท่านี้ ประตูถ้ำบอสจึงเปิด กันรีบล้มบอสโดยข้ามทั้งแมป
@@ -137,7 +135,6 @@ const EVENTS := [
 ]
 
 # การ์ด: ตีรังแตกครบตาม CARD_AT เลือก 1 จาก 3 ใบ สายละใบ ใช้ได้จนจบด่าน แต่ละใบเปลี่ยนวิธีเล่น
-# gift = ไม่อยู่ในกองที่แจก ได้จากทางเลือกหลังล้มบอส (oil เหลือไว้ให้เซฟเก่า)
 const CARD_AT := [3, 6, 9]
 const CARDS := {
 	"fire": {"path": "นักรบ", "picture": "card_fire", "name": "เพลิงลาม", "text": "ตีฐานแตก ฐานที่ติดกัน\nแตกตามทั้งหมด"},
@@ -152,24 +149,12 @@ const CARDS := {
 	"fourth": {"path": "ผู้ถือตะเกียง", "picture": "card_fourth", "name": "เทียนเล่มที่สี่", "text": "ทุกวันมีเทียน\n4 เล่ม"},
 	"guide": {"path": "ผู้ถือตะเกียง", "picture": "card_guide", "name": "แสงนำทาง", "text": "เปิดหมอก ช่องปลอดภัย\nรอบช่องนั้นเปิดด้วย"},
 	"ghost": {"path": "ผู้ถือตะเกียง", "picture": "card_ghost", "name": "ย่องเงียบ", "text": "เปิดเจอศัตรู\nไม่เสียทหารและของ"},
-	"shield": {"gift": true, "path": "นักรบ", "picture": "card_shield", "name": "โล่คำสาบาน", "text": "ตีด้วยพลังพอดี\nเสี่ยงเสียคนแค่ 20%"},
-	"spoils": {"gift": true, "path": "นักรบ", "picture": "card_spoils", "name": "ของริบสงคราม", "text": "ตีฐานแตก\nได้อาหาร +2 ไม้ +1"},
-	"levy": {"gift": true, "path": "นักรบ", "picture": "card_levy", "name": "เกณฑ์ทัพ", "text": "ได้ทหาร 2 คนทันที\nไม่ใช้ที่พัก"},
-	"plow": {"gift": true, "path": "ช่างเมือง", "picture": "card_plow", "name": "คันไถเงิน", "text": "ฟาร์มที่อยู่ติดกัน\nได้อาหาร +1 ต่อหลัง"},
-	"axe": {"gift": true, "path": "ช่างเมือง", "picture": "card_axe", "name": "ขวานคม", "text": "โรงเลื่อยทุกหลัง\nได้ไม้ +1"},
-	"wall": {"gift": true, "path": "ช่างเมือง", "picture": "card_wall", "name": "กำแพงหิน", "text": "ศัตรูที่บุกค่าย\nน้อยลง 1 ตัวทุกครั้ง"},
-	"oil": {"gift": true, "path": "ผู้ถือตะเกียง", "picture": "card_oil", "name": "น้ำมันสำรอง", "text": "ส่องตะเกียงได้อีก\n2 ครั้งทันที"},
-	"holy": {"gift": true, "path": "ผู้ถือตะเกียง", "picture": "card_holy", "name": "น้ำมันศักดิ์สิทธิ์", "text": "ตีฐานแตกครบทุก 3 แห่ง\nได้ตะเกียง 1 ครั้ง"},
-	"ember": {"gift": true, "path": "ผู้ถือตะเกียง", "picture": "card_ember", "name": "ไฟดวงสุดท้าย", "text": "กองไฟละลายน้ำแข็ง\nไกลขึ้น 1 ช่อง"},
-	"step": {"gift": true, "path": "ผู้ถือตะเกียง", "picture": "card_step", "name": "ก้าวเบา", "text": "เปิดป่าและภูเขา\nใช้อาหารลดลง 1"},
 }
-const SHIELD_RISK := 0.2
 const NO_LIMIT := 9999
 
 var board := Board.new()
 var cards := []        # การ์ดที่เลือกแล้วในรอบนี้
 var offer := []        # การ์ดที่รอให้เลือก
-var gift := ""         # การ์ดที่ติดมาจากด่านก่อน อยู่ใน cards ด้วยแต่ไม่นับเป็นใบที่เลือกในด่าน
 var event := {}        # เหตุการณ์ที่รอผู้เล่นเลือก
 var event_chance := EVENT_CHANCE
 var luck := RandomNumberGenerator.new()
@@ -204,7 +189,6 @@ func start(new_seed: int, new_stage := 1) -> void:
 	repelled = false
 	stolen = Vector3i.ZERO
 	board.cold = STAGES[stage].get("cold", false)
-	board.glow = Board.FIRE_WARMS
 	board.setup(new_seed, STAGES[stage].nests)
 	board.boss = stage == DRAGON_STAGE
 	luck.seed = new_seed   # กระดานเดิมเจอเหตุการณ์ลำดับเดิม
@@ -213,7 +197,6 @@ func start(new_seed: int, new_stage := 1) -> void:
 	fire_at = _next_fire() if board.boss else Vector2i(-1, -1)
 	event = {}
 	cards = []
-	gift = ""
 	offer = []
 	event_chance = EVENT_CHANCE
 	stock = STAGES[stage].stock
@@ -230,28 +213,14 @@ func start(new_seed: int, new_stage := 1) -> void:
 	seconds = 0.0
 	_last_note = Time.get_ticks_msec() if logging else 0
 
-## รับการ์ดที่ติดมาจากด่านก่อน pick = ทางที่เลือก (-1 = ไม่เคยเลือก)
-func receive(pick: int) -> void:
-	if pick < 0 or not SPOILS.has(stage):
-		return
-	gift = SPOILS[stage][pick]
-	_take(gift)
-	_note("spoils", {"pick": pick, "soldiers": 2 if gift == "levy" else 0})
-
 func _take(id: String) -> void:
 	cards.append(id)
-	if id == "levy":
-		soldiers += 2
-	elif id == "oil":
-		lanterns += 2
-	elif id == "fourth":
+	if id == "fourth":
 		points += 1
-	elif id == "ember":
-		board.glow += 1
 
 ## เลือกการ์ดในด่านนี้ไปแล้วกี่ใบ
 func picked() -> int:
-	return cards.size() - int(gift != "")
+	return cards.size()
 
 func _note(what: String, more := {}) -> void:
 	if not logging:
@@ -276,8 +245,8 @@ func _knew(p: Vector2i) -> String:
 ## บันทึกรอบที่เล่นค้าง ใช้ค่าสุ่มต่อจากเดิม ปิดแล้วเปิดใหม่จึงเปลี่ยนโชคไม่ได้
 const SAVE := "user://run.save"
 const SAVE_VERSION := 2   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
-const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds", "cards", "offer", "gift"]
-const KEPT_BOARD := ["seed_value", "boss", "glow"]
+const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds", "cards", "offer"]
+const KEPT_BOARD := ["seed_value", "boss"]
 const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
 	"scouted", "monsters", "damaged", "number", "rich"]
 
@@ -301,6 +270,8 @@ func recall() -> bool:
 	start(data.board[0], data.game[0])
 	_unpack(self, KEPT, data.game)
 	_unpack(board, KEPT_BOARD, data.board)
+	cards = cards.filter(func(id: String): return CARDS.has(id))   # เซฟเก่าอาจมีการ์ดที่เลิกใช้แล้ว
+	offer = offer.filter(func(id: String): return CARDS.has(id))
 	for i in board.cells.size():
 		_unpack(board.cells[i], KEPT_CELL, data.cells[i])
 		if data.cells[i].size() < KEPT_CELL.size():   # เซฟเก่ายังไม่จำเลขตอนวางตึก
@@ -359,27 +330,15 @@ func build_cost(kind: int) -> Vector3i:
 static func output(kind: int, number: int) -> Vector3i:
 	return OUTPUT[kind] * multiplier(number) + (FARM_BASE if kind == CellData.Building.FARM else Vector3i.ZERO)
 
-## ผลผลิตที่การ์ดเพิ่มให้ตึกหลังนี้
-func bonus(c: CellData) -> Vector3i:
-	if c.building == CellData.Building.FARM and "plow" in cards and board.neighbors(c.cell).any(
-			func(n: Vector2i): return board.at(n).building == CellData.Building.FARM):
-		return Vector3i(1, 0, 0)
-	if c.building == CellData.Building.SAWMILL and "axe" in cards:
-		return Vector3i(0, 1, 0)
-	return Vector3i.ZERO
-
 func open_cost(terrain: int) -> Vector3i:
-	var cost: Vector3i = OPEN_COST[terrain]
-	if "step" in cards and cost.x > 1:
-		cost.x -= 1
-	return cost
+	return OPEN_COST[terrain]
 
 ## แจกการ์ดสายละใบ ไม่ซ้ำกับที่มีแล้ว
 func _deal() -> void:
 	if over() or offer or picked() >= CARD_AT.size() or cleared() < CARD_AT[picked()]:
 		return
 	for path in ["นักรบ", "ช่างเมือง", "ผู้ถือตะเกียง"]:
-		var left := CARDS.keys().filter(func(id: String): return CARDS[id].path == path and not CARDS[id].has("gift") and not id in cards)
+		var left := CARDS.keys().filter(func(id: String): return CARDS[id].path == path and not id in cards)
 		offer.append(left[luck.randi_range(0, left.size() - 1)])
 
 func pick_card(id: String) -> bool:
@@ -387,7 +346,7 @@ func pick_card(id: String) -> bool:
 		return false
 	offer = []
 	_take(id)
-	_note("card", {"id": id, "soldiers": 2 if id == "levy" else 0})
+	_note("card", {"id": id, "soldiers": 0})
 	_deal()
 	return true
 
@@ -398,7 +357,7 @@ func income() -> Vector3i:
 	var total := Vector3i.ZERO
 	for c in board.cells:
 		if OUTPUT.has(c.building) and not c.damaged:
-			total += output(c.building, c.rich) + bonus(c)
+			total += output(c.building, c.rich)
 	return total
 
 ## เก็บของได้สูงสุด คลังที่พังไม่นับจนกว่าจะซ่อม
@@ -433,7 +392,7 @@ func days_to_raid() -> int:
 func raid_force() -> int:
 	var wave := (day + days_to_raid()) / RAID_EVERY - 1
 	var raid: Vector2i = STAGES[stage].raid
-	return maxi(0, raid.x + maxi(raid.y * wave, cleared() / RAID_PER) - working(CellData.Building.TOWER) - int("wall" in cards) - guarded())
+	return maxi(0, raid.x + maxi(raid.y * wave, cleared() / RAID_PER) - working(CellData.Building.TOWER) - guarded())
 
 ## รูปแทนศัตรูที่บุก แดนน้ำแข็งไม่มีก็อบลิน
 func raider() -> String:
@@ -682,7 +641,7 @@ func raid_toll(party: Vector2i, kind: int, force: int) -> int:
 
 ## โอกาสเสีย 1 คนทั้งที่ตีแตก
 func raid_risk(party: Vector2i, kind: int, force: int) -> float:
-	return STRONG_RISK if might(party, kind) >= force * 2 else SHIELD_RISK if "shield" in cards else STRIKE_RISK
+	return STRONG_RISK if might(party, kind) >= force * 2 else STRIKE_RISK
 
 func _fits(party: Vector2i) -> bool:
 	return party.x >= 0 and party.y >= 0 and party.x + party.y > 0 and party.x <= soldiers and party.y <= dwarves
@@ -742,8 +701,6 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 		if "captive" in cards and room() > 0:
 			soldiers += 1
 			joined = 1
-		if "holy" in cards and cleared() % 3 == 0:
-			lanterns += 1
 		if army() > 1 and luck.randf() < raid_risk(party, kind, force):   # คนสุดท้ายไม่ล้มเพราะโชค
 			_fall(1, party)
 	else:
@@ -756,7 +713,7 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 	return newly
 
 func loot(p: Vector2i) -> Vector3i:
-	return LOOTS[board.at(p).kind] + (Vector3i(2, 1, 0) if "spoils" in cards else Vector3i.ZERO)
+	return LOOTS[board.at(p).kind]
 
 ## ยิ่งมีทหารมาก คนสมัครใจยิ่งเหลือน้อย
 func hire_cost() -> Vector3i:

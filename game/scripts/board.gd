@@ -14,7 +14,6 @@ var lost := false
 var won := false
 var boss := false      # ด่านมังกร ปราบรังครบยังไม่ชนะ
 var cold := false      # แดนน้ำแข็ง ตัวเลขไกลไฟจับเป็นน้ำแข็ง อ่านไม่ได้
-var glow := FIRE_WARMS # กองไฟละลายน้ำแข็งได้ไกลกี่ช่อง
 
 func setup(new_seed: int, kinds := {}) -> void:
 	seed_value = new_seed
@@ -75,7 +74,7 @@ func _fires() -> Array[Vector2i]:
 ## ช่องนี้อุ่นพอให้อ่านตัวเลขและสร้างตึกได้ไหม
 func warm(p: Vector2i, fires := _fires()) -> bool:
 	return not cold or maxi(absi(p.x - CAMP.x), absi(p.y - CAMP.y)) <= CAMP_WARMS or fires.any(
-		func(f: Vector2i): return maxi(absi(p.x - f.x), absi(p.y - f.y)) <= glow)
+		func(f: Vector2i): return maxi(absi(p.x - f.x), absi(p.y - f.y)) <= FIRE_WARMS)
 
 ## ช่องที่เปิดแล้วแต่ยังเป็นน้ำแข็ง
 func frost() -> Dictionary:

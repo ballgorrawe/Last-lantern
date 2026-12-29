@@ -394,7 +394,6 @@ func _mode_button(m: Mode, rect: Rect2) -> void:
 func _start(new_seed: int, stage := game.stage) -> void:
 	PlayLog.save(game)   # รอบเก่าที่เลิกกลางคัน
 	game.start(new_seed, stage)
-	game.receive(Story.verdict(stage - 1))
 	_show_run()
 	guide.stop()
 	if stage == 1 and new_seed == Guide.SEED and not Menu.setting("tutorial", "done", false):
@@ -528,7 +527,7 @@ func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	elif was_explore:
 		view.say(p, Game.icons(game.open_cost(game.board.at(p).terrain), "-"), GOOD)
 	else:
-		view.say(p, _yield_text(game.board.at(p).building, game.board.at(p).rich, game.bonus(game.board.at(p))), GOOD)
+		view.say(p, _yield_text(game.board.at(p).building, game.board.at(p).rich), GOOD)
 	if game.event:
 		_meet(BoardView.MARCH + 0.5 if marched else 0.0)
 		return
@@ -669,7 +668,7 @@ func _update_hint() -> void:
 		view.plan = game.footprint(view.hover, BUILD_KIND[mode])
 		view.hint = _yield_text(BUILD_KIND[mode], c.number)
 	elif c.building != CellData.Building.NONE:
-		view.hint = _yield_text(c.building, c.rich, game.bonus(c))
+		view.hint = _yield_text(c.building, c.rich)
 	elif c.opened and not game.board.warm(view.hover):
 		view.hint = "{bonfire} ก่อไฟให้ละลาย"
 	elif c.opened and c.number > 0:   # ระหว่างบทสอน
@@ -723,7 +722,7 @@ func _explain(p: Vector2i) -> void:
 				row = [["lair", 28], "ถ้ำบอส"]
 				color = UiKit.INK
 		UiKit.picture_row(info_rows, row, 14, color).alignment = BoxContainer.ALIGNMENT_BEGIN
-	var gives := _yield_text(c.building, c.rich, game.bonus(c)) if c.building != CellData.Building.NONE else "สร้าง%s %s" % [Shop.name_of(Game.BUILD_ON.find_key(c.terrain)), _yield_text(Game.BUILD_ON.find_key(c.terrain), c.number)]
+	var gives := _yield_text(c.building, c.rich) if c.building != CellData.Building.NONE else "สร้าง%s %s" % [Shop.name_of(Game.BUILD_ON.find_key(c.terrain)), _yield_text(Game.BUILD_ON.find_key(c.terrain), c.number)]
 	UiKit.picture_row(info_rows, UiKit.parts(gives, 20), 13, Color("7a5a34"))
 	view.plan.assign(game.board.neighbors(p).filter(func(n: Vector2i): return not game.board.at(n).opened))
 	info.show()
@@ -739,7 +738,7 @@ func _bolt(b: Button) -> void:
 	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	t.position += Vector2(-7, 4)
 
-func _yield_text(kind: int, number: int, more := Vector3i.ZERO) -> String:
+func _yield_text(kind: int, number: int) -> String:
 	if kind == CellData.Building.BARRACKS:
 		return "รับทหารเพิ่ม %d{helmet}" % Game.BARRACKS_BEDS
 	if kind == CellData.Building.TOWER:
@@ -749,8 +748,8 @@ func _yield_text(kind: int, number: int, more := Vector3i.ZERO) -> String:
 	if kind == CellData.Building.MAGE:
 		return "ล้างคำสาปได้ +1{lantern}"
 	if kind == CellData.Building.BONFIRE:
-		return "ละลายน้ำแข็งรอบ ๆ %d ช่อง" % game.board.glow
-	return "%s ทุกวัน" % Game.icons(Game.output(kind, number) + more, "+")
+		return "ละลายน้ำแข็งรอบ ๆ %d ช่อง" % Board.FIRE_WARMS
+	return "%s ทุกวัน" % Game.icons(Game.output(kind, number), "+")
 
 ## ซื้อจากร้าน: ตึกต้องไปวางบนแมปก่อนถึงจ่าย คนมาทันที
 func _on_bought(id: String) -> void:

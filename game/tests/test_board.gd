@@ -74,8 +74,8 @@ func _init() -> void:
 				fails += 1
 	for scene in Story.CHOICES:
 		for pick in 2:
-			if not Story.TALES.has(scene + "ab"[pick]) or not Game.CARDS.has(Game.SPOILS[int(scene.substr(1)) + 1][pick]):
-				print("choice without an answer or a gift ", scene, pick)
+			if not Story.TALES.has(scene + "ab"[pick]):
+				print("choice without an answer ", scene, pick)
 				fails += 1
 	for line: String in Story.FACES:
 		var bits := line.split("_")

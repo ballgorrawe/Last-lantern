@@ -1,12 +1,12 @@
 extends SceneTree
-## ตัดรูปของด่าน 6 จาก ice.jpeg (4 ช่อง 3 แถว): พื้น 4 แบบ รังศัตรู ประตูน้ำแข็ง กองไฟ ไฟมังกร ก้อนน้ำแข็งที่ทับตัวเลข และเทียน (แรงของวัน)
+## ตัดรูปของด่าน 6 จาก ice.jpeg (4 ช่อง 3 แถว): พื้น 4 แบบ รังศัตรู ประตูน้ำแข็ง กองไฟ ก้อนน้ำแข็งที่ทับตัวเลข และเทียน (แรงของวัน)
 ## และทำรูปยืนของศัตรูใหม่จากชิ้นส่วนของ puppet.gd
 ## รันในโฟลเดอร์เกม (ต้องมีหน้าจอ): godot -s art_source/ice.gd
 const Cutter := preload("res://art_source/bosses.gd")
 const SHEET := ["tiles/grass6", "tiles/forest6", "tiles/hill6", "tiles/ice",
 	"buildings/nest_wolf", "buildings/nest_troll", "buildings/nest_witch", "buildings/lair6",
-	"buildings/bonfire", "icons/card_ember", "icons/frozen", "icons/candle"]
-const WARM := ["buildings/bonfire", "icons/card_ember", "icons/candle"]
+	"buildings/bonfire", "", "icons/frozen", "icons/candle"]
+const WARM := ["buildings/bonfire", "icons/candle"]
 const STANDING := ["wolf", "troll", "witch", "frost_king"]
 const WIDE := 152   # กว้างเท่าพื้นของด่านอื่น
 const SIDE := 256
@@ -16,6 +16,8 @@ func _initialize() -> void:
 	sheet.convert(Image.FORMAT_RGBA8)
 	var cell := Vector2i(sheet.get_width() / 4, sheet.get_height() / 3)
 	for i in SHEET.size():
+		if SHEET[i] == "":
+			continue
 		var pic := sheet.get_region(Rect2i(Vector2i(i % 4, i / 4) * cell, cell))
 		Cutter.cut(pic)
 		Cutter.unpink(pic, SHEET[i] in WARM)

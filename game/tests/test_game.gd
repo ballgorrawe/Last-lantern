@@ -292,7 +292,7 @@ func _light_fire(g: Game) -> bool:
 	var best := Vector2i(-1, -1)
 	var most := 1 if g.board.deduce().safe else 0   # ยังมีช่องปลอดภัยให้ไปต่อ รอให้คุ้มก่อน
 	for p in plots(g, BONFIRE):
-		var n := need.filter(func(q: Vector2i): return maxi(absi(p.x - q.x), absi(p.y - q.y)) <= g.board.glow).size()
+		var n := need.filter(func(q: Vector2i): return maxi(absi(p.x - q.x), absi(p.y - q.y)) <= Board.FIRE_WARMS).size()
 		if n > most:
 			most = n
 			best = p
@@ -326,11 +326,9 @@ func _ice() -> void:
 		g.board.at(p).front = p
 	check(g.worth(CellData.Nest.WITCH) == Vector2i(10, 10), "three fires break the witches")
 	g.start(3, 6)
-	g.receive(0)
-	check(g.cards == ["ember"] and g.board.glow == 3, "the dragon's ember warms further")
 	g.keep()
 	var back := Game.new()
-	check(back.recall() and back.board.cold and back.board.glow == 3, "ice and ember survive a save")
+	check(back.recall() and back.board.cold, "ice survives a save")
 	g.forget()
 	g.start(3, 6)
 	_unlock(g)
@@ -630,7 +628,6 @@ func _simulate(careful: bool) -> Dictionary:
 		var g := Game.new()
 		g.logging = true
 		g.start(s, stage)
-		g.receive(s % 2)
 		var last_nests := g.board.nests_left()
 		while not g.over() and g.day < 120:
 			var raids_before := g.raids_today
@@ -752,54 +749,12 @@ func _cards() -> void:
 	check(not first in g.offer and g.pick_card(g.offer[1]) and g.offer.size() == 3 and g.pick_card(g.offer[2]), "late picks are not lost and never repeat")
 	g._deal()
 	check(g.cards.size() == 3 and g.offer.is_empty(), "three cards at most")
-	g.start(3, 2)
-	g.receive(1)
-	check(g.cards == ["plow"] and g.picked() == 0, "the gift lasts the stage and is not one of the three")
-	for i in 3:
-		g.board.clear_nest(nests(g)[0])
-	g._deal()
-	check(g.offer.size() == 3 and not "plow" in g.offer, "the first pick still comes after three nests")
-	check(g.offer.all(func(id: String): return not Game.CARDS[id].has("gift")), "boss gifts are never dealt")
-	var take := func(id: String):
-		g.start(3)
-		g.offer = [id]
-		g.pick_card(id)
-	take.call("levy")
-	check(g.soldiers == Game.START_SOLDIERS + 2, "levy")
-	take.call("oil")
-	check(g.lanterns == Game.START_LANTERNS + 2, "oil")
-	take.call("shield")
-	check(is_equal_approx(g.raid_risk(Vector2i(2, 0), CellData.Nest.GOBLIN, 20), 0.2) and is_equal_approx(g.raid_risk(Vector2i(4, 0), CellData.Nest.GOBLIN, 20), 0.15), "shield")
-	take.call("spoils")
-	check(g.loot(nests(g)[0]) == Game.LOOTS[CellData.Nest.GOBLIN] + Vector3i(2, 1, 0), "spoils")
-	take.call("wall")
-	check(g.raid_force() == Game.STAGES[1].raid.x - 1, "wall")
-	take.call("step")
-	check([0, 1, 2].map(func(t: int): return g.open_cost(t).x) == [1, 1, 1], "step")
-	take.call("holy")
-	walk(g, nests(g)[0])
-	g.soldiers = 9
-	g.stock = Vector3i(40, 9, 0)
-	for i in 5:
-		g.board.clear_nest(nests(g)[-1])
-	var near := nests(g)[0]
-	g.board.toggle_flag(near)
-	g.raid(near)
-	check(g.cleared() == 6 and g.lanterns == Game.START_LANTERNS + 1 and g.offer.size() == 3, "holy oil refills and the sixth nest deals cards")
-	take.call("axe")
-	g.build(plots(g, SAWMILL)[0], SAWMILL)
-	var mill: CellData = g.board.cells.filter(func(c: CellData): return c.building == SAWMILL)[0]
-	check(g.income().y == Game.output(SAWMILL, mill.rich).y + 1, "axe")
-	take.call("plow")
-	g.stock = Vector3i(9, 9, 0)
-	var one := plots(g, FARM)[0]
-	g.build(one, FARM)
-	var alone := g.income().x
-	var beside: Vector2i = g.board.neighbors(one).filter(func(p: Vector2i): return p != Board.CAMP)[0]
-	g.board.at(beside).opened = true
-	g.board.at(beside).terrain = CellData.Terrain.GRASS
-	g.build(beside, FARM)
-	check(g.income().x == alone + 1 + Game.output(FARM, g.board.at(beside).rich).x + 1, "plow helps both farms")
+	g.start(3)
+	g.cards = ["wall", first]
+	g.keep()
+	var old := Game.new()
+	check(old.recall() and old.cards == [first], "cards that no longer exist leave old saves")
+	g.forget()
 
 ## การ์ดที่เปลี่ยนวิธีเล่น ให้ผลตามที่เขียนบนการ์ด
 func _big_cards() -> void:
