@@ -1002,6 +1002,11 @@ func _thieves() -> void:
 func _creeping() -> void:
 	var g := Game.new()
 	g.start(4, 4)
+	# เพิ่งเริ่ม เปิดได้ไม่กี่ช่อง หมอกต้องไม่กลืนหมด
+	var out := func() -> int: return cells_where(g, func(h: Game, p: Vector2i): return h.board.at(p).opened and h.board.steps[p] > 1).size()
+	for p in closed_safe(g).filter(func(q: Vector2i): return g.board.steps[q] <= 3):
+		g.board.open(p)
+	check(g._next_creep().size() * 2 < out.call(), "early fog leaves most of the land")
 	for p in closed_safe(g).slice(0, 60):
 		g.board.open(p)
 	g.creep = g._next_creep()
@@ -1117,6 +1122,8 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 	if not g.board.boss and g.lair_locks() <= 2:
 		var kind: int = Game.BOSSES[g.stage].kind
 		if kind == CellData.Nest.CURSED and _bless(g, g.board.lair()):
+			return
+		if g.income().x < g.upkeep() and not plots(g, FARM).is_empty() and g.build(plots(g, FARM)[-1], FARM):   # ทัพใหญ่กินเกินที่ฟาร์มให้
 			return
 		_recruit(g, kind, g.foe() - g.towers(), g.board.lair())
 		if g.can_slay():

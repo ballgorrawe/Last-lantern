@@ -103,7 +103,8 @@ const THIEF_EVERY := 3                # ด่าน 3 โจรย่องม�
 const THIEF_SHARE := 4                # ขโมยหนึ่งในกี่ส่วนของที่มี
 const CAUGHT := Vector3i(2, 0, 0)     # ของที่ยึดได้เมื่อโจรติดกับดัก
 const CREEP_EVERY := 3                # ด่าน 4 หมอกคำสาปไหลกลับทุกกี่คืน
-const CREEP_LEAST := 2                # หมอกกลืนกี่ช่อง บวก 1 ต่อฐานต้องสาปที่เหลือ
+const CREEP_LEAST := 2                # หมอกกลืนอย่างน้อยกี่ช่อง บวก 1 ต่อฐานต้องสาป
+const CREEP_SHARE := 3                # แต่ไม่เกินหนึ่งในกี่ส่วนของที่เปิดแล้ว ค่ายริมมีทางออกทางเดียว ไม่จำกัดแล้วโดนกลืนหมด
 const MAGE_RANGE := 3                 # หอจอมเวทล้างคำสาปและกันหมอกได้ไกลกี่ช่อง
 const DWARF_COST := Vector3i(3, 0, 2)
 const CAMP_BEDS := 4                  # แคมป์รับคนได้เท่านี้
@@ -977,7 +978,7 @@ func _next_creep() -> Array[Vector2i]:
 		var x := (a - from).length_squared()
 		var y := (b - from).length_squared()
 		return x < y or x == y and a < b)
-	return out.slice(0, CREEP_LEAST + cursed)
+	return out.slice(0, mini(CREEP_LEAST + cursed, ceili(out.size() / float(CREEP_SHARE))))
 
 ## หมอกคำสาปกลืนช่องที่เตือนไว้ เว้นช่องที่มีหอจอมเวทคุ้มครอง
 func _creep() -> void:

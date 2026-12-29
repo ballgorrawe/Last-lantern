@@ -341,7 +341,7 @@ func _draw_thief(top: Vector2) -> void:
 ## หมอกคำสาปคืบคลานเรี่ยพื้นช่องที่จะโดนกลืน
 func _draw_creep(p: Vector2i) -> void:
 	var beat := clock * 1.4 + p.x * 1.7 + p.y
-	_sprite("curse" if (p.x + p.y) % 2 else "curse2", top_of(p) + Vector2(4 * sin(beat), 0), 84, 16, Color(1.2, 1.2, 1.2, 0.85 + 0.1 * sin(beat)))
+	_sprite("curse" if (p.x + p.y) % 2 else "curse2", top_of(p) + Vector2(3 * sin(beat), 0), 72, 12, Color(1.2, 1.2, 1.2, 0.85 + 0.1 * sin(beat)))
 
 ## เขตของหอจอมเวท
 func _range(p: Vector2i, color: Color) -> void:

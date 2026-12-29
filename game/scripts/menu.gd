@@ -50,22 +50,22 @@ const NEW_THINGS := [[], [], [
 	["2", ["skeleton", 44], ">", ["dwarf", 44]], "โครงกระดูกแพ้ค้อนคนแคระ",
 	[["dwarf", 44], ["swords", 28], ["skeleton_general", 52]], "ล้มแม่ทัพคือชนะ ใช้คนแคระ",
 ], [
-	[["footprint", 44], ">", ["thief", 46], ["bread", 28]], "ทุก %d คืน โจรย่องมาตาม\nรอยเท้า ขโมยของในคลัง" % Game.THIEF_EVERY,
-	[["trap", 46], ">", ["tied", 46]], "วางกับดักบนรอยเท้า จับได้\nได้อาหารคืน วันบุกน้อยลง 1 ตัว",
+	[["footprint", 44], ">", ["thief", 46], ["bread", 28]], "ทุก %d คืน\nโจรมาขโมยของ" % Game.THIEF_EVERY,
+	[["trap", 46], ">", ["tied", 46]], "วางกับดักบนรอยเท้า\nจับได้ วันบุกน้อยลง 1",
 	[["soldier", 44], ["swords", 28], ["bandit", 44]], "โจรแพ้ทหาร คนแคระช้าไป",
 	[["lair", 48], ["swords", 28], ["bandit_chief", 52]], "ล้มหัวหน้าโจรคือชนะ",
 ], [
-	[["curse", 50], ">", ["fog", 40]], "ทุก %d คืน หมอกคำสาป\nกลืนที่ที่เปิดไว้ ตึกก็พัง" % Game.CREEP_EVERY,
+	[["curse", 50], ">", ["fog", 40]], "ทุก %d คืน\nหมอกกลืนที่ดินและตึก" % Game.CREEP_EVERY,
 	[["mage", 46], ">", ["grass", 44]], "หอจอมเวทกันหมอก\nรอบ ๆ %d ช่อง" % Game.MAGE_RANGE,
-	[["mage", 46], ["swords", 28], ["cursed", 44]], "ฐานที่อยู่ใกล้หอ คำสาปหาย\nตีแตกได้ทหารเพิ่ม 1",
-	[["mage", 40], ["lair", 44], ["swords", 26], ["black_knight", 50]], "สร้างหอใกล้ถ้ำ\nแล้วล้มอัศวินดำคือชนะ",
+	[["mage", 46], ["swords", 28], ["cursed", 44]], "สร้างหอใกล้ฐาน\nล้างคำสาปก่อนตี",
+	[["mage", 40], ["lair", 44], ["swords", 26], ["black_knight", 50]], "สร้างหอใกล้ถ้ำ\nล้มอัศวินดำคือชนะ",
 ], [
 	[["seal", 40], ["seal", 40], ["seal", 40]], "หาผนึก 3 ชิ้นในหมอก",
 	[["dragon", 50], ">", ["fire", 40]], "มังกรพ่นไฟทุก %d วัน" % Game.FIRE_EVERY,
 	[["seal", 36], "3/3", ">", ["dragon", 50]], "ผนึกครบ จึงสู้มังกรได้",
 	[["helmet", 34], ["tower", 44], ["swords", 28], ["dragon", 50]], "ทหารและหอ ลดพลังมังกร",
 ], [
-	[["bonfire", 48], ">", "1  2  3"], "กองไฟละลายน้ำแข็ง\nจึงอ่านตัวเลขและสร้างตึกได้",
+	[["bonfire", 48], ">", "1  2  3"], "กองไฟละลายน้ำแข็ง\nจึงอ่านเลขได้",
 	[["bonfire", 40], ["bonfire", 40], ["bonfire", 40], ">", ["witch", 44]], "กองไฟ %d กอง\nแม่มดน้ำแข็งหมดฤทธิ์" % Game.WITCH_FIRES,
 	[["dwarf", 44], ["swords", 28], ["troll", 48]], "โทรลล์แพ้ค้อนคนแคระ",
 	[["dwarf", 44], ["swords", 28], ["frost_king", 52]], "ล้มราชาน้ำแข็งคือชนะ",
@@ -274,8 +274,8 @@ func _briefing() -> void:
 	if game.stage > 1:
 		_heading(v, _stage_name(game.stage), 26, UiKit.GOLD)
 		_heading(v, STORY[game.stage], 14)
-		_heading(v, "เราย้ายมาตั้งค่ายใหม่ ทหารชุดเดิมอยู่เฝ้าเมืองเก่า มากับเรา %d คน\nค่ายใหม่รับได้ %d คน สร้างค่ายทหารเพื่อรับเพิ่ม" % [Game.START_SOLDIERS, Game.CAMP_BEDS], 14)
-		_cards(v, NEW_THINGS[game.stage], 2, Vector2(230, 100))
+		_heading(v, "ทหารชุดเดิมอยู่เฝ้าเมืองเก่า มากับเรา %d คน" % Game.START_SOLDIERS, 14)
+		_cards(v, NEW_THINGS[game.stage], 4, Vector2(200, 128))
 		UiKit.set_gold(UiKit.button(v, "ออกเดินทาง", _set_out, WIDE), true)
 		return
 	if not setting("tutorial", "done", false):
