@@ -3,7 +3,7 @@
 	<head><script>
 const check = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => {
   const link = new URL(location.href)
-  if (/^[0-9a-f]{10}$/.test(v) && v !== 'eebb2ac2fb' && link.searchParams.get('v') !== v) { link.searchParams.set('v', v); location.replace(link) }
+  if (/^[0-9a-f]{10}$/.test(v) && v !== 'cd08e40f11' && link.searchParams.get('v') !== v) { link.searchParams.set('v', v); location.replace(link) }
 }).catch(() => {})
 check()
 document.addEventListener('visibilitychange', () => document.hidden || check())
@@ -118,7 +118,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=eebb2ac2fb":6214976,"index.wasm":43699190},"focusCanvas":true,"mainPack":"index.pck?v=eebb2ac2fb","gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=cd08e40f11":7086736,"index.wasm":43699190},"focusCanvas":true,"mainPack":"index.pck?v=cd08e40f11","gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
