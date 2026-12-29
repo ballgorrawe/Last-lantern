@@ -143,8 +143,7 @@ func home() -> void:
 	row.add_theme_constant_override("separation", 70)
 	_open(true, Callable()).add_child(row)
 	var left := _column(row, 0)
-	UiKit.image(left, "res://assets/ui/emblem.png", Vector2(300, 180))
-	_heading(left, "Last Lantern", 40)
+	UiKit.image(left, "res://assets/ui/logo.png", Vector2(390, 214))
 	_heading(left, "สำรวจหมอก สร้างเมือง และเอาชีวิตรอด", 14, Color("d9c9a4"))
 	var right := _column(row, 8)
 	if in_run:
