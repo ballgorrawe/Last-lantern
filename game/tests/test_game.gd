@@ -137,6 +137,7 @@ func _raids() -> void:
 		var normal := g.income()
 		for c in g.board.cells:
 			c.monsters = 3 if c.nest else 0
+		check(nests(g).any(g.will_sally), "the player is warned before a nest attacks")
 		g.end_day()
 		check(g.income() == Vector2i.ZERO and g.report.damaged == 1, "full nest damages the farm beside it")
 		g.end_day()

@@ -29,6 +29,7 @@ var wood_label: Label
 var day_label: Label
 var soldier_label: Label
 var raid_label: Label
+var force_label: Label
 var hire_button: Button
 var points: Array[Panel] = []
 var progress: ProgressBar
@@ -225,7 +226,6 @@ func _build_top_bar() -> void:
 	p.add_child(row)
 	food_label = _resource(row, "bread")
 	wood_label = _resource(row, "logs")
-	soldier_label = _resource(row, "helmet")
 	var today := _plaque(row, "เพชรคือแต้มของวันนี้ สำรวจ สร้าง บุก ใช้อย่างละ 1")
 	day_label = UiKit.label(today, 16, "", UiKit.CREAM)
 	for i in Game.POINTS_PER_DAY:
@@ -242,7 +242,11 @@ func _build_top_bar() -> void:
 		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spot.add_child(gem)
 		points.append(gem)
-	raid_label = _resource(row, "goblin")
+	# ทหารกับมอนที่จะมาบุกอยู่ป้ายเดียวกัน จะได้เห็นว่าพอไหม
+	var war := UiKit.picture_row(_plaque(row), [["helmet", 25], "", "สู้", ["goblin", 25], "", ["hourglass", 23], ""], 17, UiKit.CREAM)
+	soldier_label = war.get_child(1)
+	force_label = war.get_child(4)
+	raid_label = war.get_child(6)
 	raid_box = _box_of(raid_label)
 	var goal := _plaque(row, "ปราบรังให้หมดคือชนะ")
 	goal_panel = goal.get_parent()
@@ -279,6 +283,10 @@ func _plaque(row: HBoxContainer, tip := "") -> HBoxContainer:
 	s.content_margin_right = 12
 	p.add_theme_stylebox_override("panel", s)
 	p.tooltip_text = tip
+	# โทรศัพท์ไม่มีเมาส์ให้ชี้ แตะป้ายแล้วอัศวินอธิบายแทน
+	p.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed:
+			speech.text = p.tooltip_text)
 	row.add_child(p)
 	var inside := HBoxContainer.new()
 	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -522,7 +530,10 @@ func _show_lesson() -> void:
 		if not Rect2(200, 100, s.x - 400, s.y - 200).encloses(_cell_rect(guide.cell)):
 			focus = _center_of(guide.cell)
 			_place_board()
-	spotlight.point_at(_lesson_rect(lesson[1]), lesson[2],
+	var words: String = lesson[2]
+	if lesson[1] == "raid_day":
+		words = words % [game.days_to_raid(), game.raid_force()]
+	spotlight.point_at(_lesson_rect(lesson[1]), words,
 		"%d/%d" % [guide.at + 1, Guide.LESSON.size()], lesson[0] == "look")
 
 func _lesson_rect(what: String) -> Rect2:
@@ -566,20 +577,22 @@ func _refresh() -> void:
 	_set_stock(wood_label, str(game.stock.y))
 	_box_of(food_label).tooltip_text = "อาหาร ได้วันละ %d ทหารกิน %d" % [got.x, game.upkeep()]
 	_box_of(wood_label).tooltip_text = "ไม้ ได้วันละ %d" % got.y
-	_box_of(soldier_label).tooltip_text = "ทหาร ถ้าหมดคือแพ้"
-	raid_box.tooltip_text = "แรงบุกของมอนสเตอร์ กับวันที่จะบุก"
 	_set_stock(soldier_label, "%d" % game.soldiers)
 	var nights := game.days_to_raid()
-	raid_label.text = "%d  %s" % [game.raid_force(), "บุกคืนนี้!" if nights == 0 else "อีก %d วัน" % nights]
-	raid_label.add_theme_color_override("font_color",
-		Color("ff8f78") if nights <= 2 or game.raid_force() > game.soldiers else UiKit.CREAM)
+	var short := game.raid_force() - game.soldiers
+	force_label.text = str(game.raid_force())
+	force_label.add_theme_color_override("font_color", Color("ff8f78") if short > 0 else GOOD)
+	raid_label.text = "บุกคืนนี้!" if nights == 0 else "บุกอีก %d วัน" % nights
+	raid_label.add_theme_color_override("font_color", Color("ff8f78") if nights <= 2 else UiKit.CREAM)
+	raid_box.tooltip_text = "%s มอน %d ตัวจะบุก %s" % ["คืนนี้" if nights == 0 else "อีก %d วัน" % nights,
+		game.raid_force(), "ขาดทหารอีก %d คน" % short if short > 0 else "ทหารเราพอแล้ว"]
 	for i in points.size():
 		points[i].add_theme_stylebox_override("panel",
 			_flat(Color("f0a020") if i < game.points else Color("5a4230"), 2))
 	view.modulate = Color(1.0, 0.72, 0.68) if nights == 0 and not game.over() else Color.WHITE   # คืนบุก แมปแดงเตือน
 	day_label.text = "วันที่ %d" % game.day
 	progress.value = progress.max_value - board.nests_left()
-	title.text = "%d/%d" % [progress.value, progress.max_value]
+	title.text = "รัง %d/%d" % [progress.value, progress.max_value]
 	if board.lost:
 		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
@@ -601,9 +614,12 @@ func _refresh() -> void:
 	scavenge_button.visible = game.can_scavenge()
 	end_button.disabled = game.over()
 	view.highlight.clear()
+	view.warn.clear()
 	for y in Board.SIZE:
 		for x in Board.SIZE:
 			var p := Vector2i(x, y)
+			if board.at(p).scouted and game.will_sally(p):
+				view.warn.append(p)
 			if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode])) or (mode == Mode.RAID and game.can_raid(p)):
 				view.highlight.append(p)
 	_update_hint()

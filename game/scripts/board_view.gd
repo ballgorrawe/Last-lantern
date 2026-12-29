@@ -23,6 +23,7 @@ var reveal := {}   # ช่อง -> เวลาที่เหลือขอ�
 
 var pop := {}      # ช่อง -> เวลาที่เหลือของตึกที่กำลังเด้งขึ้น
 var floats: Array[Dictionary] = []   # ข้อความที่ลอยขึ้นจากช่อง
+var warn: Array[Vector2i] = []       # รังที่คืนนี้จะออกมาตีตึก
 var target := Vector2i(-1, -1)       # ช่องที่บทสอนชี้
 var hover := Vector2i(-1, -1)
 var hint := ""                       # ข้อความเหนือช่องที่เมาส์ชี้
@@ -161,7 +162,8 @@ func _draw_mark(p: Vector2i) -> void:
 	if c.opened or not c.scouted or board.lost:
 		return
 	if c.nest:
-		_caption(top_of(p) + Vector2(0, 34), "%d/%d" % [c.monsters, Game.NEST_FULL], 12, Color("ffb09a"))
+		if warn.has(p):
+			_caption(top_of(p) + Vector2(0, 34), "คืนนี้ตีตึก!", 12, Color("ffb09a"))
 	else:
 		_outline(p, Color("9be36a"), 1.5)
 

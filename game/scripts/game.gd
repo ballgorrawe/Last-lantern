@@ -114,6 +114,11 @@ func raid_force() -> int:
 		monsters += c.monsters
 	return ceili(monsters / MONSTERS_PER_FORCE)
 
+## คืนนี้รังนี้จะออกมาตีตึกข้าง ๆ (คืนวันบุกไม่ออก เพราะไปบุกค่ายแทน)
+func will_sally(p: Vector2i) -> bool:
+	var grown := board.at(p).monsters + int(day % GROW_EVERY == 0)
+	return days_to_raid() != 0 and grown >= NEST_FULL and _nests_beside_buildings().has(p)
+
 ## สำรวจช่อง คืนรายการช่องที่เพิ่งเปิด
 func explore(p: Vector2i) -> Array[Vector2i]:
 	hurt = false
@@ -125,7 +130,7 @@ func explore(p: Vector2i) -> Array[Vector2i]:
 		message = "ช่องนี้ผลิตได้ %d เท่า" % multiplier(c.number)
 		return none
 	if c.flagged:
-		message = "มีรัง ต้องกดบุกรัง" if c.scouted else "ช่องนี้ปักธงอยู่ เอาธงออกก่อน"
+		message = "มอนในรัง %d ตัว ครบ %d จะออกตีตึก" % [c.monsters, NEST_FULL] if c.scouted else "ช่องนี้ปักธงอยู่ เอาธงออกก่อน"
 		return none
 	if not _pay(OPEN_COST[c.terrain]):
 		return none
