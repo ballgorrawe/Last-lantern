@@ -64,7 +64,10 @@ func _init() -> void:
 			if v.cell_at(v.top_of(p) + Vector2(0, BoardView.HALF_H)) != p:
 				fails += 1
 	v.free()
-	for scene in Story.TALES:
+	for scene: String in Story.TALES:
+		if not Story.AIR.has(Story.PLACES.get(scene, Story.PLACES.get(scene.left(2)))):
+			print("no place for ", scene)
+			fails += 1
 		for i in Story.TALES[scene].size():
 			if not ResourceLoader.exists("res://assets/audio/voice/%s_%d.wav" % [scene, i]):
 				print("no voice for ", scene, " line ", i)
@@ -74,6 +77,12 @@ func _init() -> void:
 			if not Story.TALES.has(scene + "ab"[pick]) or Game.spoils_text(int(scene.substr(1)) + 1, pick) == "":
 				print("choice without an answer or a gift ", scene, pick)
 				fails += 1
+	for line: String in Story.FACES:
+		var bits := line.split("_")
+		var who: String = Story.FACES[line]
+		if Story.TALES[bits[0]][int(bits[1])][0] != who.get_slice("_", 0) or not UiKit.ICONS.has(who):
+			print("wrong face for ", line)
+			fails += 1
 	for film in Cutscene.FILMS:
 		for shot in Cutscene.FILMS[film]:
 			if not ResourceLoader.exists("res://assets/backgrounds/story_%s.jpg" % shot.place) or not Motes.KINDS.has(shot.motes):

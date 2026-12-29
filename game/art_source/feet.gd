@@ -1,6 +1,6 @@
 extends SceneTree
 ## ลบวงพื้นใต้เท้าออกจากรูปตัวละคร แล้ววาดเงานุ่มแทน ไล่ลบจากขอบนอกเข้ามาจนชนเส้นขอบดำของตัวละคร
-## รันครั้งเดียวกับรูปที่ยังมีวงพื้น: godot --headless -s art_source/feet.gd
+## รันครั้งเดียวกับรูปที่ยังมีวงพื้น: godot --headless -s art_source/feet.gd -- ชื่อรูปใหม่ (ไม่ใส่ชื่อ = ทุกรูป)
 # ชื่อรูป: [แถวแรกที่มีวงพื้น, ความสว่างที่ถือว่าเป็นเส้นขอบ]
 const PICTURES := {
 	"knight": [205, 0.24], "girl": [205, 0.24], "dwarf": [205, 0.24], "refugee": [205, 0.24], "goblin": [198, 0.24],
@@ -11,16 +11,23 @@ const PICTURES := {
 
 # รูปที่ไม่มีวงพื้นอยู่แล้ว ใส่แค่เงา
 const BARE := ["soldier", "soldier_attack", "soldier_walk0", "soldier_walk1", "goblin_attack", "goblin_walk0", "goblin_walk1", "dwarf_attack",
-	"dwarf_walk0", "dwarf_walk1", "skeleton_attack", "skeleton_walk0", "skeleton_walk1", "bandit_attack", "cursed_attack"]
+	"dwarf_walk0", "dwarf_walk1", "skeleton_attack", "skeleton_walk0", "skeleton_walk1", "bandit_attack", "cursed_attack",
+	"soldier_walk2", "soldier_walk3", "dwarf_walk2", "dwarf_walk3", "girl_sad", "girl_shock", "girl_smile", "girl_firm",
+	"knight_raise", "knight_bow", "refugee_fear", "refugee_glad"]
 
 func _init() -> void:
+	var only := OS.get_cmdline_user_args()
 	for id: String in PICTURES:
+		if only and not id in only:
+			continue
 		var path := "res://assets/characters/%s.png" % id
 		var pic := Image.load_from_file(path)
 		pic.convert(Image.FORMAT_RGBA8)
 		_clean(pic, PICTURES[id][0], PICTURES[id][1])
 		_shade(pic, PICTURES[id][0]).save_png(path)
 	for id: String in BARE:
+		if only and not id in only:
+			continue
 		var path := "res://assets/characters/%s.png" % id
 		var pic := Image.load_from_file(path)
 		pic.convert(Image.FORMAT_RGBA8)

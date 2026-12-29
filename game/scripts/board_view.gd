@@ -17,6 +17,7 @@ const FOGS := {CellData.Terrain.GRASS: "fog1", CellData.Terrain.FOREST: "fog_for
 const NUMBER_COLORS := [Color("fff1c4"), Color("ffc857"), Color("ff8367"), Color("e7a6ff")]
 
 var board: Board
+var land := ""      # พื้นของด่านนี้: "" ทุ่งหญ้า, 2 หิมะ, 3 ใบไม้ร่วง, 4 ต้องสาป, 5 ภูเขาไฟ
 var font: Font
 var highlight: Array[Vector2i] = []   # ช่องที่สร้างได้ในโหมดสร้าง
 var reveal := {}   # ช่อง -> เวลาที่เหลือของหมอกที่กำลังลอยหายไป
@@ -50,6 +51,9 @@ var tex := {}
 func _ready() -> void:
 	for n in ["grass", "flower", "path", "fog1", "fog_forest", "fog_hill", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
+	for n in ["grass", "forest", "hill"]:
+		for stage in range(2, 6):
+			tex[n + str(stage)] = load("res://assets/tiles/%s%d.png" % [n, stage])
 	tex["flag"] = load("res://assets/buildings/flag.png")
 	tex["fire"] = load("res://assets/buildings/fire.png")
 	for n in ["farmer", "lumberjack", "guard"]:
@@ -58,7 +62,8 @@ func _ready() -> void:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
 	tex["glow"] = load("res://assets/tiles/glow.png")
-	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon", "soldier_walk0", "soldier_walk1", "dwarf_walk0", "dwarf_walk1", "dwarf_attack",
+	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon", "soldier_walk0", "soldier_walk1", "soldier_walk2", "soldier_walk3",
+			"dwarf_walk0", "dwarf_walk1", "dwarf_walk2", "dwarf_walk3", "dwarf_attack",
 			"soldier_hit", "dwarf_hit", "goblin_hit", "goblin_attack", "skeleton_attack", "bandit_attack", "cursed_attack",
 			"goblin_walk0", "goblin_walk1", "skeleton_walk0", "skeleton_walk1"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
@@ -230,14 +235,18 @@ func _draw_march(p: Vector2i) -> void:
 			spot = to + Vector2(side * 40 + i % 3 * 9 - 9, i / 3 * 9 + 4)
 			fade = 1.0 - (t - 0.35) / 0.65
 		elif back > 0.0:
-			pose = "%s_walk%d" % [troop[i], int(clock * 8.0 + i) % 2]
+			pose = _step(troop[i], i)
 		_flip(pose, spot, 44, side > 0 != (back > 0.0), Color(1, 1, 1, fade))
 	if t > 0.1 and t < 0.4:
 		draw_arc(to + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - (t - 0.1) * 3.3), 6.0)
 
+## ท่าก้าวตามเวลา ทหารกับคนแคระมี 4 จังหวะ
+func _step(name: String, i: int) -> String:
+	return "%s_walk%d" % [name, int(clock * 10.0 + i) % 4]
+
 ## คนเดินเด้งตามจังหวะก้าว
 func _walker(name: String, at: Vector2, k: float, i: int, left: bool) -> void:
-	_flip("%s_walk%d" % [name, int(clock * 8.0 + i) % 2] if k > 0.0 and k < 1.0 else name, at - Vector2(0, absf(sin(clock * 11.0 + i)) * 2 if k > 0.0 and k < 1.0 else 0.0), 40, left)
+	_flip(_step(name, i) if k > 0.0 and k < 1.0 else name, at - Vector2(0, absf(sin(clock * 11.0 + i)) * 2 if k > 0.0 and k < 1.0 else 0.0), 40, left)
 
 func _flip(name: String, top: Vector2, size: float, left: bool, color := Color.WHITE) -> void:
 	draw_set_transform(Vector2(top.x, 0), 0.0, Vector2(-1 if left else 1, 1))
@@ -383,7 +392,10 @@ func _draw_cell(p: Vector2i) -> void:
 				ground = "hill"
 			elif c.terrain == CellData.Terrain.FOREST and c.building == CellData.Building.NONE:
 				ground = "forest"
-			if ground == "forest":   # ยอดไม้เอนตามลม โคนอยู่กับที่
+			var sways := ground == "forest"
+			if land:
+				ground = (ground if ground in ["forest", "hill"] else "grass") + land
+			if sways:   # ยอดไม้เอนตามลม โคนอยู่กับที่
 				var base := top.y + HALF_H * 2 + DEPTH
 				draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(0.022 * sin(clock * 1.3 + p.x * 0.8 + p.y * 0.5), 1), Vector2(-base * 0.022 * sin(clock * 1.3 + p.x * 0.8 + p.y * 0.5), 0)))
 				_tile(ground, top)

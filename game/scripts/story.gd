@@ -122,13 +122,18 @@ const CHOICES := {
 	"w4": ["บอกว่าหน้าที่จบแล้ว", "ขอให้สู้อีกครั้ง"],
 }
 const SPARE_NEED := 3   # ไว้ชีวิตบอสเท่านี้ ตอนจบ "แบ่งหมอก" จึงเปิด
-# สีของฉาก
-const MOOD := {"t1": Color("ff9a6b"), "l1": Color("a9b8ff"), "l2": Color("ffd59a"), "l3": Color("c8a6ff"), "t2": Color("a9b8ff"), "t3": Color("ffb27a"), "t4": Color("9a8cff"),
-	"t5": Color("ff8a7a"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8"), "dawn": Color("fff0c8"), "share": Color("ffe9b0")}
-# ภาพฉากหลัง (w1a ใช้ของ w1) ฉากที่ไม่มีในนี้ใช้หมอกย้อมสีตาม MOOD
-const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "w1": "camp", "w2": "camp", "w3": "village", "w4": "castle", "keep": "camp"}
+# สีหน้าและท่าของบางบรรทัด (ฉาก_บรรทัด) บรรทัดที่ไม่มีในนี้ใช้รูปปกติของคนพูด
+const FACES := {"t1_1": "knight_bow", "t1_3": "refugee_fear", "t1_4": "knight_raise", "l1_0": "refugee_fear", "l2_0": "refugee_glad", "l3_0": "refugee_fear",
+	"t3_0": "refugee_fear", "t4_2": "girl_shock", "t5_0": "girl_sad", "t5_1": "knight_raise", "t5_2": "girl_firm",
+	"w1a_1": "knight_raise", "w1b_0": "refugee_glad", "w2_1": "girl_sad", "w2b_1": "girl_firm", "w3a_1": "girl_shock", "w3b_1": "girl_sad", "w4_1": "girl_sad",
+	"end_0": "girl_sad", "end_1": "girl_firm", "free_0": "girl_smile", "keep_0": "girl_smile", "share_0": "knight_raise", "share_1": "girl_smile",
+	"dawn_0": "knight_raise", "dawn_1": "girl_smile"}
+# ตะเกียงอยู่ตรงไหนของรูปอัศวิน
+const LAMPS := {"knight": Vector2(0.24, 0.64), "knight_raise": Vector2(0.25, 0.57), "knight_bow": Vector2(0.28, 0.85)}
+# ภาพฉากหลัง (w1a ใช้ของ w1) ทุกฉากต้องมี
+const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "t5": "lair", "w1": "camp", "w2": "camp", "w3": "village", "w4": "castle", "end": "lair", "free": "dawn", "keep": "camp", "share": "dawn", "dawn": "dawn"}
 # ของลอยและเสียงบรรยากาศตามภาพฉากหลัง
-const AIR := {"city": ["ember", "fire"], "camp": ["firefly", "wind"], "village": ["leaf", "wind"], "castle": ["wisp", "wind"], "": ["light", "wind"]}
+const AIR := {"city": ["ember", "fire"], "camp": ["firefly", "wind"], "village": ["leaf", "wind"], "castle": ["wisp", "wind"], "lair": ["ember", "fire"], "dawn": ["light", "wind"]}
 const FLOOR := 0.84            # เส้นที่ตัวละครยืน วัดจากบนลงล่างของภาพฉาก
 const DRAGON := ["t1", "t5"]   # ฉากที่มีเงามังกรบินอยู่ข้างหลัง
 const IN_LESSON := ["l1", "l2", "l3"]   # ฉากคั่นในบทสอน มีปุ่มให้เลิกเรียนได้
@@ -158,7 +163,7 @@ var next_bolt := 3.0
 
 func _init(name_of_scene: String) -> void:
 	scene = name_of_scene
-	place = PLACES.get(scene, PLACES.get(scene.left(2), ""))
+	place = PLACES.get(scene, PLACES.get(scene.left(2)))
 
 ## ทางที่ผู้เล่นเคยเลือกหลังล้มบอสด่านนี้ -1 = ยังไม่เคย
 static func verdict(stage: int) -> int:
@@ -171,23 +176,20 @@ static func spared() -> Array:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	clip_contents = true
-	if place:
-		var dark := ColorRect.new()
-		dark.color = Color("0b0a10")
-		dark.mouse_filter = MOUSE_FILTER_IGNORE
-		dark.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		add_child(dark)
-		sky = UiKit.image(self, "res://assets/backgrounds/story_%s.jpg" % place, Vector2.ZERO)
-		sky.stretch_mode = TextureRect.STRETCH_SCALE
-		sky.mouse_filter = MOUSE_FILTER_IGNORE
-	else:
-		sky = _layer("res://assets/backgrounds/menu.jpg", MOOD[scene])
+	var dark := ColorRect.new()
+	dark.color = Color("0b0a10")
+	dark.mouse_filter = MOUSE_FILTER_IGNORE
+	dark.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(dark)
+	sky = UiKit.image(self, "res://assets/backgrounds/story_%s.jpg" % place, Vector2.ZERO)
+	sky.stretch_mode = TextureRect.STRETCH_SCALE
+	sky.mouse_filter = MOUSE_FILTER_IGNORE
 	if scene in DRAGON:
 		dragon = UiKit.image(self, "res://assets/characters/dragon.png", Vector2(300, 300))
 		dragon.modulate = Color(0.12, 0.05, 0.1, 0.75)
 		dragon.mouse_filter = MOUSE_FILTER_IGNORE
 	for i in 2:
-		mists.append(_layer("res://assets/backgrounds/fog.png", Color(1, 1, 1, 0.22 if place else 0.5)))
+		mists.append(_layer("res://assets/backgrounds/fog.png", Color(1, 1, 1, 0.22)))
 	glow = UiKit.image(self, "", Vector2.ZERO)
 	glow.texture = Motes.soft()
 	glow.modulate = Color("ffb04a")
@@ -311,7 +313,7 @@ func _say(n: int) -> void:
 	if changed and n > 0:
 		other.texture = actor.texture
 	at = n
-	actor.texture = UiKit.trimmed(lines[n][0])
+	actor.texture = UiKit.trimmed(FACES.get("%s_%d" % [scene, n], lines[n][0]))
 	if changed:
 		clock = 0.0
 	who.text = lines[n][1]
@@ -344,12 +346,7 @@ func _process(delta: float) -> void:
 	shaking = maxf(0.0, shaking - delta)
 	var jolt := Vector2(randf_range(-9, 9), randf_range(-6, 6)) * shaking
 	# ฟ้าค่อย ๆ ซูม หมอกลอยสวนกัน
-	if place:
-		_camera(delta)
-	else:
-		sky.pivot_offset = size / 2
-		sky.scale = Vector2.ONE * (1.12 + 0.06 * sin(t * 0.25))
-		sky.position = Vector2.ZERO
+	_camera(delta)
 	sky.position += jolt
 	for i in mists.size():
 		mists[i].pivot_offset = size / 2
@@ -374,14 +371,17 @@ func _process(delta: float) -> void:
 		a.position += jolt
 	# แสงตะเกียงวูบวาบตามเปลวไฟ อยู่ที่มือซ้ายของอัศวิน
 	var knight: TextureRect = null
+	var lamp := Vector2.ZERO
 	for a: TextureRect in [other, actor]:
-		if a.texture == UiKit.trimmed("knight"):
-			knight = a
+		for pose: String in LAMPS:
+			if a.texture == UiKit.trimmed(pose):
+				knight = a
+				lamp = LAMPS[pose] * TALL
 	glow.visible = knight != null
 	if knight:
 		var wide := 230.0 + 14 * sin(t * 9.0) + 8 * sin(t * 23.0)
 		glow.size = Vector2(wide, wide)
-		glow.position = knight.position + Vector2(TALL * 0.24, TALL * 0.64) - glow.size / 2
+		glow.position = knight.position + lamp - glow.size / 2
 		glow.modulate.a = (0.5 if knight == actor else 0.25) * knight.modulate.a
 
 ## กล้องค่อย ๆ หันไปหาคนพูด พื้นในภาพตรงกับเท้าตัวละครเสมอ ไม่ว่าจออัตราส่วนไหน

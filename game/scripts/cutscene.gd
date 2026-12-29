@@ -7,36 +7,38 @@ signal finished
 # place = ภาพฉาก, dawn = แสงเช้าจากเท่าไรถึงเท่าไร (0 ถึง 1), motes = ของลอย, sound/shake/flash = เล่นตอน hit วินาที
 # cast = [รูป, ตำแหน่งซ้ายขวา 0 ถึง 1, สูงกี่จุด, ท่า] ท่า: still ยืน, in เดินเข้า, fall ร่วง, fade จางหาย
 # "spared" = บอสทุกตัวที่ผู้เล่นเคยไว้ชีวิต ไม่มีใครเลยก็ข้ามช็อตที่มีแต่พวกเขา
-const FRIENDS := {"place": "village", "dawn": [0.5, 0.7], "motes": "light", "text": "คนที่เราเคยไว้ชีวิต กลับมาช่วยสร้างบ้านใหม่", "cast": [["spared", 0.5, 150, "in"]]}
+const FRIENDS := {"place": "dawn", "motes": "light", "text": "คนที่เราเคยไว้ชีวิต กลับมาช่วยสร้างบ้านใหม่", "cast": [["spared", 0.5, 150, "in"]]}
+# ตอนจบที่หมอกยังอยู่ ฟ้าจึงยังไม่สว่าง
+const NIGHT_FRIENDS := {"place": "village", "motes": "firefly", "text": "คนที่เราเคยไว้ชีวิต กลับมาช่วยสร้างบ้านใหม่", "cast": [["spared", 0.5, 150, "in"]]}
 const FILMS := {
 	"fall": [
-		{"place": "city", "motes": "ember", "text": "มังกรกางปีกเป็นครั้งสุดท้าย", "cast": [["dragon", 0.5, 250, "still"]], "sound": "roar", "shake": 1.2, "hit": 0.8},
-		{"place": "city", "motes": "ember", "text": "แล้วไฟที่เผาแผ่นดินมาแสนนาน ก็ดับลง", "cast": [["dragon", 0.5, 250, "fall"]], "sound": "thunder", "shake": 1.6, "flash": 0.8, "hit": 1.5},
-		{"place": "castle", "motes": "wisp", "text": "เหลือเพียงหมอก กับเด็กหญิงคนหนึ่ง", "cast": [["knight", 0.3, 170, "in"], ["girl", 0.68, 150, "still"]]},
+		{"place": "lair", "motes": "ember", "text": "มังกรกางปีกเป็นครั้งสุดท้าย", "cast": [["dragon", 0.5, 250, "still"]], "sound": "roar", "shake": 1.2, "hit": 0.8},
+		{"place": "lair", "motes": "ember", "text": "แล้วไฟที่เผาแผ่นดินมาแสนนาน ก็ดับลง", "cast": [["dragon", 0.5, 250, "fall"]], "sound": "thunder", "shake": 1.6, "flash": 0.8, "hit": 1.5},
+		{"place": "lair", "motes": "wisp", "text": "เหลือเพียงหมอก กับเด็กหญิงคนหนึ่ง", "cast": [["knight", 0.3, 170, "in"], ["girl_sad", 0.68, 150, "still"]]},
 	],
 	"free": [
-		{"place": "castle", "dawn": [0.0, 0.6], "motes": "light", "text": "หมอกจางลง พร้อมกับลมหายใจของนาง", "cast": [["girl", 0.5, 170, "fade"]], "sound": "chime"},
-		{"place": "village", "dawn": [0.4, 0.8], "motes": "light", "text": "เช้าวันนั้น ทุกหมู่บ้านมีควันจากเตาไฟอีกครั้ง", "cast": [["farmer", 0.25, 140, "still"], ["refugee", 0.45, 145, "in"], ["lumberjack", 0.75, 145, "still"]]},
+		{"place": "castle", "dawn": [0.0, 0.6], "motes": "light", "text": "หมอกจางลง พร้อมกับลมหายใจของนาง", "cast": [["girl_smile", 0.5, 170, "fade"]], "sound": "chime"},
+		{"place": "dawn", "motes": "light", "text": "เช้าวันนั้น ทุกหมู่บ้านมีควันจากเตาไฟอีกครั้ง", "cast": [["farmer", 0.25, 140, "still"], ["refugee_glad", 0.45, 145, "in"], ["lumberjack", 0.75, 145, "still"]]},
 		FRIENDS,
-		{"place": "camp", "dawn": [0.5, 0.8], "motes": "firefly", "text": "แต่ตะเกียงดวงหนึ่ง ยังจุดไว้ให้นางทุกคืน", "cast": [["knight", 0.5, 180, "still"]]},
+		{"place": "camp", "motes": "firefly", "text": "แต่ตะเกียงดวงหนึ่ง ยังจุดไว้ให้นางทุกคืน", "cast": [["knight_bow", 0.5, 180, "still"]]},
 	],
 	"keep": [
-		{"place": "castle", "motes": "wisp", "text": "หมอกยังอยู่ และนางก็ยังอยู่", "cast": [["girl", 0.6, 160, "still"], ["knight", 0.36, 180, "in"]], "sound": "chime"},
-		{"place": "village", "motes": "firefly", "text": "ทุกบ้านแขวนตะเกียงไว้หน้าประตู", "cast": [["refugee", 0.3, 145, "still"], ["guard", 0.5, 150, "in"], ["farmer", 0.72, 140, "still"]]},
-		FRIENDS,
-		{"place": "camp", "motes": "firefly", "text": "และผู้เฝ้าแสงสองคน เดินฝ่าหมอกไปด้วยกันทุกคืน", "cast": [["knight", 0.42, 180, "in"], ["girl", 0.6, 150, "in"]]},
+		{"place": "castle", "motes": "wisp", "text": "หมอกยังอยู่ และนางก็ยังอยู่", "cast": [["girl_smile", 0.6, 160, "still"], ["knight", 0.36, 180, "in"]], "sound": "chime"},
+		{"place": "village", "motes": "firefly", "text": "ทุกบ้านแขวนตะเกียงไว้หน้าประตู", "cast": [["refugee_glad", 0.3, 145, "still"], ["guard", 0.5, 150, "in"], ["farmer", 0.72, 140, "still"]]},
+		NIGHT_FRIENDS,
+		{"place": "camp", "motes": "firefly", "text": "และผู้เฝ้าแสงสองคน เดินฝ่าหมอกไปด้วยกันทุกคืน", "cast": [["knight", 0.42, 180, "in"], ["girl_smile", 0.6, 150, "in"]]},
 	],
 	"share": [
 		{"place": "castle", "dawn": [0.0, 0.3], "motes": "wisp", "text": "ผู้ที่เคยแพ้ ยื่นมือมารับหมอกไปคนละส่วน", "cast": [["spared", 0.5, 170, "in"]], "sound": "chime"},
-		{"place": "castle", "dawn": [0.3, 0.7], "motes": "light", "text": "หมอกที่เคยกลืนแผ่นดิน เหลือเพียงไอจาง ๆ ในมือทุกคน", "cast": [["girl", 0.5, 170, "still"]]},
-		{"place": "village", "dawn": [0.5, 0.8], "motes": "light", "text": "ศัตรูเก่ากับชาวบ้าน หว่านข้าวในนาผืนเดียวกัน", "cast": [["farmer", 0.2, 140, "still"], ["goblin", 0.4, 120, "in"], ["refugee", 0.6, 145, "still"], ["bandit", 0.8, 145, "in"]]},
-		{"place": "camp", "dawn": [0.5, 0.9], "motes": "light", "text": "และเจ้าหญิงได้เห็นฤดูใบไม้ผลิ เป็นครั้งแรก", "cast": [["knight", 0.4, 180, "still"], ["girl", 0.6, 150, "still"]]},
+		{"place": "dawn", "motes": "light", "text": "หมอกที่เคยกลืนแผ่นดิน เหลือเพียงไอจาง ๆ ในมือทุกคน", "cast": [["girl", 0.5, 170, "still"]]},
+		{"place": "dawn", "motes": "light", "text": "ศัตรูเก่ากับชาวบ้าน หว่านข้าวในนาผืนเดียวกัน", "cast": [["farmer", 0.2, 140, "still"], ["goblin", 0.4, 120, "in"], ["refugee_glad", 0.6, 145, "still"], ["bandit", 0.8, 145, "in"]]},
+		{"place": "dawn", "motes": "light", "text": "และเจ้าหญิงได้เห็นฤดูใบไม้ผลิ เป็นครั้งแรก", "cast": [["knight", 0.4, 180, "still"], ["girl_smile", 0.6, 150, "still"]]},
 	],
 	"dawn": [
-		{"place": "castle", "dawn": [0.0, 0.5], "motes": "light", "text": "ลมหายใจของนาง ไหลเข้าไปอยู่ในเปลวไฟ", "cast": [["knight", 0.38, 180, "still"], ["girl", 0.62, 150, "still"]], "sound": "chime", "flash": 0.6, "hit": 1.8},
-		{"place": "village", "dawn": [0.5, 0.9], "motes": "light", "text": "หมอกหมดไปจากแผ่นดิน โดยไม่มีใครต้องจากไป", "cast": [["refugee", 0.25, 145, "still"], ["dwarf", 0.5, 135, "in"], ["farmer", 0.75, 140, "still"]]},
+		{"place": "castle", "dawn": [0.0, 0.5], "motes": "light", "text": "ลมหายใจของนาง ไหลเข้าไปอยู่ในเปลวไฟ", "cast": [["knight_raise", 0.38, 180, "still"], ["girl", 0.62, 150, "still"]], "sound": "chime", "flash": 0.6, "hit": 1.8},
+		{"place": "dawn", "motes": "light", "text": "หมอกหมดไปจากแผ่นดิน โดยไม่มีใครต้องจากไป", "cast": [["refugee_glad", 0.25, 145, "still"], ["dwarf", 0.5, 135, "in"], ["farmer", 0.75, 140, "still"]]},
 		FRIENDS,
-		{"place": "camp", "dawn": [0.6, 1.0], "motes": "light", "text": "ครั้งแรกในรอบหลายปี ที่ไม่มีใครต้องเฝ้าไฟ", "cast": [["knight", 0.35, 180, "still"], ["girl", 0.52, 150, "still"], ["dwarf", 0.7, 150, "still"]]},
+		{"place": "dawn", "motes": "light", "text": "ครั้งแรกในรอบหลายปี ที่ไม่มีใครต้องเฝ้าไฟ", "cast": [["knight", 0.35, 180, "still"], ["girl_smile", 0.52, 150, "still"], ["dwarf", 0.7, 150, "still"]]},
 	],
 }
 const NAMES := {"free": "แสงเช้า", "keep": "ผู้เฝ้าแสงสองคน", "share": "แบ่งกันแบก", "dawn": "ไม่มีใครต้องเฝ้าไฟ"}
@@ -122,7 +124,7 @@ func _shoot(n: int) -> void:
 		return
 	var s: Dictionary = shots[n]
 	words.text = s.text
-	Sound.around("fire" if s.place == "city" else "wind")
+	Sound.around(Story.AIR[s.place][1])
 	sky = UiKit.image(stage, "res://assets/backgrounds/story_%s.jpg" % s.place, Vector2.ZERO)
 	sky.stretch_mode = TextureRect.STRETCH_SCALE
 	sky.mouse_filter = MOUSE_FILTER_IGNORE

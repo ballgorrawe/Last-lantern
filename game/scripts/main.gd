@@ -412,6 +412,7 @@ func _show_run() -> void:
 	focus = _center_of(Board.CAMP)
 	_place_board()
 	view.clear_effects()
+	view.land = str(game.stage) if game.stage > 1 else ""
 	_refresh()
 
 ## บันทึกเองทุกครั้งที่กระดานเปลี่ยน จบรอบแล้วลบทิ้ง (บทสอนไม่บันทึก เริ่มใหม่ได้เลย)
