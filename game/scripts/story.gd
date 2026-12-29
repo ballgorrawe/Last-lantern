@@ -63,6 +63,9 @@ const TALES := {
 # สีของฉาก
 const MOOD := {"t1": Color("ff9a6b"), "l1": Color("a9b8ff"), "l2": Color("ffd59a"), "l3": Color("c8a6ff"), "t2": Color("a9b8ff"), "t3": Color("ffb27a"), "t4": Color("9a8cff"),
 	"t5": Color("ff8a7a"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8"), "dawn": Color("fff0c8")}
+# ภาพฉากหลัง ฉากที่ไม่มีในนี้ใช้หมอกย้อมสีตาม MOOD
+const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "keep": "camp"}
+const FLOOR := 0.84            # เส้นที่ตัวละครยืน วัดจากบนลงล่างของภาพฉาก
 const DRAGON := ["t1", "t5"]   # ฉากที่มีเงามังกรบินอยู่ข้างหลัง
 const IN_LESSON := ["l1", "l2", "l3"]   # ฉากคั่นในบทสอน มีปุ่มให้เลิกเรียนได้
 const LETTERS := 26.0          # ตัวหนังสือต่อวินาที
@@ -71,6 +74,8 @@ const TALL := 215.0
 var scene := ""
 var at := -1
 var clock := 0.0
+var look := 0.0      # กล้องหันไปทางไหน -1 ขวา ถึง 1 ซ้าย
+var zoomed := 0.0    # กล้องเดินเข้าใกล้แล้วแค่ไหน
 var typed := 0.0
 var actor := TextureRect.new()
 var other := TextureRect.new()   # คนที่พูดก่อนหน้า ยืนฟัง
@@ -87,13 +92,23 @@ func _init(name_of_scene: String) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	clip_contents = true
-	sky = _layer("res://assets/backgrounds/menu.jpg", MOOD[scene])
+	if PLACES.has(scene):
+		var dark := ColorRect.new()
+		dark.color = Color("0b0a10")
+		dark.mouse_filter = MOUSE_FILTER_IGNORE
+		dark.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		add_child(dark)
+		sky = UiKit.image(self, "res://assets/backgrounds/story_%s.jpg" % PLACES[scene], Vector2.ZERO)
+		sky.stretch_mode = TextureRect.STRETCH_SCALE
+		sky.mouse_filter = MOUSE_FILTER_IGNORE
+	else:
+		sky = _layer("res://assets/backgrounds/menu.jpg", MOOD[scene])
 	if scene in DRAGON:
 		dragon = UiKit.image(self, "res://assets/characters/dragon.png", Vector2(300, 300))
 		dragon.modulate = Color(0.12, 0.05, 0.1, 0.75)
 		dragon.mouse_filter = MOUSE_FILTER_IGNORE
 	for i in 2:
-		mists.append(_layer("res://assets/backgrounds/fog.png", Color(1, 1, 1, 0.5)))
+		mists.append(_layer("res://assets/backgrounds/fog.png", Color(1, 1, 1, 0.22 if PLACES.has(scene) else 0.5)))
 	for a: TextureRect in [other, actor]:
 		a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		a.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -180,8 +195,11 @@ func _process(delta: float) -> void:
 	words.visible_characters = -1 if typed >= words.text.length() else int(typed)
 	var t := Time.get_ticks_msec() / 1000.0
 	# ฟ้าค่อย ๆ ซูม หมอกลอยสวนกัน
-	sky.pivot_offset = size / 2
-	sky.scale = Vector2.ONE * (1.12 + 0.06 * sin(t * 0.25))
+	if PLACES.has(scene):
+		_camera(delta)
+	else:
+		sky.pivot_offset = size / 2
+		sky.scale = Vector2.ONE * (1.12 + 0.06 * sin(t * 0.25))
 	for i in mists.size():
 		mists[i].pivot_offset = size / 2
 		mists[i].scale = Vector2.ONE * 1.35
@@ -195,8 +213,21 @@ func _process(delta: float) -> void:
 	var talking := absf(sin(t * 7.0)) * 5 if words.visible_characters >= 0 else 0.0
 	actor.position = Vector2(_spot(left) + (-260 if left else 260) * (1.0 - enter), ground - talking)
 	actor.modulate.a = enter
+	# หายใจ: ยืดหดนิดเดียว เท้าอยู่ที่เดิม
+	for a: TextureRect in [actor, other]:
+		a.pivot_offset = Vector2(TALL / 2, TALL)
+		a.scale = Vector2(1.0, 1.0 + 0.012 * sin(t * 2.2 + (0.0 if a == actor else 1.5)))
 	other.position = Vector2(_spot(not left), ground + 6)
 	other.modulate = Color(0.42, 0.4, 0.55)
+
+## กล้องค่อย ๆ หันไปหาคนพูด พื้นในภาพตรงกับเท้าตัวละครเสมอ ไม่ว่าจออัตราส่วนไหน
+func _camera(delta: float) -> void:
+	look = lerpf(look, 1.0 if _side(at) else -1.0, 1.0 - exp(-delta * 1.6))
+	zoomed = minf(1.0, zoomed + delta / 14.0)
+	var ground := size.y - 134
+	var tall := maxf((size.x + 80) * 9 / 16, ground / FLOOR) * (1.02 + 0.08 * zoomed)
+	sky.size = Vector2(tall * 16 / 9, tall)
+	sky.position = Vector2((size.x - sky.size.x) / 2 + look * 22, ground - tall * FLOOR)
 
 func _spot(left: bool) -> float:
 	return size.x * (0.27 if left else 0.73) - TALL / 2
