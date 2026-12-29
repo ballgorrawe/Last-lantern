@@ -27,6 +27,7 @@ var warn: Array[Vector2i] = []       # รังที่คืนนี้จ�
 var target := Vector2i(-1, -1)       # ช่องที่บทสอนชี้
 var hover := Vector2i(-1, -1)
 var plan: Array[Vector2i] = []       # ช่องที่ตึกจะกินถ้าแตะตรงที่ชี้
+var holding := CellData.Building.NONE   # ตึกที่ซื้อมา รอวาง
 var hint := ""                       # ข้อความเหนือช่องที่เมาส์ชี้
 var clock := 0.0
 var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
@@ -145,6 +146,9 @@ func _draw() -> void:
 		_outline(target, Color(1.0, 0.85, 0.3, 0.35 + 0.65 * glow), 4.0)
 	for p in plan:
 		_outline(p, Color("ffe27a"), 4.0)
+	if not plan.is_empty() and BUILDINGS.has(holding):   # เงาตึกก่อนวาง
+		var big := plan.size() > 1
+		_sprite(BUILDINGS[holding], top_of(plan[-1]), 128.0 if big else 60.0, 12 if big else 4, Color(1, 1, 1, 0.65))
 	if board.inside(hover) and not board.lost and not board.won:
 		_outline(hover, Color.WHITE, 2.0)
 		if hint != "":

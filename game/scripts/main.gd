@@ -12,9 +12,8 @@ const BUILD_KIND := {
 }
 
 const MODE_NAMES := {
-	Mode.EXPLORE: "สำรวจ", Mode.FLAG: "ปักธง", Mode.FARM: "ฟาร์ม", Mode.SAWMILL: "โรงเลื่อย",
-	Mode.RAID: "บุกรัง", Mode.LANTERN: "ส่องตะเกียง", Mode.MINE: "เหมือง", Mode.BARRACKS: "ค่ายทหาร",
-	Mode.TOWER: "หอสังเกตการณ์", Mode.MAGE: "หอจอมเวท",
+	Mode.EXPLORE: "สำรวจ", Mode.FLAG: "ปักธง",
+	Mode.RAID: "บุกรัง", Mode.LANTERN: "ส่องตะเกียง",
 }
 const MIN_ZOOM := 8.0 / Board.SIZE   # เห็นทั้งแมป
 const MAX_ZOOM := 2.0
@@ -33,13 +32,16 @@ var food_label: Label
 var wood_label: Label
 var iron_label: Label
 var dwarf_label: Label
-var dwarf_button: Button
+var shop := Shop.new()
+var shop_button: Button
+var holding_panel: Control   # ของที่ซื้อมา รอวาง แทนปุ่มอื่นด้านขวา
+var holding_card: Button
+var holding_price: Button
 var dragon_button: Button
 var day_label: Label
 var soldier_label: Label
 var raid_label: Label
 var force_label: Label
-var hire_button: Button
 var points: Array[TextureRect] = []
 var progress: ProgressBar
 var speech: Label
@@ -106,6 +108,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if menu.visible:
 			menu.back()
+		elif guide.teaching():
+			menu.pause()
+		elif shop.visible:
+			shop.hide()
+		elif BUILD_KIND.has(mode):
+			_cancel_buy()
 		else:
 			menu.pause()
 
@@ -127,40 +135,22 @@ func _build_ui() -> void:
 	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(flash)
 
-	_mode_button(Mode.FARM, Rect2(694, 52, 142, 42))
-	_mode_button(Mode.SAWMILL, Rect2(694, 98, 142, 42))
-	hire_button = _button("", Rect2(694, 144, 142, 42), func():
-		if busy:
-			return
-		if game.hire():
-			view.say(Board.CAMP, "+1{helmet}", GOOD)
+	shop_button = _button("", Rect2(694, 52, 142, 46), func():
+		if not busy and not game.over():
+			shop.open()
 			_taught()
-		else:
-			view.say(Board.CAMP, game.message, BAD)
-		_refresh())
-	hire_button.tooltip_text = "จ้างทหาร"
-	# ของด่าน 2 อยู่คอลัมน์ซ้ายของปุ่มเดิม
-	_mode_button(Mode.MINE, Rect2(546, 52, 144, 42))
-	_mode_button(Mode.BARRACKS, Rect2(546, 98, 144, 42))
-	dwarf_button = _button("", Rect2(546, 144, 144, 42), func():
-		if busy:
-			return
-		if game.train_dwarf():
-			view.say(Board.CAMP, "+1{dwarf}", GOOD)
-		else:
-			view.say(Board.CAMP, game.message, BAD)
-		_refresh())
-	dwarf_button.tooltip_text = "ฝึกคนแคระ"
-	_mode_button(Mode.TOWER, Rect2(546, 190, 144, 42))
-	_mode_button(Mode.MAGE, Rect2(694, 190, 142, 42))
-	dragon_button = _button("", Rect2(546, 296, 144, 42), _fight_dragon)
+			_refresh())
+	shop_button.tooltip_text = "ร้านค้า"
+	UiKit.fill(shop_button, [["shop", 38], "ร้านค้า"])
+	UiKit.set_gold(shop_button, true)
+	dragon_button = _button("", Rect2(694, 104, 142, 42), _fight_dragon)
 	dragon_button.tooltip_text = "สู้มังกร"
 	UiKit.set_gold(dragon_button, true)
 	_mode_button(Mode.EXPLORE, Rect2(694, 250, 69, 42))
 	_mode_button(Mode.FLAG, Rect2(767, 250, 69, 42))
 	_mode_button(Mode.RAID, Rect2(694, 296, 69, 42))
 	_mode_button(Mode.LANTERN, Rect2(767, 296, 69, 42))
-	scavenge_button = _button("", Rect2(720, 190, 116, 42), func():
+	scavenge_button = _button("", Rect2(694, 204, 142, 42), func():
 		if not busy:
 			game.scavenge()
 			_day_over(0.0))
@@ -176,6 +166,11 @@ func _build_ui() -> void:
 	_button("+", Rect2(198, 298, 40, 40), func(): _zoom_at(1.3, _screen_middle())).tooltip_text = "ซูมเข้า"
 	_button("−", Rect2(198, 342, 40, 40), func(): _zoom_at(1 / 1.3, _screen_middle())).tooltip_text = "ซูมออก"
 
+	_build_holding()
+	shop.game = game
+	shop.bought.connect(_on_bought)
+	ui.add_child(shop)
+
 	spotlight.visible = false
 	ui.add_child(spotlight)
 	spotlight.allow = gear
@@ -187,6 +182,21 @@ func _build_ui() -> void:
 		Menu.save_setting("tutorial", "done", true)
 		_refresh())
 
+## ถือของที่ซื้อมา: การ์ดของชิ้นนั้น ราคา และปุ่มเปลี่ยนใจ
+func _build_holding() -> void:
+	holding_panel = Control.new()
+	holding_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holding_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(holding_panel)
+	holding_card = _button("", Rect2(654, 226, 182, 64), func(): pass)
+	holding_price = _button("", Rect2(654, 294, 182, 40), func(): pass)
+	var cancel := _button("ยกเลิก", Rect2(654, 340, 182, 44), _cancel_buy)
+	for b in [holding_card, holding_price, cancel]:
+		b.reparent(holding_panel, false)
+	for b in [holding_card, holding_price]:
+		b.mouse_filter = Control.MOUSE_FILTER_STOP
+		b.disabled = true
+
 func _fit_board() -> void:
 	_place_board()
 	_show_lesson.call_deferred()
@@ -196,9 +206,7 @@ func _place_board() -> void:
 	var s := get_viewport_rect().size
 	var k := _board_scale()
 	var middle := BoardView.ORIGIN + Vector2(0, BoardView.HALF_H * Board.SIZE)
-	# เผื่อที่ให้แผงปุ่มขวา ช่องริมแมปต้องเลื่อนพ้นปุ่มได้ (ด่าน 2 ขึ้นไปมีปุ่มสองแถว)
-	var side := 190.0 if game.stage == 1 else 340.0
-	var room := Vector2(BoardView.HALF_W, BoardView.HALF_H) * Board.SIZE - (s * 0.5 - Vector2(side, 70)) / k
+	var room := Vector2(BoardView.HALF_W, BoardView.HALF_H) * Board.SIZE - (s * 0.5 - Vector2(230, 70)) / k   # เผื่อที่ให้ปุ่มขวา ช่องริมแมปต้องเลื่อนพ้นได้
 	room = room.max(Vector2.ZERO)
 	focus = focus.clamp(middle - room, middle + room)
 	view.scale = Vector2(k, k)
@@ -349,6 +357,7 @@ func _start(new_seed: int, stage := game.stage) -> void:
 	run += 1
 	busy = false
 	mode = Mode.EXPLORE
+	shop.hide()
 	zoom = 1.0
 	focus = _center_of(Board.CAMP)
 	_place_board()
@@ -563,18 +572,23 @@ func _yield_text(kind: int, number: int) -> String:
 		return "ล้างคำสาปได้ +1{lantern}"
 	return "%s ทุกวัน" % Game.icons(Game.OUTPUT[kind] * Game.multiplier(number), "+")
 
-## ปุ่มที่มีราคา: รูปของที่ได้ กับรูปของที่ต้องจ่าย (แดง = ของไม่พอ)
-func _price(b: Button, picture: String, cost: Vector3i) -> void:
-	var parts := [[picture, 34], " "]
-	if cost == Vector3i.ZERO:
-		parts.append("ฟรี")
-	if cost.x > 0:
-		parts.append_array([" %d" % cost.x, ["bread", 24]])
-	if cost.y > 0:
-		parts.append_array([" %d" % cost.y, ["logs", 24]])
-	if cost.z > 0:
-		parts.append_array([" %d" % cost.z, ["iron", 24]])
-	UiKit.fill(b, parts, UiKit.INK if game.can_pay(cost) else Color("b02a1a"))
+## ซื้อจากร้าน: ตึกต้องไปวางบนแมปก่อนถึงจ่าย คนมาทันที
+func _on_bought(id: String) -> void:
+	if Shop.GOODS[id].has("kind"):
+		mode = BUILD_KIND.find_key(Shop.GOODS[id].kind)
+		UiKit.fill(holding_card, [[id, 48], Shop.GOODS[id].name])
+		UiKit.fill(holding_price, ["ราคา "] + Shop.price(shop.cost(id)))
+		shop.hide()
+	elif game.hire() if id == Shop.SOLDIER else game.train_dwarf():
+		if guide.teaching():
+			shop.hide()
+	_taught()
+	_refresh()
+
+func _cancel_buy() -> void:
+	mode = Mode.EXPLORE
+	shop.open()
+	_refresh()
 
 ## ผู้เล่นทำขั้นของบทสอนสำเร็จ
 func _taught() -> void:
@@ -601,10 +615,10 @@ func _show_lesson() -> void:
 
 func _lesson_rect(what: String) -> Rect2:
 	match what:
-		"farm":
-			return mode_buttons[Mode.FARM].get_global_rect()
-		"sawmill":
-			return mode_buttons[Mode.SAWMILL].get_global_rect()
+		"shop":
+			return shop_button.get_global_rect()
+		"farm", "sawmill":
+			return shop.cards[what].get_global_rect()
 		"flag":
 			return mode_buttons[Mode.FLAG].get_global_rect()
 		"raid":
@@ -612,7 +626,7 @@ func _lesson_rect(what: String) -> Rect2:
 		"lantern":
 			return mode_buttons[Mode.LANTERN].get_global_rect()
 		"hire":
-			return hire_button.get_global_rect()
+			return shop.cards[Shop.SOLDIER].get_global_rect()
 		"raid_day":
 			return raid_box.get_global_rect()
 		"goal":
@@ -644,13 +658,16 @@ func _refresh() -> void:
 	_set_stock(iron_label, str(game.stock.z))
 	_box_of(iron_label).tooltip_text = "เหล็ก ได้วันละ %d ใช้สร้างค่ายและฝึกคนแคระ" % got.z
 	_set_stock(dwarf_label, str(game.dwarves))
-	for c in [_box_of(iron_label), dwarf_label, dwarf_label.get_parent().get_child(2),
-			dwarf_button, mode_buttons[Mode.MINE], mode_buttons[Mode.BARRACKS]]:
+	for c in [_box_of(iron_label), dwarf_label, dwarf_label.get_parent().get_child(2)]:
 		c.visible = town
-	mode_buttons[Mode.TOWER].visible = game.stage >= 3
-	mode_buttons[Mode.MAGE].visible = game.stage >= 4
-	_place(scavenge_button, Rect2(574, 236, 116, 42) if game.stage >= 4 else Rect2(720, 190, 116, 42))
-	dragon_button.visible = game.can_slay()
+	var placing := BUILD_KIND.has(mode)
+	holding_panel.visible = placing
+	view.holding = BUILD_KIND.get(mode, CellData.Building.NONE)
+	for b in mode_buttons.values() + [shop_button, end_button]:
+		b.visible = not placing
+	shop_button.disabled = game.over()
+	shop.refresh()
+	dragon_button.visible = game.can_slay() and not placing
 	UiKit.fill(dragon_button, [["dragon", 36], " %d" % Game.SLAY_COST.x, ["bread", 24]])
 	_bolt(dragon_button)
 	view.fire = game.fire_at if not game.over() else Vector2i(-1, -1)
@@ -689,23 +706,11 @@ func _refresh() -> void:
 	UiKit.fill(mode_buttons[Mode.FLAG], [["pennant", 32]])
 	UiKit.fill(mode_buttons[Mode.RAID], [["swords", 32]])
 	UiKit.fill(mode_buttons[Mode.LANTERN], [["lantern", 30], str(game.lanterns)])
-	_price(mode_buttons[Mode.FARM], "farm", game.build_cost(CellData.Building.FARM))
-	_price(mode_buttons[Mode.SAWMILL], "sawmill", game.build_cost(CellData.Building.SAWMILL))
 	for m in [Mode.EXPLORE, Mode.RAID]:
 		_bolt(mode_buttons[m])
-	_price(hire_button, "soldier", Game.HIRE_COST)
-	_price(mode_buttons[Mode.MINE], "mine", game.build_cost(CellData.Building.MINE))
-	_price(mode_buttons[Mode.BARRACKS], "barracks", game.build_cost(CellData.Building.BARRACKS))
-	_price(mode_buttons[Mode.TOWER], "tower", game.build_cost(CellData.Building.TOWER))
-	_price(mode_buttons[Mode.MAGE], "mage", game.build_cost(CellData.Building.MAGE))
-	_price(dwarf_button, "dwarf", Game.DWARF_COST)
-	for m in BUILD_KIND:
-		_bolt(mode_buttons[m])
-	dwarf_button.disabled = game.over()
-	hire_button.disabled = game.over()
 	for m in mode_buttons:
 		UiKit.set_gold(mode_buttons[m], m == mode)
-	scavenge_button.visible = game.can_scavenge()
+	scavenge_button.visible = game.can_scavenge() and not placing
 	end_button.disabled = game.over()
 	view.highlight.clear()
 	view.warn.clear()

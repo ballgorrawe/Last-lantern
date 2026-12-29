@@ -6,7 +6,8 @@ const SEED := 280        # กระดานสอนตายตัว ทุ�
 const SUPPLIES := Vector3i(14, 4, 0)   # เสบียงแถมในบทสอน
 # press = กดปุ่ม, tap = แตะช่อง, look = ดูเฉย ๆ
 const LESSON := [
-	["press", "farm", "มาสร้างฟาร์มกัน!"],
+	["press", "shop", "เปิดร้านค้ากัน!"],
+	["press", "farm", "ฟาร์มหลังแรกฟรี ซื้อเลย"],
 	["tap", "farm_plot", "วางตรงนี้ เลขสูงได้เยอะ"],
 	["tap", "safe", "แตะหมอก เพื่อสำรวจ ใช้สายฟ้า 1"],
 	["look", "clue", "เลข 1 แต่เหลือหมอกช่องเดียว รังอยู่ตรงนั้นแน่!"],
@@ -14,11 +15,13 @@ const LESSON := [
 	["tap", "nest", "ปักไว้ที่รัง"],
 	["press", "raid", "ได้เวลาบุก!"],
 	["tap", "nest", "แตะธง ยึดรังเลย"],
-	["press", "sawmill", "ต่อไป โรงเลื่อย"],
+	["press", "shop", "กลับไปที่ร้าน"],
+	["press", "sawmill", "ซื้อโรงเลื่อย"],
 	["tap", "mill_plot", "วางบนป่า ได้ไม้ทุกวัน"],
 	["press", "lantern", "ไม่แน่ใจ? ใช้ตะเกียง"],
 	["tap", "dark", "ส่องตรงนี้"],
 	["look", "raid_day", "อีก %d วัน มอน %d ตัวจะบุกค่าย ทหารต้องไม่น้อยกว่ามอน"],
+	["press", "shop", "ทหารก็จ้างที่ร้าน"],
 	["press", "hire", "จ้างทหารไว้สู้ ถ้าหมดคือแพ้"],
 	["look", "goal", "ปราบรังให้หมด คือชนะ!"],
 ]
@@ -116,7 +119,7 @@ func _sure_nests(flagged: bool) -> Array:
 
 func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: bool) -> String:
 	if build_mode != CellData.Building.NONE:
-		return "ค่ายทหารกินที่ 2×2 ช่อง แตะช่องกรอบเหลือง" if build_mode == BARRACKS else "แตะช่องกรอบเหลืองเพื่อสร้าง"
+		return "ค่ายทหารกินที่ 2×2 ช่อง แตะช่องกรอบเหลือง" if build_mode == BARRACKS else "แตะช่องเหลืองเพื่อวาง แล้วค่อยจ่ายของ"
 	if flag_mode:
 		return "แตะช่องหมอกที่คิดว่ามีรัง แตะซ้ำเพื่อเอาธงออก"
 	if raid_mode:
@@ -128,7 +131,7 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 			return "มอนใกล้บุก ที่พักเต็มแล้ว สร้างค่ายทหารเพิ่ม!"
 		return "มอนสเตอร์ใกล้บุก! ขาดทหารอีก %d คน จ้างเพิ่มหรือปราบรัง" % (game.raid_force() - game.army())
 	if game.count(FARM) == 0:
-		return "ฟาร์มหลังแรกฟรี สร้างไว้ก่อนจะได้มีอาหารทุกวัน"
+		return "เปิดร้านค้าสิ ฟาร์มหลังแรกฟรี ได้อาหารทุกวัน"
 	if game.can_scavenge() and game.stock.x == 0:
 		return "อาหารหมดแล้ว กดเก็บของป่าหรือจบวันเพื่อหาอาหาร"
 	if game.can_slay():

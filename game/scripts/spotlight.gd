@@ -89,4 +89,5 @@ func _draw() -> void:
 	shape.append(tip)
 	draw_polyline(shape, Color("3a1f08"), 3.0, true)
 	var center := hole.get_center() + side * (hole.size * 0.5 + bubble.size * 0.5 + Vector2.ONE * (ARROW + 14))
-	bubble.position = (center - bubble.size * 0.5).clamp(Vector2(8, 50), size - bubble.size - Vector2(8, 8))
+	var low := center.y + bubble.size.y * 0.5 > size.y - 48   # หลบปุ่มข้ามบทสอนมุมล่างซ้าย
+	bubble.position = (center - bubble.size * 0.5).clamp(Vector2(130 if low else 8, 50), size - bubble.size - Vector2(8, 8))
