@@ -8,7 +8,9 @@ const RUN := 1.3      # เวลาที่มอนสเตอร์วิ�
 const GAP := 0.4      # ห่างกันกี่วินาทีต่อคู่
 const HIT := 0.3      # พุ่งเข้าหากันนานเท่านี้ก่อนฟัน
 const FALL := 0.6
-const FIGHTER := 66.0
+const FIGHTER := 78.0      # ความสูงตัว
+const FOOT := 33.0         # เท้าต่ำกว่าจุดยืนเท่านี้
+const SWING := 0.9         # ฟันหนึ่งครั้งตั้งแต่เงื้อจนคืนท่า
 
 var soldiers := 0
 var monsters := 0
@@ -25,6 +27,7 @@ func _init(report: Dictionary) -> void:
 	lost = report.lost
 	custom_minimum_size = Vector2(760, 206)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func skip() -> void:
 	clock = _length()
@@ -86,40 +89,38 @@ func _draw_soldier(i: int, shake: Vector2) -> void:
 	var at := _soldier_home(i)
 	if i < monsters:
 		at = at.lerp(_meeting(i) - Vector2(24, 0), _lunge(i))
-	else:
-		at.y -= absf(sin(clock * 5.0 + i)) * 3
 	var felled_by := soldiers + i if i < monsters - soldiers else mini(i, monsters - 1)
 	var fallen := clock - _strike(felled_by) if i < lost else -1.0
 	var k := clampf(fallen / FALL, 0.0, 1.0)
-	var pose := "dwarf" if i >= soldiers - dwarves else "soldier"
-	if k > 0.0:
-		pose += "_hit"
-	elif i < monsters and _lunge(i) > 0.0:
-		pose += "_attack"
-	_fighter(pose, at + Vector2(-26, 8) * k, -0.7 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
+	var how := {"strike": _swing(i), "walk": _stepping(i), "hurt": minf(1.0, k * 3.0), "turn": -1.35 * k * k}
+	_fighter("dwarf" if i >= soldiers - dwarves else "soldier", at + Vector2(-26, 8) * k, how, i, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
 
 func _draw_monster(i: int, shake: Vector2) -> void:
 	var run := clampf((clock - (i % 4) * 0.08) / RUN, 0.0, 1.0)
 	var at := _monster_home(i) + Vector2(420 * (1.0 - run), 0)
-	if run < 1.0:
-		at.y -= absf(sin(clock * 16.0 + i)) * 5
+	var how := {"left": true, "pace": 1.7, "walk": minf(1.0, (1.0 - run) * 7.0)}
 	if i < soldiers:
 		at = at.lerp(_meeting(i) + Vector2(24, 0), _lunge(i))
 		var k := clampf((clock - _strike(i)) / FALL, 0.0, 1.0)
 		if k < 1.0:
-			var pose := "goblin_hit" if k > 0.0 else _goblin(i, run, _lunge(i) > 0.0)
-			_fighter(pose, at + Vector2(150 * k, -110 * sin(k * PI * 0.8)), 1.6 * k, Color(1, 1, 1, 1 - k), shake)
+			how.walk = maxf(how.walk, _stepping(i))
+			how.merge({"hurt": minf(1.0, k * 5.0), "turn": -1.6 * k, "shadow": k == 0.0})
+			_fighter("goblin", at + Vector2(150 * k, -110 * sin(k * PI * 0.8)), how, i, Color(1, 1, 1, 1 - k), shake)
 	else:
 		var go := clampf((clock - (_strike(i) - HIT)) / HIT, 0.0, 1.0)
 		at = at.lerp(_meeting(i) + Vector2(16, 0), go * go)
-		if go >= 1.0:
-			at.y -= absf(sin(clock * 9.0)) * 8
-		_fighter(_goblin(i, run, go > 0.0), at, 0.0, Color.WHITE, shake)
+		how.walk = maxf(how.walk, sin(go * PI))
+		how.strike = _swing(i)
+		how.talk = smoothstep(_strike(i) + 0.4, _strike(i) + 0.8, clock)   # ชนะแล้วชูมือโห่
+		_fighter("goblin", at, how, i, Color.WHITE, shake)
 
-func _goblin(i: int, run: float, striking: bool) -> String:
-	if run < 1.0:
-		return "goblin_walk%d" % (int(clock * 8.0 + i) % 2)
-	return "goblin_attack" if striking else "goblin"
+## คู่ที่ i ฟันไปถึงไหนแล้ว อาวุธโดนตรงเวลา _strike พอดี
+func _swing(i: int) -> float:
+	return clampf(0.55 + (clock - _strike(i)) / SWING, 0.0, 1.0) if i < monsters else 0.0
+
+## กำลังพุ่งเข้าไปหรือถอยกลับ ขาจึงก้าว
+func _stepping(i: int) -> float:
+	return sin(_lunge(i) * PI) if i < monsters else 0.0
 
 ## 0 = อยู่ที่เดิม, 1 = ถึงจุดปะทะ แล้วถอยกลับ
 func _lunge(i: int) -> float:
@@ -128,11 +129,9 @@ func _lunge(i: int) -> float:
 		return 0.0
 	return pow(t / HIT, 2) if t < HIT else maxf(0.0, 1.0 - (t - HIT) / 0.35)
 
-func _fighter(picture: String, at: Vector2, turn: float, color: Color, shake: Vector2) -> void:
-	draw_set_transform(at + shake, turn)
-	# รูปชุดใหม่มีขอบว่างมากกว่า ขยายให้ตัวเท่ากัน โดยเท้าอยู่ที่เดิม
-	var size := FIGHTER if picture != "goblin_attack" and (picture.begins_with("goblin") or picture.begins_with("dwarf")) else FIGHTER * 1.3
-	draw_texture_rect(UiKit.icon(picture), Rect2(-size / 2, FIGHTER / 2 - size, size, size), false, color)
+func _fighter(who: String, at: Vector2, how: Dictionary, beat: int, color: Color, shake: Vector2) -> void:
+	draw_set_transform(shake)
+	Puppet.paint(self, who, at + Vector2(0, FOOT), FIGHTER, clock + beat * 0.37, how, color)
 
 func _slash(at: Vector2, t: float) -> void:
 	for turn in 8:

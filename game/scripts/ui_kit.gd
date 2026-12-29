@@ -104,10 +104,8 @@ const ICONS := {
 	"farmer": "characters/farmer", "lumberjack": "characters/lumberjack", "guard": "characters/guard",
 	"girl": "characters/girl", "refugee": "characters/refugee", "dwarf": "characters/dwarf", "bandit": "characters/bandit", "cursed": "characters/cursed",
 	"farm": "buildings/farm", "sawmill": "buildings/mill", "mine": "buildings/mine", "barracks": "buildings/barracks", "tower": "buildings/tower", "mage": "buildings/mage", "storehouse": "buildings/storehouse", "dragon": "characters/dragon", "trees": "buildings/trees", "tent": "buildings/tent",
-	"skeleton": "characters/skeleton", "goblin": "characters/goblin", "goblin_king": "characters/goblin_king", "goblin_king_attack": "characters/goblin_king_attack", "skeleton_general": "characters/skeleton_general", "skeleton_general_attack": "characters/skeleton_general_attack", "bandit_chief": "characters/bandit_chief", "bandit_chief_attack": "characters/bandit_chief_attack", "black_knight": "characters/black_knight", "black_knight_attack": "characters/black_knight_attack", "lair": "buildings/lair", "fire": "buildings/fire", "knight": "characters/knight",
-	"soldier": "characters/soldier", "soldier_attack": "characters/soldier_attack", "goblin_attack": "characters/goblin_attack",
-	"dwarf_attack": "characters/dwarf_attack", "dwarf_hit": "characters/dwarf_hit", "soldier_hit": "characters/soldier_hit", "goblin_hit": "characters/goblin_hit",
-	"goblin_walk0": "characters/goblin_walk0", "goblin_walk1": "characters/goblin_walk1", "dragon_body": "characters/dragon_body", "dragon_wing": "characters/dragon_wing", "dragon_flame": "characters/dragon_flame",
+	"skeleton": "characters/skeleton", "goblin": "characters/goblin", "goblin_king": "characters/goblin_king", "skeleton_general": "characters/skeleton_general", "bandit_chief": "characters/bandit_chief", "black_knight": "characters/black_knight", "lair": "buildings/lair", "fire": "buildings/fire", "knight": "characters/knight",
+	"soldier": "characters/soldier", "dragon_body": "characters/dragon_body", "dragon_wing": "characters/dragon_wing", "dragon_flame": "characters/dragon_flame",
 	"girl_sad": "characters/girl_sad", "girl_shock": "characters/girl_shock", "girl_smile": "characters/girl_smile", "girl_firm": "characters/girl_firm",
 	"knight_raise": "characters/knight_raise", "knight_bow": "characters/knight_bow", "refugee_fear": "characters/refugee_fear", "refugee_glad": "characters/refugee_glad",
 	 "grass": "tiles/grass", "fog": "tiles/fog1",
@@ -118,7 +116,7 @@ static var pictures := {}
 
 static func icon(name: String) -> Texture2D:
 	if not pictures.has(name):
-		pictures[name] = load("res://assets/%s.png" % ICONS.get(name, "icons/" + name))
+		pictures[name] = load("res://assets/%s.png" % ICONS.get(name, ("characters/" if name.ends_with("_parts") else "icons/") + name))
 	return pictures[name]
 
 ## เรียงรูปกับข้อความในแถวเดียว: ["farm", 38] คือรูป, "2" คือข้อความ
@@ -130,10 +128,14 @@ static func picture_row(parent: Node, parts: Array, size := 16, color := INK) ->
 	parent.add_child(row)
 	for part in parts:
 		if part is Array:
-			var t := TextureRect.new()
-			t.texture = trimmed(part[0])
-			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			var t: Control
+			if part[1] >= 60 and (Puppet.RECTS.has(part[0]) or part[0] in ["girl", "refugee"]):   # ใหญ่พอให้เห็นว่าขยับ
+				t = Puppet.new(part[0])
+			else:
+				t = TextureRect.new()
+				t.texture = trimmed(part[0])
+				t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			t.custom_minimum_size = Vector2(part[1], part[1])
 			t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			t.mouse_filter = Control.MOUSE_FILTER_IGNORE

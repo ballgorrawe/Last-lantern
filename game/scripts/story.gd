@@ -147,8 +147,8 @@ var shaking := 0.0   # จอสั่นอีกกี่วินาที
 var look := 0.0      # กล้องหันไปทางไหน -1 ขวา ถึง 1 ซ้าย
 var zoomed := 0.0    # กล้องเดินเข้าใกล้แล้วแค่ไหน
 var typed := 0.0
-var actor := TextureRect.new()
-var other := TextureRect.new()   # คนที่พูดก่อนหน้า ยืนฟัง
+var actor := Puppet.new()
+var other := Puppet.new()   # คนที่พูดก่อนหน้า ยืนฟัง
 var sky: TextureRect
 var mists: Array[TextureRect] = []
 var dragon: Dragon
@@ -198,11 +198,8 @@ func _ready() -> void:
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	glow.material = add
-	for a: TextureRect in [other, actor]:
-		a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		a.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	for a: Puppet in [other, actor]:
 		a.size = Vector2(TALL, TALL)
-		a.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(a)
 	add_child(Motes.new(AIR[place][0]))
 	Sound.around(AIR[place][1])
@@ -314,9 +311,10 @@ func _say(n: int) -> void:
 		return
 	var changed: bool = n == 0 or lines[n][0] != lines[n - 1][0]
 	if changed and n > 0:
-		other.texture = actor.texture
+		other.puppet = actor.puppet
+		other.clock = actor.clock
 	at = n
-	actor.texture = UiKit.trimmed(FACES.get("%s_%d" % [scene, n], lines[n][0]))
+	actor.puppet = FACES.get("%s_%d" % [scene, n], lines[n][0])
 	if changed:
 		clock = 0.0
 	who.text = lines[n][1]
@@ -361,25 +359,26 @@ func _process(delta: float) -> void:
 	var left := _side(at)
 	var enter := 1.0 - pow(1.0 - clampf(clock / 0.45, 0.0, 1.0), 3)
 	var ground := size.y - 144 - TALL
-	var talking := absf(sin(t * 7.0)) * 5 if words.visible_characters >= 0 else 0.0
-	actor.position = Vector2(_spot(left) + (-260 if left else 260) * (1.0 - enter), ground - talking)
+	actor.position = Vector2(_spot(left) + (-260 if left else 260) * (1.0 - enter), ground)
 	actor.modulate.a = enter
-	# หายใจ: ยืดหดนิดเดียว เท้าอยู่ที่เดิม
-	for a: TextureRect in [actor, other]:
-		a.pivot_offset = Vector2(TALL / 2, TALL)
-		a.scale = Vector2(1.0, 1.0 + 0.012 * sin(t * 2.2 + (0.0 if a == actor else 1.5)))
+	# เดินเข้ามา พูดก็ขยับมือ เงียบแล้วค่อย ๆ หยุด
+	actor.walk = 1.0 - enter
+	actor.talk = move_toward(actor.talk, 1.0 if words.visible_characters >= 0 else 0.0, delta * 3.0)
+	other.walk = 0.0
+	other.talk = move_toward(other.talk, 0.0, delta * 3.0)
+	actor.left = not left
+	other.left = left
 	other.position = Vector2(_spot(not left), ground + 6)
 	other.modulate = Color(0.42, 0.4, 0.55)
-	for a: TextureRect in [actor, other]:
+	for a: Puppet in [actor, other]:
 		a.position += jolt
 	# แสงตะเกียงวูบวาบตามเปลวไฟ อยู่ที่มือซ้ายของอัศวิน
-	var knight: TextureRect = null
+	var knight: Puppet = null
 	var lamp := Vector2.ZERO
-	for a: TextureRect in [other, actor]:
-		for pose: String in LAMPS:
-			if a.texture == UiKit.trimmed(pose):
-				knight = a
-				lamp = LAMPS[pose] * TALL
+	for a: Puppet in [other, actor]:
+		if LAMPS.has(a.puppet):
+			knight = a
+			lamp = LAMPS[a.puppet] * TALL
 	glow.visible = knight != null
 	if knight:
 		var wide := 230.0 + 14 * sin(t * 9.0) + 8 * sin(t * 23.0)

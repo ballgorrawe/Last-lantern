@@ -7,7 +7,7 @@ const BLOW := 0.28
 const AFTER := 1.6
 const LAIR := Vector2(590, 100)
 const LAIR_PICTURE := preload("res://assets/backgrounds/story_lair.jpg")
-const BOSS := 230.0
+const BOSS := 178.0      # ความสูงตัว
 const FEET := Vector2(580, 200)      # มังกรยืนตรงนี้
 const BIG := 0.31
 
@@ -46,7 +46,7 @@ func _draw() -> void:
 	var shake := Vector2(randf_range(-3, 3), randf_range(-3, 3)) if striking and fmod(t, 1.0) > 0.5 else Vector2.ZERO
 	var flies: bool = boss.picture == "dragon"
 	var down := clampf(after / AFTER, 0.0, 1.0) if hp == 0 else 0.0
-	var at := LAIR + Vector2(0, 5 * sin(clock * 3.0) * (1.0 - down) + 50 * down)
+	var at := LAIR
 	var angry := hp > 0 and after > 0.0 and after < 1.1
 	if angry and not flies:
 		at = at.lerp(Vector2(330, 100), sin(minf(1.0, after / 0.8) * PI))
@@ -59,20 +59,23 @@ func _draw() -> void:
 		Dragon.paint(self, FEET + flinch + Vector2(0, 16 * down), BIG, clock, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.7), rage, down)
 	else:
 		draw_texture_rect(UiKit.icon("tent"), Rect2(0, 56, 120, 120), false)
-		draw_set_transform(at + shake, 0.35 * down)
-		draw_texture_rect(UiKit.icon(boss.picture + ("_attack" if angry else "")), Rect2(-BOSS / 2, -BOSS / 2, BOSS, BOSS), false, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.8))
+		# โดนฟันทีไรเซหงาย เอาคืนด้วยการวิ่งเข้ามาฟาดหนึ่งครั้ง หมดแรงแล้วล้มหงาย
+		var how := {"left": true, "hurt": maxf(0.45 * sin(fmod(t, 1.0) * PI) if striking else 0.0, minf(1.0, down * 3.0)), "turn": -1.3 * down * down}
+		if angry:
+			how.strike = clampf(0.55 + (after - 0.45) / 0.9, 0.0, 1.0)
+			how.walk = absf(cos(minf(1.0, after / 0.8) * PI)) * (1.0 - smoothstep(0.7, 0.85, after))
+		Puppet.paint(self, boss.picture, at + Vector2(0, 100), BOSS, clock, how, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * down * 0.8))
 	var shown := mini(soldiers, 12)
 	for i in shown:
 		var home := _soldier_home(i)
 		var spot := home
-		var pose := "dwarf" if i >= soldiers - dwarves else "soldier"
 		var k := clampf((after - 0.5) / FALL, 0.0, 1.0) if i < lost else 0.0
+		var how := {"hurt": minf(1.0, k * 3.0), "turn": -1.35 * k * k}
 		if striking and int(t) % shown == i:
 			spot = home.lerp(LAIR - Vector2(80, 0), sin(fmod(t, 1.0) * PI))
-			pose += "_attack"
-		elif k > 0.0:
-			pose += "_hit"
-		_fighter(pose, spot + Vector2(-26, 8) * k, -0.7 * k, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
+			how.strike = fmod(t, 1.0)
+			how.walk = absf(cos(fmod(t, 1.0) * PI))
+		_fighter("dwarf" if i >= soldiers - dwarves else "soldier", spot + Vector2(-26, 8) * k, how, i, Color(1, 1 - k * 0.6, 1 - k * 0.6, 1 - k * 0.75), shake)
 	draw_set_transform(shake)
 	if striking and fmod(t, 1.0) > 0.4:
 		_slash(LAIR - Vector2(60, 0), fmod(t, 1.0))

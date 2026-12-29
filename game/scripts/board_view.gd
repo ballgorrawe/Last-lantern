@@ -49,6 +49,7 @@ var touches := {}       # นิ้วที่แตะจออยู่ -> �
 var tex := {}
 
 func _ready() -> void:
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for n in ["grass", "flower", "path", "fog1", "fog_forest", "fog_hill", "forest", "hill", "nest"]:
 		tex[n] = load("res://assets/tiles/%s.png" % n)
 	for n in ["grass", "forest", "hill"]:
@@ -56,16 +57,11 @@ func _ready() -> void:
 			tex[n + str(stage)] = load("res://assets/tiles/%s%d.png" % [n, stage])
 	tex["flag"] = load("res://assets/buildings/flag.png")
 	tex["fire"] = load("res://assets/buildings/fire.png")
-	for n in ["farmer", "lumberjack", "guard"]:
-		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "lair"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
 	tex["glow"] = load("res://assets/tiles/glow.png")
-	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "soldier_walk0", "soldier_walk1", "soldier_walk2", "soldier_walk3",
-			"dwarf_walk0", "dwarf_walk1", "dwarf_walk2", "dwarf_walk3", "dwarf_attack",
-			"soldier_hit", "dwarf_hit", "goblin_hit", "goblin_attack", "skeleton_attack", "bandit_attack", "cursed_attack",
-			"goblin_walk0", "goblin_walk1", "skeleton_walk0", "skeleton_walk1"]:
+	for n in ["guard", "goblin", "soldier", "skeleton", "dwarf", "bandit", "cursed"]:
 		tex[n] = load("res://assets/characters/%s.png" % n)
 	for n in ["tent", "farm", "mill", "mine", "barracks", "tower", "mage", "storehouse"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
@@ -219,43 +215,48 @@ func _draw_march(p: Vector2i) -> void:
 	var side := -1.0 if from.x <= to.x else 1.0
 	if beaten:
 		var fly := clampf((t - 0.15) / 0.75, 0.0, 1.0)
-		_flip(foe + "_hit" if fly > 0.0 and tex.has(foe + "_hit") else foe, to + Vector2(-side * (12 + 70 * fly), -80 * sin(fly * PI * 0.8)), 50, side > 0, Color(1, 1, 1, 1.0 - fly))
+		_actor(foe, to + Vector2(-side * (12 + 70 * fly), -80 * sin(fly * PI * 0.8)), 46, side < 0, {"hurt": minf(1.0, fly * 5.0), "turn": -1.6 * fly, "shadow": fly == 0.0}, 0, Color(1, 1, 1, 1.0 - fly))
 	else:   # ฟันสวน แล้วเดินไล่ตาม
 		var chase := clampf((t - 0.45) / 0.55, 0.0, 1.0)
-		var pose := foe + "_attack" if t < 0.45 else foe + "_walk%d" % (int(clock * 8.0) % 2)
-		_flip(pose if tex.has(pose) else foe, to + Vector2(side * (14 * sin(minf(1.0, t * 3) * PI) + 26 * chase), 0), 50, side > 0)
+		_actor(foe, to + Vector2(side * (14 * sin(minf(1.0, t * 3) * PI) + 26 * chase), 0), 46, side < 0, {"strike": minf(1.0, t * 2.4), "walk": smoothstep(0.0, 0.15, chase)})
 	for i in troop.size():
 		var fade := minf(1.0, left * 4)
 		var lunge := sin(clampf(t * 3.0 - i * 0.15, 0.0, 1.0) * PI) * 16
 		var back := 0.0 if beaten else clampf((t - 0.4) / 0.6, 0.0, 1.0) * 60
 		var spot := to + Vector2(side * (34 - lunge + back) + i % 3 * 9 - 9, i / 3 * 9)
-		var pose := troop[i] + "_attack" if lunge > 2.0 else troop[i]
+		var how := {"strike": clampf(t * 3.0 - i * 0.15, 0.0, 1.0)}
 		if i < fallen and t > 0.35:   # คนที่ล้มไม่ได้ถอยกลับไปด้วย
-			pose = troop[i] + "_hit"
+			var k := (t - 0.35) / 0.65
+			how = {"hurt": minf(1.0, k * 4.0), "turn": -1.35 * k * k}
 			spot = to + Vector2(side * 40 + i % 3 * 9 - 9, i / 3 * 9 + 4)
 			fade = 1.0 - (t - 0.35) / 0.65
 		elif back > 0.0:
-			pose = _step(troop[i], i)
-		_flip(pose, spot, 44, side > 0 != (back > 0.0), Color(1, 1, 1, fade))
+			how.walk = smoothstep(0.0, 8.0, back)
+		_actor(troop[i], spot, 40, side > 0 != (back > 0.0), how, i, Color(1, 1, 1, fade))
 	if t > 0.1 and t < 0.4:
 		draw_arc(to + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - (t - 0.1) * 3.3), 6.0)
 
-## ท่าก้าวตามเวลา ทหารกับคนแคระมี 4 จังหวะ
-func _step(name: String, i: int) -> String:
-	return "%s_walk%d" % [name, int(clock * 10.0 + i) % 4]
-
-## คนเดินเด้งตามจังหวะก้าว
+## เดินเต็มก้าวระหว่างทาง ค่อย ๆ หยุดตอนถึง
 func _walker(name: String, at: Vector2, k: float, i: int, left: bool) -> void:
-	_flip(_step(name, i) if k > 0.0 and k < 1.0 else name, at - Vector2(0, absf(sin(clock * 11.0 + i)) * 2 if k > 0.0 and k < 1.0 else 0.0), 40, left)
+	_actor(name, at, 40, left, {"walk": smoothstep(0.0, 0.08, k) * smoothstep(1.0, 0.92, k), "pace": 1.5}, i)
 
-func _flip(name: String, top: Vector2, size: float, left: bool, color := Color.WHITE) -> void:
-	draw_set_transform(Vector2(top.x, 0), 0.0, Vector2(-1 if left else 1, 1))
-	_sprite(name, Vector2(0, top.y), size, 0, color)
-	draw_set_transform(Vector2.ZERO)
+## ตัวละครที่ขยับตามข้อต่อ ยืนบนช่องนี้ ของที่ไม่ใช่ตัวละคร (ผนึก ถ้ำ) วาดเป็นรูปนิ่ง
+func _actor(name: String, top: Vector2, tall: float, left: bool, how := {}, beat := 0, color := Color.WHITE) -> void:
+	if not Puppet.RECTS.has(name):
+		_sprite(name, top, tall * 1.1, 0, color)
+		return
+	how.left = left
+	Puppet.paint(self, name, top + Vector2(0, 25), tall, clock + beat * 0.37, how, color)
 
 ## ยืนหายใจ: ยืดหดนิดเดียวโดยเท้าอยู่ที่เดิม
 func _alive(name: String, top: Vector2, size: float, dy: float, beat: float) -> void:
 	var foot := top.y + 27 + dy
+	if Puppet.RECTS.has(name):
+		Puppet.paint(self, name, Vector2(top.x, foot - 2), size * 0.92, clock + beat, {"left": true})
+		return
+	if name == "guard":
+		Puppet.sway(self, tex[name], Rect2(top.x - size / 2, foot - size, size, size), clock)
+		return
 	draw_set_transform(Vector2(top.x, foot), 0.0, Vector2(1.0 - 0.012 * sin(clock * 2.4 + beat), 1.0 + 0.028 * sin(clock * 2.4 + beat)))
 	draw_texture_rect(tex[name], Rect2(-size / 2, -size, size, size), false)
 	draw_set_transform(Vector2.ZERO)
@@ -417,7 +418,9 @@ func _draw_cell(p: Vector2i) -> void:
 				if not pop.has(p) and (c.damaged or c.building in SMOKES):
 					_smoke(top + SMOKES.get(c.building, Vector2(0, -8)), p.x * 0.37 + p.y * 0.11, c.damaged)
 				if WORKERS.has(c.building) and not c.damaged and not pop.has(p):   # คนงานขยับตัวทำงาน
-					_sprite(WORKERS[c.building], top + Vector2(-22, 0), 40, 4 - absf(sin(clock * 2.5 + p.x)) * 2)
+					# สับหนึ่งที พักแล้วสับใหม่
+					var beat := fposmod(clock * 0.55 + p.x * 0.31 + p.y * 0.17, 1.0)
+					Puppet.paint(self, WORKERS[c.building], top + Vector2(-22, 27), 36, clock + p.x, {"strike": minf(1.0, beat * 1.5)})
 		if reveal.has(p):
 			var k: float = reveal[p] / FADE
 			_fog(c, top, (1.0 - k) * 30.0, k)

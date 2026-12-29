@@ -153,9 +153,9 @@ func _join(c: Array) -> void:
 		a = Dragon.new()
 		stage.add_child(a)
 	else:
-		a = UiKit.image(stage, "", Vector2.ZERO)
-		a.texture = UiKit.trimmed(c[0])
-		a.mouse_filter = MOUSE_FILTER_IGNORE
+		a = Puppet.new(c[0])
+		a.left = c[1] > 0.5
+		stage.add_child(a)
 	actors.append([a, c])
 
 ## หน้าสุดท้าย: ชื่อตอนจบ (คัตซีนมังกรล้มยังมีเรื่องต่อ จึงจบเลย)
@@ -229,13 +229,12 @@ func _place() -> void:
 		var h: float = c[2]
 		a.size = Vector2(h, h)
 		a.pivot_offset = Vector2(h / 2, h)
-		a.scale = Vector2(1.0, 1.0 + 0.012 * sin(clock * 2.2 + c[1] * 9))
 		var spot := Vector2(size.x * c[1] - h / 2 + way * lerpf(-12, 12, u), ground - h)
 		match c[3]:
 			"in":
 				var walk := 1.0 - pow(1.0 - clampf(clock / 1.8, 0.0, 1.0), 2)
 				spot.x += (1.0 - walk) * (-220 if c[1] <= 0.5 else 220)
-				spot.y -= absf(sin(clock * 9.0)) * 5 * (1.0 - walk)
+				a.walk = smoothstep(0.0, 0.25, 1.0 - walk)
 				a.modulate.a = clampf(clock / 0.8, 0.0, 1.0)
 			"fade":
 				a.modulate = Color(1.0 + u, 1.0 + u, 1.0 + 0.6 * u, 1.0 - clampf((u - 0.3) / 0.55, 0.0, 1.0))
