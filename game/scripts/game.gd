@@ -97,7 +97,7 @@ const LOOTS := {
 }
 const STOLEN := Vector3i(3, 3, 0)     # เผลอเปิดโดนโจร โดนขโมยไม่เกินเท่านี้
 const DRAGON_HP: int = BOSSES[5].power
-const FIRE_EVERY := 3                 # มังกรพ่นไฟทุกกี่วัน
+const FIRE_EVERY := 2                 # มังกรพ่นไฟทุกกี่วัน
 const SEALS := 3
 const THIEF_EVERY := 3                # ด่าน 3 โจรย่องมาขโมยของทุกกี่คืน
 const THIEF_SHARE := 4                # ขโมยหนึ่งในกี่ส่วนของที่มี
