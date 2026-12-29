@@ -1,6 +1,6 @@
 class_name Sound
 extends Node
-## เสียงและเพลง เรียก Sound.play("build") จากที่ไหนก็ได้ ไฟล์สร้างจาก art_source/sound.js เสียงพากย์จาก art_source/voice.js
+## เสียงและเพลง เรียก Sound.play("build") จากที่ไหนก็ได้ ไฟล์สร้างจาก art_source/sound.js เสียงพูดจาก art_source/voice.js
 
 const NAMES := ["tap", "open", "build", "coin", "hit", "sword", "chime", "horn", "win", "lose", "roar"]
 const MUSIC_DB := -9.0    # ความดังเมื่อเลื่อนแถบสุด
@@ -41,7 +41,7 @@ static func play(n: String) -> void:
 	if it and it.volume.effects > 0.0:
 		it.players[n].play()
 
-## พูดบทพากย์ ไม่มีไฟล์ของบทนั้นก็เงียบ
+## พูดบทพูด ไม่มีไฟล์ของบทนั้นก็เงียบ
 static func speak(line: String, delay := 0.0) -> void:
 	hush()
 	var path := "res://assets/audio/voice/%s.wav" % line

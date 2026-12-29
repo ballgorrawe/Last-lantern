@@ -1,119 +1,152 @@
-// สร้างเสียงพากย์ด้วย VoxCPM2 (Apache-2.0) ผ่านเดโมสาธารณะบน Hugging Face
-// ใช้ในโฟลเดอร์เกม: node art_source/voice.js <โฟลเดอร์เก็บไฟล์ดิบ> <ไฟล์โปรแกรม godot>
-// ลบไฟล์ดิบของบทไหน รันใหม่ก็ได้เสียงใหม่ของบทนั้น
-const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process')
-const HOST = 'https://openbmb-voxcpm-demo.hf.space/gradio_api'
-const RATE = 24000
-const [RAW, GODOT] = process.argv.slice(2)
+// เสียงพูดภาษาสมมติของแต่ละตัวละคร สังเคราะห์เองทั้งหมด ฟังไม่รู้เรื่องโดยตั้งใจ
+// ใช้: node art_source/voice.js  อ่านบทจาก scripts/story.gd แล้วเขียน assets/audio/voice/*.wav
+const fs = require('fs'), path = require('path')
+const RATE = 24000, STEP = RATE / 200   // คำนวณรูปปากทุก 5 มิลลิวินาที
 const OUT = path.join(__dirname, '..', 'assets', 'audio', 'voice')
 
-// เสียงของแต่ละตัว: อัดเทปต้นแบบหนึ่งม้วนก่อน แล้วทุกบทเลียนเสียงจากม้วนนั้น จึงเป็นคนเดียวกัน
+// pitch = เสียงสูงต่ำ (Hz), size = ขนาดช่องปาก (มาก = ตัวเล็ก), pace = พยางค์ต่อวินาที, sing = เสียงขึ้นลง
+// words = คลังพยางค์ประจำตัว ทำให้แต่ละคนมีสำเนียงของตัวเอง, end = ท้ายประโยคเสียงขึ้นหรือลง
 const CAST = {
-  knight: ['An old male knight in his sixties, deep gravelly warm voice, slow and solemn storyteller', 'slow, solemn, dramatic storytelling'],
-  girl: ['A ten year old girl, soft clear high voice, gentle and curious', 'soft, gentle, emotional'],
-  dwarf: ['A stout middle-aged man, very loud booming rough voice, jolly and energetic', 'loud, jolly, energetic'],
-  refugee: ['A frightened young village man, breathless and pleading', 'frightened, urgent, pleading'],
-  cursed: ['A dark cursed knight, very low hollow voice, slow, sorrowful, whispering', 'very slow, low, sorrowful'],
+  knight: { pitch: 84, size: 0.88, pace: 3.7, breath: 0.10, sing: 0.10, rough: 0.12, echo: 0.28, end: -0.14,
+    words: ['vo', 'lan', 'dor', 'mo', 'ran', 'el', 'dam', 'or', 'va', 'len'] },
+  girl: { pitch: 262, size: 1.3, pace: 4.9, breath: 0.14, sing: 0.20, rough: 0, echo: 0.24, end: 0.16,
+    words: ['mi', 'li', 'na', 'e', 'lu', 'ni', 'ya', 'fi', 'le', 'mei'] },
+  dwarf: { pitch: 112, size: 0.96, pace: 6.0, breath: 0.07, sing: 0.26, rough: 0.5, echo: 0.16, end: -0.05,
+    words: ['gor', 'bra', 'dum', 'rok', 'kra', 'bu', 'gun', 'dro', 'ho', 'grum'] },
+  refugee: { pitch: 158, size: 1.06, pace: 6.9, breath: 0.24, sing: 0.22, rough: 0.1, echo: 0.18, end: 0.10, shake: 0.035,
+    words: ['ta', 'he', 'sa', 'pe', 'ki', 'ha', 'te', 'na', 'shi', 'pa'] },
+  cursed: { pitch: 58, size: 0.78, pace: 2.9, breath: 0.42, sing: 0.05, rough: 0.4, echo: 0.6, end: -0.20,
+    words: ['sho', 'zu', 'nor', 'ush', 'mor', 'hu', 'za', 'nul', 'shu', 'o'] },
 }
-const LINES = {
-  t1_0: ['knight', 'มังกรเผาเมืองหลวง หมอกคำสาปกลืนทั้งแผ่นดิน'],
-  t1_1: ['knight', 'เหลือเพียงกองไฟกองนี้ กับเจ้า อัศวินฝึกหัดคนสุดท้าย'],
-  t1_2: ['knight', 'ถือตะเกียงไว้ให้มั่น แล้วไปทวงแสงคืนมา'],
-  t2_0: ['girl', 'ข้าเห็นแสงไฟ เลยเดินตามมา ขออยู่ด้วยได้ไหม'],
-  t2_1: ['knight', 'เด็กคนเดียวกลางหมอก? แล้วตราที่เจ้าถือ... นั่นตราราชวงศ์'],
-  t2_2: ['dwarf', 'มีไฟ มีคน ก็ต้องมีค้อน! หาเหล็กมา ข้าจะช่วยรบเอง'],
-  t3_0: ['refugee', 'โจรยึดหมู่บ้านของเราไว้ ช่วยพวกเราด้วย!'],
-  t3_1: ['girl', 'ท่านอัศวิน ทำไมหมอก ถึงไม่เคยทำร้ายข้าเลย'],
-  t3_2: ['knight', 'ข้าก็สงสัยเหมือนกัน... อยู่ใกล้แสงตะเกียงไว้นะ'],
-  t4_0: ['cursed', 'ข้าเคยเป็นองครักษ์ของพระราชา ก่อนที่หมอกจะมา'],
-  t4_1: ['cursed', 'เมื่อเจ้าหญิงสิ้นใจ พระราชาทำสัญญากับมังกร แลกชีวิตนางคืนมา'],
-  t4_2: ['girl', 'เจ้าหญิงองค์นั้น... ถือตราแบบเดียวกับข้าหรือเปล่า'],
-  t5_0: ['girl', 'ข้าจำได้แล้ว หมอกนี้คือลมหายใจของข้าเอง'],
-  t5_1: ['knight', 'ถ้ามังกรล้ม ชะตาของหมอก จะอยู่ในมือพวกเรา'],
-  t5_2: ['girl', 'ไปกันเถอะ มีท่านอยู่ ข้าไม่กลัวแล้ว'],
-  end_0: ['girl', 'มังกรล้มแล้ว... แต่ถ้าหมอกหายไป ข้าก็จะหายไปด้วย'],
-  end_1: ['girl', 'ท่านเลือกเถอะ ข้าเชื่อใจท่าน'],
-  free_0: ['girl', 'ขอบคุณนะ ท่านอัศวิน แสงเช้าอุ่นจัง'],
-  keep_0: ['girl', 'งั้นตะเกียงดวงนี้ ข้าจะช่วยท่านเฝ้าเอง'],
-  raid: ['knight', 'มอนสเตอร์บุก! ตั้งแถวรับ!'],
-  won: ['knight', 'เราทำได้แล้ว แสงกลับมาแล้ว!'],
-  lost: ['knight', 'ยังไม่จบหรอก จุดไฟขึ้นใหม่เถอะ'],
+// เสียงสั้นนอกฉากเรื่อง: ตัวละคร, บท, เร่งจังหวะ
+const SHOUTS = {
+  raid: ['knight', 'มอนสเตอร์บุก! ตั้งแถวรับ!', 1.6],
+  won: ['knight', 'เราทำได้แล้ว แสงกลับมาแล้ว!', 1.2],
+  lost: ['knight', 'ยังไม่จบหรอก จุดไฟขึ้นใหม่เถอะ', 0.9],
+  night: ['knight', 'คืนนี้หมอกเงียบ เดินหน้าต่อ', 1],
+}
+const VOWELS = { a: [760, 1250, 2550], e: [480, 1900, 2600], i: [300, 2280, 3000], o: [480, 880, 2450], u: [330, 780, 2350] }
+const HUM = [270, 1100, 2200], LIQUID = [350, 1250, 1900]
+
+function sound(word) {
+  const [, start, vowel, end] = word.match(/^([^aeiou]*)([aeiou])(.*)$/)
+  const group = { m: 'hum', n: 'hum', l: 'liquid', r: 'roll', y: 'liquid', v: 'buzz', z: 'buzz', f: 'hiss', s: 'hiss', h: 'hiss', p: 'puff', t: 'puff', k: 'puff' }
+  return { start: start ? group[start[0]] || 'stop' : '', roll: start.length > 1 && start.endsWith('r'), vowel, glide: 'iu'.includes(end) ? end : '',
+    end: /[mn]$/.test(end) ? 'hum' : /[lr]$/.test(end) ? 'liquid' : /sh/.test(end) ? 'hiss' : end ? 'stop' : '' }
 }
 
-const sleep = seconds => new Promise(ok => setTimeout(ok, seconds * 1000))
+const smooth = (list, width) => list.map((_, i) => {
+  let sum = 0, n = 0
+  for (let j = Math.max(0, i - width); j <= Math.min(list.length - 1, i + width); j++) { sum += list[j]; n++ }
+  return sum / n
+})
 
-// เดโมรับทีละงาน ถ้างานก่อนยังค้างหรือคนใช้เยอะให้รอแล้วลองใหม่
-async function speak(text, style, tape) {
-  let ref = null
-  if (tape) {
-    const form = new FormData()
-    form.append('files', new Blob([fs.readFileSync(tape)]), 'tape.mp3')
-    const [p] = await (await fetch(HOST + '/upload', { method: 'POST', body: form })).json()
-    ref = { path: p, meta: { _type: 'gradio.FileData' } }
-  }
-  for (let tries = 0; tries < 30; tries++) {
-    const start = await fetch(HOST + '/call/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data: [text, style, ref, false, '', 2, false, false] }) })
-    const { event_id } = await start.json()
-    const log = await (await fetch(`${HOST}/call/generate/${event_id}`)).text()
-    const done = log.match(/event: complete\s*\ndata: (.*)/)
-    if (done) return Buffer.from(await (await fetch(JSON.parse(done[1])[0].url)).arrayBuffer())
-    if (!/in progress|busy/.test(log)) throw new Error(log.slice(-300))
-    await sleep(60)
-  }
-  throw new Error('queue stayed busy')
-}
-
-function samples(wav) {
-  let at = 12, rate = 0, channels = 1, bits = 16, tag = 1
-  while (at < wav.length) {
-    const id = wav.toString('latin1', at, at + 4), size = wav.readUInt32LE(at + 4)
-    if (id === 'fmt ') { tag = wav.readUInt16LE(at + 8); channels = wav.readUInt16LE(at + 10); rate = wav.readUInt32LE(at + 12); bits = wav.readUInt16LE(at + 22) }
-    if (id === 'data') {
-      const step = bits / 8 * channels, n = Math.floor(Math.min(size, wav.length - at - 8) / step), out = new Float32Array(n)
-      for (let i = 0; i < n; i++) out[i] = bits === 32 ? wav.readFloatLE(at + 8 + i * step) : wav.readInt16LE(at + 8 + i * step) / 32768
-      return { rate, out }
+function speak(text, who, hurry = 1) {
+  const p = CAST[who]
+  let seed = [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0x7fffffff, 7)
+  const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
+  // ความยาวตามบทไทย ราว 3 ตัวอักษรต่อพยางค์
+  const phrases = text.split(/[ .?!\n]+/).filter(Boolean).map(t => Math.max(2, Math.round(t.length / 3.2)))
+  const total = phrases.reduce((a, b) => a + b, 0), scale = f => f.map(x => x * p.size)
+  const pitch = [], amp = [], hiss = [], mouth = [[], [], []]
+  const push = (f, a, h, hz) => { f.forEach((x, i) => mouth[i].push(x)); amp.push(a); hiss.push(h); pitch.push(hz) }
+  let said = 0, before = ''
+  phrases.forEach((count, n) => {
+    const lift = random() * 0.12
+    for (let i = 0; i < count; i++, said++) {
+      let word
+      do word = p.words[Math.floor(random() * p.words.length)]; while (word === before)
+      before = word
+      const s = sound(word), last = i === count - 1, tone = random() * 2 - 1
+      const frames = Math.round(200 * (last ? 1.6 : 0.8 + random() * 0.4) / p.pace / hurry)
+      const open = scale(VOWELS[s.vowel]), close = s.glide ? scale(VOWELS[s.glide]) : open
+      for (let k = 0; k < frames; k++) {
+        const u = k / frames
+        let f = open.map((x, j) => x + (close[j] - x) * u), h = 0
+        let a = Math.min(1, u * 8) * (last ? Math.min(1, (1 - u) * 2.4) : Math.min(1, 0.6 + (1 - u) * 2))
+        if (u < 0.24) {
+          const fade = 1 - u / 0.24
+          if (s.start === 'hum') { f = scale(HUM); a = 0.45 }
+          if (s.start === 'liquid') { f = scale(LIQUID); a = 0.6 }
+          if (s.start === 'roll') { f = scale(LIQUID); a = 0.35 + 0.35 * Math.sin(k * 0.8) }
+          if (s.start === 'buzz') { a = 0.4; h = 0.18 * fade }
+          if (s.start === 'hiss') { a *= 0.2; h = 0.42 * fade }
+          if (s.start === 'puff') { a *= 0.2; h = u < 0.07 ? 0 : 0.4 * fade }
+          if (s.start === 'stop') a *= u < 0.1 ? 0.1 : 0.75
+        } else if (s.roll && u < 0.42) a *= 0.6 + 0.4 * Math.sin(k * 0.8)
+        if (u > 0.72) {
+          if (s.end === 'hum') { f = scale(HUM); a *= 0.55 }
+          if (s.end === 'liquid') { f = scale(LIQUID); a *= 0.8 }
+          if (s.end === 'hiss') { a *= 0.3; h = 0.3 * Math.sin(Math.PI * (u - 0.72) / 0.28) }
+          if (s.end === 'stop' && u > 0.86) a *= 0.1
+        }
+        const fall = 1.1 + lift - 0.2 * said / total + (last ? p.end * u : 0)
+        push(f, a, h, p.pitch * fall * (1 + p.sing * (0.6 * tone * Math.sin(Math.PI * u) + 0.4 * Math.sin(said * 2.4 + u * 1.5))))
+      }
     }
-    at += 8 + size + size % 2
+    if (n < phrases.length - 1) for (let k = 0; k < 40 / hurry; k++) push(scale(VOWELS.a), 0, 0, p.pitch)
+  })
+  // ไถลรูปปากและเสียงสูงต่ำต่อกันให้ลื่น
+  const hz = smooth(pitch, 10), loud = smooth(amp, 3), air = smooth(hiss, 2), lips = mouth.map(m => smooth(m, 7))
+  const length = hz.length * STEP, out = new Float32Array(length + RATE * (0.4 + p.echo))
+  const state = [[0, 0], [0, 0], [0, 0], [0, 0]], width = [90, 110, 170, 260], gain = [1, 0.63, 0.3, 0.14]
+  let phase = 0, jitter = 1, throat = 0, airBefore = 0
+  for (let i = 0; i < length; i++) {
+    const at = i / STEP, k = Math.floor(at), t = at - k, mix = list => list[k] + ((list[k + 1] ?? list[k]) - list[k]) * t
+    const shake = 1 + (p.shake || 0.012) * Math.sin(i / RATE * 2 * Math.PI * (p.shake ? 7.5 : 5.2))
+    phase += mix(hz) * shake * jitter / RATE
+    if (phase >= 1) { phase -= 1; jitter = 1 + (random() - 0.5) * (0.015 + p.rough * 0.14) }
+    const pulse = phase < 0.62 ? Math.sin(Math.PI * phase / 0.62) ** 2 * phase / 0.62 : 0, noise = random() * 2 - 1
+    const source = ((pulse - throat) * 9 + noise * p.breath * 0.2 * (phase < 0.62 ? 1 : 0.3)) * mix(loud), h = mix(air) * noise
+    throat = pulse
+    let y = 0
+    for (let j = 0; j < 4; j++) {
+      const f = j < 3 ? mix(lips[j]) : 3500 * p.size, r = Math.exp(-Math.PI * width[j] / RATE), s = state[j]
+      const v = (source + (j > 1 ? h * 0.5 : 0)) * (1 - r) * 2.2 + 2 * r * Math.cos(2 * Math.PI * f / RATE) * s[0] - r * r * s[1]
+      s[1] = s[0]; s[0] = v
+      y += v * gain[j] * (j % 2 ? -1 : 1)
+    }
+    out[i] = y + (h - airBefore) * 0.14
+    airBefore = h
   }
-  throw new Error('no audio data')
+  // เสียงก้องในโถงหิน
+  const wet = new Float32Array(out.length)
+  for (const [delay, keep] of [[0.0297, 0.76], [0.0371, 0.74], [0.0411, 0.72], [0.0437, 0.7]]) {
+    const line = new Float32Array(Math.round(delay * RATE))
+    let dull = 0
+    for (let i = 0; i < out.length; i++) {
+      const z = line[i % line.length]
+      dull = dull * 0.45 + z * 0.55
+      line[i % line.length] = out[i] + dull * keep
+      wet[i] += z * 0.25
+    }
+  }
+  const all = out.map((v, i) => v + wet[i] * p.echo)
+  const level = 0.13 / Math.sqrt(all.subarray(0, length).reduce((a, v) => a + v * v, 0) / length)
+  return all.map((v, i) => Math.tanh(v * level) * 0.97 * Math.min(1, (all.length - i) / (RATE * 0.2)))
 }
 
-// ลดอัตราเสียงให้ไฟล์เล็ก
-function shrink({ rate, out }) {
-  const step = rate / RATE, low = new Float32Array(Math.floor(out.length / step))
-  for (let i = 0; i < low.length; i++) {
-    const from = Math.floor(i * step), to = Math.max(from + 1, Math.floor((i + 1) * step))
-    for (let j = from; j < to; j++) low[i] += out[j] / (to - from)
-  }
-  return low
+function save(file, data) {
+  const b = Buffer.alloc(44 + data.length * 2)
+  b.write('RIFF'); b.writeUInt32LE(36 + data.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 2, 28)
+  b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(data.length * 2, 40)
+  data.forEach((v, i) => b.writeInt16LE(Math.round(v * 32000), 44 + i * 2))
+  fs.writeFileSync(file, b)
 }
 
-// ตัดเงียบหัวท้าย และให้ทุกบทดังเท่ากัน
-function master(low) {
-  const hop = RATE / 100, loud = []
-  for (let i = 0; i + hop <= low.length; i += hop) loud.push(Math.sqrt(low.subarray(i, i + hop).reduce((a, v) => a + v * v, 0) / hop) > 0.012)
-  const cut = low.slice(Math.max(0, loud.indexOf(true) * hop - RATE * 0.05), loud.lastIndexOf(true) * hop + RATE * 0.2)
-  const rms = Math.sqrt(cut.reduce((s, v) => s + v * v, 0) / cut.length)
-  const gain = 0.13 / rms
-  const pcm = Buffer.alloc(44 + cut.length * 2)
-  pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + cut.length * 2, 4); pcm.write('WAVEfmt ', 8)
-  pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(1, 22); pcm.writeUInt32LE(RATE, 24)
-  pcm.writeUInt32LE(RATE * 2, 28); pcm.writeUInt16LE(2, 32); pcm.writeUInt16LE(16, 34)
-  pcm.write('data', 36); pcm.writeUInt32LE(cut.length * 2, 40)
-  cut.forEach((v, i) => pcm.writeInt16LE(Math.round(Math.tanh(v * gain) * 32000), 44 + i * 2))
-  return pcm
+const lines = { ...SHOUTS }
+let scene = '', n = 0
+for (const row of fs.readFileSync(path.join(__dirname, '..', 'scripts', 'story.gd'), 'utf8').split('const MOOD')[0].split(/\r?\n/)) {
+  const name = row.match(/^\t"(\w+)": \[/)
+  if (name) { scene = name[1]; n = 0 }
+  const said = row.match(/\["(\w+)", "[^"]+", "([^"]+)"\]/)
+  if (said) lines[`${scene}_${n++}`] = [said[1], said[2].replace(/\\n/g, ' ')]
 }
-
-;(async () => {
-  fs.mkdirSync(OUT, { recursive: true })
-  for (const id in LINES) {
-    const [who, text] = LINES[id], tape = path.join(RAW, who + '.mp3'), mp3 = path.join(RAW, id + '.mp3'), raw = path.join(RAW, id + '.wav')
-    if (!fs.existsSync(tape)) fs.writeFileSync(tape, await speak(Object.values(LINES).filter(l => l[0] === who).map(l => l[1]).join('\n\n'), CAST[who][0]))
-    if (!fs.existsSync(mp3)) fs.writeFileSync(mp3, await speak(text, CAST[who][1], tape))
-    execFileSync(GODOT, ['--headless', '-s', path.join(__dirname, 'mp3_to_wav.gd'), '--', mp3, raw])
-    const wav = master(shrink(samples(fs.readFileSync(raw))))
-    fs.writeFileSync(path.join(OUT, id + '.wav'), wav)
-    console.log(id, who, ((wav.length - 44) / 2 / RATE).toFixed(1) + 's')
-  }
-})().catch(e => { console.error('FAILED', e.message); process.exit(1) })
+fs.mkdirSync(OUT, { recursive: true })
+for (const id in lines) {
+  const data = speak(lines[id][1], lines[id][0], lines[id][2])
+  if (data.some(Number.isNaN)) throw new Error('broken sound ' + id)
+  save(path.join(OUT, id + '.wav'), data)
+  console.log(id, lines[id][0], (data.length / RATE).toFixed(1) + 's')
+}

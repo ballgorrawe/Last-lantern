@@ -154,7 +154,7 @@ func sound(from: Callable) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		rows.add_child(row)
-		UiKit.label(row, 17, {"music": "เพลง", "voice": "เสียงพากย์", "effects": "เสียงในเกม"}[what]).custom_minimum_size.x = 100
+		UiKit.label(row, 17, {"music": "เพลง", "voice": "เสียงพูด", "effects": "เสียงในเกม"}[what]).custom_minimum_size.x = 100
 		var bar := UiKit.slider(row, Sound.it.volume[what])
 		var shown := UiKit.label(row, 17, "%d" % roundi(bar.value))
 		shown.custom_minimum_size.x = 40
@@ -398,6 +398,7 @@ func day_end(line: String) -> void:
 		_result(rows, "icons/house", "ยังไม่มีสิ่งก่อสร้าง จึงไม่ได้ผลผลิต", "")
 	_result(rows, "icons/lantern", "ของที่มีตอนนี้", "อาหาร %d · ไม้ %d" % [game.stock.x, game.stock.y] + (" · เหล็ก %d" % game.stock.z if game.stage >= 2 else ""), UiKit.INK)
 	_talk(v, line)
+	Sound.speak("night", 0.5)
 	UiKit.set_gold(UiKit.button(v, "เริ่มวันที่ %d" % game.day, start_day, WIDE), true)
 
 func _talk(parent: Node, line: String) -> void:

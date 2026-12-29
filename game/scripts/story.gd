@@ -42,13 +42,14 @@ const TALES := {
 const MOOD := {"t1": Color("ff9a6b"), "t2": Color("a9b8ff"), "t3": Color("ffb27a"), "t4": Color("9a8cff"),
 	"t5": Color("ff8a7a"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8")}
 const DRAGON := ["t1", "t5"]   # ฉากที่มีเงามังกรบินอยู่ข้างหลัง
-const LETTERS := 26.0          # ตัวหนังสือต่อวินาที
+const LETTERS := 26.0          # ตัวหนังสือต่อวินาทีเมื่อไม่มีเสียงพูด
 const TALL := 215.0
 
 var scene := ""
 var at := -1
 var clock := 0.0
 var typed := 0.0
+var pace := LETTERS
 var actor := TextureRect.new()
 var other := TextureRect.new()   # คนที่พูดก่อนหน้า ยืนฟัง
 var sky: TextureRect
@@ -141,6 +142,10 @@ func _say(n: int) -> void:
 	words.visible_characters = 0
 	typed = 0.0
 	Sound.speak("%s_%d" % [scene, n])
+	# ตัวหนังสือขึ้นทันเสียงพูดพอดี
+	pace = LETTERS
+	if Sound.it and Sound.it.voice.playing:
+		pace = words.text.length() / maxf(1.0, Sound.it.voice.stream.get_length() - 0.9)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -148,7 +153,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	typed += delta * LETTERS
+	typed += delta * pace
 	words.visible_characters = -1 if typed >= words.text.length() else int(typed)
 	var t := Time.get_ticks_msec() / 1000.0
 	# ฟ้าค่อย ๆ ซูม หมอกลอยสวนกัน
