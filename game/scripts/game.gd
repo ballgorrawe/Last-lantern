@@ -690,7 +690,7 @@ func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 		if board.inside(p) and board.at(p).opened:
 			message = "ไม่มีศัตรูตรงนี้ แตะหมอกที่คิดว่ามีฐาน"
 		elif board.inside(p) and _known_safe(p):
-			message = "ช่องนี้ปลอดภัย กดกล้องแล้วเปิดได้เลย"
+			message = "ช่องนี้ปลอดภัย กดรองเท้าแล้วเปิดได้เลย"
 		return newly
 	if party == Vector2i.ZERO:
 		party = crew(worst(p), camp_force(p), p)
@@ -1162,7 +1162,7 @@ static func choice_text(choice: Dictionary) -> String:
 	if choice.has("lanterns"):
 		parts.append("%+d{lantern}" % choice.lanterns)
 	if choice.has("scout"):
-		parts.append("{spyglass}{goblin}")
+		parts.append("{boot}{goblin}")
 	return "  ".join(parts)
 
 static func gain_text(v: Vector3i) -> String:

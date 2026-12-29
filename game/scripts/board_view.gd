@@ -64,7 +64,7 @@ func _ready() -> void:
 	tex["fire"] = load("res://assets/buildings/fire.png")
 	for n in ["nest_goblin", "nest_skeleton", "nest_bandit", "nest_cursed", "nest_wolf", "nest_troll", "nest_witch", "lair", "lair6", "bonfire", "trap"]:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
-	for n in ["footprint", "curse", "curse2", "thief"]:
+	for n in ["curse", "curse2", "thief"]:
 		tex[n] = load("res://assets/icons/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
 	tex["ice"] = load("res://assets/tiles/ice.png")
@@ -187,8 +187,6 @@ func _draw() -> void:
 		var q := Vector2i(p % Board.SIZE, p / Board.SIZE)
 		if board.at(q).building != CellData.Building.NONE and threats.has(board.at(q).front):
 			_outline(q, Color(1.0, 0.25, 0.15, 0.55 + 0.45 * sin(clock * 5.0)), 4.0)
-	_draw_creep()
-	_draw_trail()
 	for c in board.cells:
 		if c.building == CellData.Building.MAGE and not c.damaged:
 			_range(c.cell, Color("8fe8ff", 0.45))
@@ -204,8 +202,7 @@ func _draw() -> void:
 		var glow := 0.5 + 0.5 * sin(clock * 6.0)
 		_outline(target, Color(1.0, 0.85, 0.3, 0.35 + 0.65 * glow), 4.0)
 	if trail:
-		_sprite("thief", top_of(trail[0]) + Vector2(-20, 2 * sin(clock * 2.5)), 52, 4)
-		_caption(top_of(trail[0]) + Vector2(0, -24), trail_text, 13, Color("ffb09a"))
+		_caption(top_of(trail[0]) + Vector2(0, -20), trail_text, 13, Color("ffb09a"))
 	if creep:
 		_caption(top_of(creep[0]) + Vector2(0, -8), creep_text, 13, Color("b6f5c8"))
 	for p in plan:
@@ -305,25 +302,34 @@ func _campfire(top: Vector2) -> void:
 		var t := fposmod(clock * 0.5 + i * 0.21, 1.0)
 		draw_circle(at + Vector2(sin(clock * 2.0 + i * 2) * 6, -6 - t * 34), 1.6 * (1.0 - t), Color(1.0, 0.7, 0.25, 1.0 - t))
 
-## รอยเท้าเรียงจากขอบหมอกถึงแคมป์ ผลัดกันสว่างให้เห็นทิศที่เดิน
-func _draw_trail() -> void:
-	for i in trail.size():
-		var to: Vector2i = trail[i + 1] if i + 1 < trail.size() else Board.CAMP
-		var way := top_of(to) - top_of(trail[i])
-		var lit := 0.6 + 0.4 * maxf(0.0, sin(clock * 3.0 - i * 0.9))
-		var top := top_of(trail[i])
-		draw_colored_polygon(PackedVector2Array([top, top + Vector2(HALF_W, HALF_H), top + Vector2(0, HALF_H * 2), top + Vector2(-HALF_W, HALF_H)]), Color(0.1, 0.04, 0.12, 0.5))
-		_outline(trail[i], Color(1.0, 0.9, 0.7, 0.8 * lit), 2.0)
-		draw_set_transform(top_of(trail[i]) + Vector2(0, HALF_H), way.angle(), Vector2(1, 1))
-		draw_texture_rect(tex["footprint"], Rect2(-28, -28, 56, 56), false, Color(3.2, 2.7, 2.0, lit))
-		draw_set_transform(Vector2.ZERO)
+## รอยเท้าสี่ก้าวพิมพ์ลงพื้นช่องนี้ เอียงตามมุมของแมป หันไปทางช่องถัดไป
+func _draw_steps(p: Vector2i) -> void:
+	var i := trail.find(p)
+	var to: Vector2i = trail[i + 1] if i + 1 < trail.size() else Board.CAMP
+	var ahead := Vector2(to - p).normalized()
+	var ground := func(v: Vector2) -> Vector2: return Vector2((v.x - v.y) * HALF_W, (v.x + v.y) * HALF_H)
+	var side := Vector2(-ahead.y, ahead.x)
+	var lit := 0.75 + 0.25 * sin(clock * 3.0 - i * 0.9)
+	var top := top_of(p)
+	draw_colored_polygon(PackedVector2Array([top, top + Vector2(HALF_W, HALF_H), top + Vector2(0, HALF_H * 2), top + Vector2(-HALF_W, HALF_H)]), Color(0.12, 0.05, 0.08, 0.3))   # พื้นถูกเหยียบจนคล้ำ
+	for n in 3:
+		var at: Vector2 = top_of(p) + Vector2(0, HALF_H) + ground.call(ahead * (n * 0.32 - 0.32) + side * (0.2 if n % 2 else -0.2))
+		for part: Vector3 in [Vector3(0.05, 0.12, 0.1), Vector3(-0.13, 0.065, 0.08)]:   # ปลายเท้า แล้วส้น: ห่างกลางรอย ยาว กว้าง
+			draw_set_transform_matrix(Transform2D(ground.call(ahead) * part.y, ground.call(side) * part.z, at + ground.call(ahead * part.x)))
+			draw_circle(Vector2.ZERO, 1.0, Color(0.13, 0.05, 0.04, 0.85 * lit))
+	draw_set_transform(Vector2.ZERO)
 
-## หมอกคำสาปที่กำลังคืบเข้ามา ลอยวูบไหวบนช่องที่จะโดนกลืน
-func _draw_creep() -> void:
-	for p: Vector2i in creep:
-		var beat := clock * 1.4 + p.x * 1.7 + p.y
-		_outline(p, Color(0.45, 0.95, 0.65, 0.55 + 0.35 * sin(clock * 3.0)), 2.5)
-		_sprite("curse" if (p.x + p.y) % 2 else "curse2", top_of(p) + Vector2(5 * sin(beat), 0), 92, 16 + 2 * sin(beat * 1.3), Color(1.25, 1.25, 1.25, 0.88 + 0.12 * sin(beat)))
+## โจรยืนบนพื้นต้นทาง มีเงาใต้เท้า
+func _draw_thief(top: Vector2) -> void:
+	draw_set_transform(top + Vector2(-20, 22), 0, Vector2(1, 0.4))
+	draw_circle(Vector2.ZERO, 13, Color(0, 0, 0, 0.4))
+	draw_set_transform(Vector2.ZERO)
+	_alive("thief", top + Vector2(-20, -4), 42, 2, 0.0)
+
+## หมอกคำสาปคืบคลานเรี่ยพื้นช่องที่จะโดนกลืน
+func _draw_creep(p: Vector2i) -> void:
+	var beat := clock * 1.4 + p.x * 1.7 + p.y
+	_sprite("curse" if (p.x + p.y) % 2 else "curse2", top_of(p) + Vector2(4 * sin(beat), 0), 84, 16, Color(1.2, 1.2, 1.2, 0.85 + 0.1 * sin(beat)))
 
 ## เขตของหอจอมเวท
 func _range(p: Vector2i, color: Color) -> void:
@@ -463,6 +469,8 @@ func _draw_cell(p: Vector2i) -> void:
 				draw_set_transform(Vector2.ZERO)
 			else:
 				_tile(ground, top)
+			if trail.has(p):
+				_draw_steps(p)
 			if c.building == CellData.Building.BONFIRE:
 				_campfire(top + Vector2(20, -6))
 			if p == Board.CAMP:
@@ -483,6 +491,10 @@ func _draw_cell(p: Vector2i) -> void:
 					# สับหนึ่งที พักแล้วสับใหม่
 					var beat := fposmod(clock * 0.55 + p.x * 0.31 + p.y * 0.17, 1.0)
 					Puppet.paint(self, WORKERS[c.building], top + Vector2(-22, 27), 36, clock + p.x, {"strike": minf(1.0, beat * 1.5)})
+		if creep.has(p):
+			_draw_creep(p)
+		if trail and p == trail[0]:
+			_draw_thief(top)
 		if reveal.has(p):
 			var k: float = reveal[p] / FADE
 			_fog(c, top, (1.0 - k) * 30.0, k)

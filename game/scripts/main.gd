@@ -735,9 +735,11 @@ func _explain(p: Vector2i) -> void:
 
 ## เทียนเล็กมุมปุ่ม = กดใช้แล้วเสียแรง 1
 func _bolt(b: Button) -> void:
-	var t := UiKit.picture_row(b, [["candle", 17]])
+	if b.get_child_count() > 0:
+		(b.get_child(0) as Control).offset_right = -9   # เว้นมุมให้เทียน ไม่ทับรูปในปุ่ม
+	var t := UiKit.picture_row(b, [["candle", 18]])
 	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	t.position += Vector2(-7, 4)
+	t.position += Vector2(1, -2)
 
 func _yield_text(kind: int, number: int) -> String:
 	if kind == CellData.Building.BARRACKS:
@@ -976,9 +978,9 @@ func _refresh() -> void:
 		speech.text = Guide.AGAIN if placing and asked != Guide.NOWHERE else guide.speech(BUILD_KIND.get(mode, CellData.Building.NONE), mode == Mode.FLAG, mode == Mode.RAID, mode == Mode.LANTERN)
 	for c in advice:
 		c.visible = not guide.teaching()
-	UiKit.fill(mode_buttons[Mode.EXPLORE], [["spyglass", 32]])
+	UiKit.fill(mode_buttons[Mode.EXPLORE], [["boot", 32]])
 	UiKit.fill(mode_buttons[Mode.FLAG], [["pennant", 32]])
-	UiKit.fill(mode_buttons[Mode.RAID], [["bread", 17], str(game.raid_cost(Vector2i(1, 0)).x), ["swords", 26]])
+	UiKit.fill(mode_buttons[Mode.RAID], [["bread", 16], str(game.raid_cost(Vector2i(1, 0)).x), ["swords", 22]])
 	mode_buttons[Mode.RAID].tooltip_text = "ตีฐาน ใช้อาหารคนละ %d" % game.raid_cost(Vector2i(1, 0)).x
 	UiKit.fill(mode_buttons[Mode.LANTERN], [["lantern", 30], str(game.lanterns)])
 	for m in [Mode.EXPLORE, Mode.RAID]:
