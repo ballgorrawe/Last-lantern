@@ -45,7 +45,7 @@ static func sum_up(run: Dictionary) -> Dictionary:
 				s.hits += lost
 				s.careless += int(step.knew in ["nest", "blind"])
 			"raid":
-				s.empty += int(step.got != "clear")
+				s.empty += int(step.got == "empty")
 				s.strike += lost
 			"boss":
 				s.boss += lost

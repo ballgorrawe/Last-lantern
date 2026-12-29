@@ -14,8 +14,8 @@ var boss := {}
 
 func _init(report: Dictionary) -> void:
 	super(report)
-	before = report.before
-	power = report.power
+	before = ceili(report.before / float(Game.MIGHT))
+	power = before if report.lost == 0 else mini(before - 1, report.power / Game.MIGHT)
 	boss = report.boss
 
 func _length() -> float:
@@ -67,4 +67,4 @@ func _draw() -> void:
 			draw_texture_rect(UiKit.icon("fire"), Rect2(spot - Vector2(size, size) / 2, Vector2(size, size)), false, Color(1, 1, 1, 1.1 - after))
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(468, -6, 244, 14), Color("2a1b10"))
-	draw_rect(Rect2(470, -4, 240.0 * hp / boss.power, 10), Color("d8452e"))
+	draw_rect(Rect2(470, -4, 240.0 * hp * Game.MIGHT / boss.power, 10), Color("d8452e"))

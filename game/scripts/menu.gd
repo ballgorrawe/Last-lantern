@@ -20,7 +20,7 @@ const HELP := [
 	[["spyglass", 34], ">", ["grass", 44]], "แตะหมอก สำรวจ",
 	["2", "=", ["goblin", 38], ["goblin", 38]], "เลข = ฐานศัตรูรอบช่อง",
 	[["goblin", 38], ">", ["pennant", 36]], "ปักธงที่ฐานศัตรู",
-	[["pennant", 34], ["swords", 34], ">", ["logs", 34]], "บุกธง ยึดฐาน",
+	[["pennant", 34], ["swords", 34], ">", ["logs", 34]], "เลือกคนไปตี ยึดฐาน",
 	[["farm", 44], ">", ["bread", 34]], "ฟาร์มให้อาหาร",
 	[["sawmill", 44], ">", ["logs", 34]], "โรงเลื่อยให้ไม้",
 	[["lantern", 36], ">", ["goblin", 38]], "ตะเกียงส่องหาฐานศัตรู",
@@ -46,12 +46,12 @@ const STORY := ["", "", "ช่างตีเหล็กคนแคระข�
 const NEW_THINGS := [[], [], [
 	[["mine", 44], ">", ["iron", 34]], "เหมืองบนภูเขาให้เหล็ก",
 	[["barracks", 48], "2×2 >", ["helmet", 34], "+4"], "ค่ายทหารกินที่ 4 ช่อง",
-	["2", ["skeleton", 44], ">", ["dwarf", 44]], "ชี้หรือแตะเลข ดูว่าใครอยู่ใกล้",
+	["2", ["skeleton", 44], ">", ["dwarf", 44]], "โครงกระดูกแพ้ค้อนคนแคระ",
 	[["dwarf", 44], ["swords", 28], ["skeleton_general", 52]], "ล้มแม่ทัพคือชนะ ใช้คนแคระ",
 ], [
 	[["tower", 46], ["swords", 28], ["goblin", 40]], "หอหนึ่งหลังกันศัตรู 1 ตัว",
 	[["bandit", 44], ">", ["bread", 30], ["logs", 30]], "เผลอโดนโจร ของหาย",
-	[["swords", 30], ["bandit", 44], ">", ["bread", 30], ["iron", 30]], "ปราบโจร ได้ของเยอะ",
+	[["soldier", 44], ["swords", 28], ["bandit", 44]], "โจรแพ้ทหาร คนแคระช้าไป",
 	[["lair", 48], ["swords", 28], ["bandit_chief", 52]], "ล้มหัวหน้าโจรคือชนะ",
 ], [
 	[["mage", 46], ["swords", 28], ["cursed", 44]], "หอจอมเวทล้างคำสาป",
@@ -449,50 +449,125 @@ func boss_fight(next: Callable) -> void:
 	var duel := game.duel
 	var slain: bool = duel.lost == 0
 	var boss: String = duel.boss.name
-	_battle_page("สู้%s!  เรา %d ต่อ %d" % [boss, duel.power * Game.MIGHT, duel.before * Game.MIGHT], Duel.new(duel), "ทหารและหอ ให้พลังเราอย่างละ %d" % Game.MIGHT,
-		"%sล้มแล้ว!" % boss if slain else "%sเหลือพลัง %d เอาคืน! เสียทหาร %d คน" % [boss, (duel.before - duel.power) * Game.MIGHT, duel.lost], slain, next)
+	_battle_page("สู้%s!  เรา %d ต่อ %d" % [boss, duel.power, duel.before], Duel.new(duel), "หอช่วยยิง +%d" % game.towers() if game.towers() else "บุก!",
+		"%sล้มแล้ว!" % boss if slain else "%sเหลือพลัง %d เอาคืน! เสียทหาร %d คน" % [boss, duel.before - duel.power, duel.lost], slain, next)
 
-## ก่อนสู้บอส บอกแรงสองฝั่งและผลที่จะเกิด ไม่มีเซอร์ไพรส์
-func ask_boss(fight: Callable) -> void:
+const NAMES := {
+	CellData.Nest.GOBLIN: ["goblin", "ก็อบลิน", "ทหารกับคนแคระสู้ได้เท่ากัน"],
+	CellData.Nest.SKELETON: ["skeleton", "โครงกระดูก", "ดาบฟันกระดูกไม่เข้า ค้อนคนแคระทุบแตก"],
+	CellData.Nest.BANDIT: ["bandit", "โจร", "โจรว่องไว คนแคระตามไม่ทัน"],
+	CellData.Nest.CURSED: ["cursed", "อัศวินต้องสาป", "มีคำสาปคุ้มกัน หอจอมเวทช่วยล้างได้"],
+}
+
+## จัดทัพก่อนตีฐาน: เลือกคน เห็นพลังสองฝั่ง อาหาร และผลที่จะเกิด ไม่มีเซอร์ไพรส์
+func ask_raid(p: Vector2i, fight: Callable, party := Vector2i.ZERO) -> void:
+	var maybe := game.suspects(p)
+	var kind := game.worst(p)
+	var force := game.camp_force(p)
+	if party == Vector2i.ZERO:
+		party = game.crew(kind, force)
+	var who := []
+	for k in maybe:
+		who.append([NAMES[k][0], 40])
+	who.append("  " + ("หรือ".join(maybe.map(func(k: int): return NAMES[k][1])) if maybe else "ยังไม่รู้ว่าใครอยู่ข้างใน"))
+	var ours := game.might(party, kind)
+	var toll := game.raid_toll(party, kind, force)
+	var risk := roundi(game.raid_risk(party, kind, force) * 100)
+	var outcome := "ตีแตก แต่มีโอกาส %d%% เสียทหาร 1 คน" % risk
+	if ours < force:
+		outcome = "ตีไม่แตก ต้องถอย" + (" และเสียทหาร %d คน" % toll if toll else "")
+	elif game.army() == 1:
+		outcome = "ตีแตกแน่ ไม่เสียใคร"
+	var notes := [NAMES[kind][2] if maybe.size() < 2 else "คิดพลังเผื่อเจอ%s" % NAMES[kind][1]]
+	if kind == CellData.Nest.GOBLIN and maybe.size() < 2:   # ไม่มีใครได้เปรียบ ไม่ต้องพูดถึง
+		notes.clear()
+	if ours >= force and ours < force * 2:
+		notes.append("ถ้าพลังเราถึง 2 เท่า โอกาสเสียคนจะเหลือ %d%%" % roundi(Game.STRONG_RISK * 100))
+	if not game.board.at(p).scouted:
+		notes.append("ถ้าไม่มีฐานจริง เสียแค่อาหารกับสายฟ้า")
+	_muster("จัดทัพตีฐาน", who, kind, party, ours, force, outcome, ours >= force, notes, game.raid_cost(party), true, fight, func(chosen: Vector2i): ask_raid(p, fight, chosen))
+
+## จัดทัพสู้บอส หน้าตาเดียวกับตีฐาน
+func ask_boss(fight: Callable, party := Vector2i.ZERO) -> void:
 	var boss: Dictionary = Game.BOSSES[game.stage]
-	var ready := game.can_slay()
-	var loss := game.slay_loss()
-	var v := _open(false, close)
-	_heading(v, boss.name, 26, UiKit.GOLD)
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UiKit.box("window", 26, 28))
-	v.add_child(frame)
-	var box := _column(frame, 6)
-	var us := [["soldier", 60]]
-	if game.dwarves > 0:
-		us.append(["dwarf", 60])
-	UiKit.picture_row(box, us + ["พลังเรา %d  " % (game.power() * Game.MIGHT), ["swords", 36], "  พลังบอส %d" % (game.foe() * Game.MIGHT), [boss.picture, 110]], 22)
-	var outcome := "พลังเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "พลังเรายังไม่พอ ถ้าสู้ตอนนี้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
-	var lack := game.boss_lacks()
-	if lack:
-		outcome = "%sแพ้ค้อนเท่านั้น ต้องมีคนแคระก่อน" % boss.name if lack == "dwarf" else "%sมีคำสาปคุ้มกัน ต้องมีหอจอมเวทก่อน" % boss.name
+	if party == Vector2i.ZERO:
+		party = game.boss_crew()
+	var loss := game.slay_loss(party)
+	var outcome := "พลังเราพอแล้ว สู้แล้วชนะแน่!" if loss == 0 else "พลังเรายังไม่พอ ถ้าสู้จะเสียทหาร %d คน%s" % [loss, " หมดค่ายแล้วแพ้" if loss >= game.army() else ""]
 	var locks := 0 if game.board.boss else game.lair_locks()
+	var notes := [NAMES[boss.kind][2]] if boss.kind != CellData.Nest.GOBLIN else []
+	if game.towers():
+		notes.append("พลังเรารวมหอช่วยยิง %d แล้ว" % game.towers())
 	if locks > 0:
 		outcome = "ประตูถ้ำยังปิด ตีฐานให้แตกอีก %d แห่งจึงเปิด" % locks
-	UiKit.label(box, 16, outcome, Color("2f6b1f") if loss == 0 and not lack and locks == 0 else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if boss.get("needs") == "dwarf" and game.dwarves > 0:
-		UiKit.picture_row(box, [["dwarf", 24], "มีคนแคระ %d คนแล้ว จึงสู้%sได้" % [game.dwarves, boss.name]], 14, Color("2f6b1f"))
-	var how := "ทหาร%s หรือหอ ให้พลังเราอย่างละ %d" % [" คนแคระ" if game.dwarves > 0 else "", Game.MIGHT]
+	elif game.board.boss:
+		notes.append("แผลของมังกรไม่หาย สู้หลายรอบได้")
+	elif not game.reached(game.board.lair()):
+		outcome = "ต้องเปิดหมอกทำทางไปให้ถึงถ้ำก่อน จึงสู้ได้"
 	if not game.board.boss:
-		how += "\nตีฐานแตก 1 แห่ง พลังบอสลด %d ถ้าสู้ไม่ชนะ บอสจะหายดี" % Game.MIGHT
-		if not game.reached(game.board.lair()):
-			how += "\nต้องเปิดหมอกทำทางไปให้ถึงถ้ำของมันก่อน จึงสู้ได้"
-	UiKit.label(box, 14, how).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		notes.append("ตีฐานแตก 1 แห่ง พลังบอสลด %d ถ้าสู้ไม่ชนะ บอสจะหายดี" % Game.MIGHT)
+	_muster(boss.name, [[boss.picture, 74]], boss.kind, party, game.power(party), game.foe(), outcome, loss == 0 and game.can_slay(), notes,
+		game.slay_cost(party), game.can_slay(), fight, func(chosen: Vector2i): ask_boss(fight, chosen))
+
+## หน้าจัดทัพ again(party) = วาดใหม่เมื่อเปลี่ยนจำนวนคน
+func _muster(heading: String, who: Array, kind: int, party: Vector2i, ours: int, force: int, outcome: String, good: bool,
+		notes: Array, cost: Vector3i, open: bool, fight: Callable, again: Callable) -> void:
+	var fresh := not (page and is_instance_valid(page) and visible and page.has_meta("muster"))
+	var v := _open(false, close)
+	page.set_meta("muster", true)
+	if not fresh:   # กด + − แล้วหน้าไม่กะพริบ
+		for old in root.get_children():
+			if old is CenterContainer and old != page:
+				old.hide()
+		page.modulate.a = 1.0
+	_heading(v, heading, 24, UiKit.GOLD)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size.x = 520
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 22, 28))
+	v.add_child(frame)
+	var box := _column(frame, 4)
+	UiKit.picture_row(box, who, 17)
+	var each := game.worth(kind)
+	var men := HBoxContainer.new()
+	men.alignment = BoxContainer.ALIGNMENT_CENTER
+	men.add_theme_constant_override("separation", 26)
+	box.add_child(men)
+	_picker(men, "soldier", party.x, game.soldiers, each.x, func(n: int): _again(again, Vector2i(n, party.y)), party.y > 0)
+	if game.dwarves > 0:
+		_picker(men, "dwarf", party.y, game.dwarves, each.y, func(n: int): _again(again, Vector2i(party.x, n)), party.x > 0)
+	UiKit.picture_row(box, ["พลังเรา %d  " % ours, ["swords", 28], "  พลังศัตรู %d" % force], 20)
+	UiKit.label(box, 16, outcome, Color("2f6b1f") if good else RED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(box, 13, "\n".join(notes)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(buttons)
-	UiKit.set_gold(UiKit.button(buttons, "กลับไปเตรียมตัว", close, Vector2(200, 44)), loss > 0 or not ready)
-	if ready:
-		var go := UiKit.button(buttons, "", fight, Vector2(200, 44))
-		go.tooltip_text = "สู้เลย"
-		UiKit.fill(go, ["สู้เลย  %d" % Game.SLAY_COST.x, ["bread", 24], ["bolt", 22]])
-		go.disabled = not game.can_pay(Game.SLAY_COST)
-		UiKit.set_gold(go, loss == 0)
+	UiKit.set_gold(UiKit.button(buttons, "กลับ", close, Vector2(160, 44)), not good)
+	if open:
+		var go := UiKit.button(buttons, "", fight.bind(party), Vector2(220, 44))
+		go.tooltip_text = "ตีเลย"
+		var paid := game.can_pay(cost)
+		UiKit.fill(go, ["ตีเลย  %d" % cost.x if paid else "อาหารไม่พอ  %d/%d" % [game.stock.x, cost.x], ["bread", 24], ["bolt", 22]])
+		go.disabled = not paid
+		UiKit.set_gold(go, good and paid)
+
+func _again(again: Callable, party: Vector2i) -> void:
+	Sound.play("tap")
+	again.call(party)
+
+## ปุ่ม − จำนวน + ของคนหนึ่งแบบ empty = ลดจนเหลือ 0 ได้เพราะมีคนอื่นไปด้วย
+func _picker(parent: Node, picture: String, now: int, most: int, each: int, chosen: Callable, empty: bool) -> void:
+	var col := _column(parent, 0)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(row)
+	var less := UiKit.button(row, "−", func(): chosen.call(now - 1), Vector2(48, 44))
+	less.disabled = now <= (0 if empty else 1)
+	UiKit.picture_row(row, [[picture, 48], " %d/%d " % [now, most]], 20)
+	var more := UiKit.button(row, "+", func(): chosen.call(now + 1), Vector2(48, 44))
+	more.disabled = now >= most
+	for b in [less, more]:
+		b.add_theme_font_size_override("font_size", 28)
+	UiKit.label(col, 13, "พลังคนละ %d" % each, Color("2f6b1f") if each > Game.MIGHT else RED if each < Game.MIGHT else UiKit.INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 ## หน้าฉากสู้: กดข้ามได้ จบฉากแล้วบอกผล
 func _battle_page(heading: String, battle: Battle, before: String, after: String, good: bool, next: Callable) -> void:

@@ -34,6 +34,7 @@ var hint := ""                       # ข้อความเหนือช�
 var clock := 0.0
 var clash := {}         # ช่องรังที่ทหารกำลังบุก -> เวลาที่เหลือ
 var clash_kind := CellData.Nest.GOBLIN
+var clash_hero := "soldier_attack"   # ใครนำหน้าตอนบุก
 var fire := Vector2i(-1, -1)         # กลางพื้นที่ที่มังกรจะพ่นไฟ
 var boss_text := ""
 var fire_text := ""
@@ -94,7 +95,8 @@ func pop_building(p: Vector2i) -> void:
 	pop[p] = POP
 
 ## ทหารพุ่งเข้าฟันมอนสเตอร์ในรังกระเด็น
-func fight(p: Vector2i, kind: int) -> void:
+func fight(p: Vector2i, kind: int, dwarf: bool) -> void:
+	clash_hero = "dwarf" if dwarf else "soldier_attack"
 	clash[p] = CLASH
 	clash_kind = kind
 
@@ -175,7 +177,7 @@ func _draw() -> void:
 		var rush := minf(1.0, t / 0.35)
 		var fly := maxf(0.0, (t - 0.35) / 0.65)
 		_sprite(DWELLERS[clash_kind], top_of(p) + Vector2(12 + 70 * fly, -80 * sin(fly * PI * 0.8)), 50, 0, Color(1, 1, 1, 1.0 - fly))
-		_sprite("dwarf" if clash_kind == CellData.Nest.SKELETON else "soldier_attack", top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
+		_sprite(clash_hero, top_of(p) + Vector2(-90 + 74 * rush * rush, 0), 54, 0, Color(1, 1, 1, minf(1.0, (1.0 - t) * 4)))
 		if fly > 0.0 and fly < 0.3:
 			draw_arc(top_of(p) + Vector2(4, 4), 26, -1.2, 1.6, 16, Color(1, 1, 1, 1.0 - fly * 3), 6.0)
 	for f in floats:

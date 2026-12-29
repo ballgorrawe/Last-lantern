@@ -408,7 +408,8 @@ func _keep() -> void:
 	elif menu.in_run and not busy:
 		game.keep()
 
-func _on_tapped(p: Vector2i) -> void:
+## party = กองที่เลือกแล้วจากหน้าจัดทัพ
+func _on_tapped(p: Vector2i, party := Vector2i.ZERO) -> void:
 	if busy or game.over() or (guide.teaching() and p != guide.cell):
 		return
 	if view.by_touch and not BUILD_KIND.has(mode):   # นิ้วชี้ค้างไม่ได้ แตะเลขแทนการชี้ แตะซ้ำคือปิด
@@ -438,6 +439,12 @@ func _on_tapped(p: Vector2i) -> void:
 	if _explains(p):
 		_update_hint()
 		return
+	if mode == Mode.RAID and party == Vector2i.ZERO and game.can_raid(p) and not guide.teaching():
+		Sound.play("tap")
+		menu.ask_raid(p, func(chosen: Vector2i):
+			menu.close()
+			_on_tapped(p, chosen))
+		return
 	var was_raid := mode == Mode.RAID
 	var was_explore := mode == Mode.EXPLORE
 	var day := game.day
@@ -447,7 +454,7 @@ func _on_tapped(p: Vector2i) -> void:
 	var loot := game.loot(p)
 	var done := false
 	if mode == Mode.EXPLORE or mode == Mode.RAID:
-		view.animate(game.explore(p) if mode == Mode.EXPLORE else game.raid(p), p)
+		view.animate(game.explore(p) if mode == Mode.EXPLORE else game.raid(p, party), p)
 		done = game.points != points_left or game.day != day
 	else:
 		var kind_held: int = BUILD_KIND[mode]
@@ -477,17 +484,17 @@ func _on_tapped(p: Vector2i) -> void:
 	elif was_explore:
 		Sound.play("coin" if game.board.at(p).terrain == CellData.Terrain.HILL else "open")
 	if game.board.nests_left() < nests:
-		view.fight(p, kind)
+		view.fight(p, kind, party.y > 0 and game.worth(kind).y > game.worth(kind).x)
 		Sound.play("sword")
 	if game.board.won:
 		view.say(p, "ตีฐานศัตรูแตกครบแล้ว!", GOOD)
 	elif game.board.nests_left() < nests and game.cleared() == Game.LAIR_LOCK and game.board.lair() != Game.NOWHERE:
-		view.say(p, "ประตูถ้ำบอสเปิดแล้ว!" + (" -1{helmet}" if game.struck else ""), GOOD)
+		view.say(p, "ประตูถ้ำบอสเปิดแล้ว!" + (" -%d{helmet}" % game.fell if game.fell else ""), GOOD)
 	elif game.board.nests_left() < nests:
 		view.say(p, ("ผนึกแตกแล้ว! " if kind == CellData.Nest.SEAL else "ตีฐานแตกแล้ว! ") + _got(loot)
-			+ (" +1{helmet}" if kind == CellData.Nest.CURSED else "") + (" -1{helmet}" if game.struck else ""), GOOD)
+			+ (" +1{helmet}" if kind == CellData.Nest.CURSED else "") + (" -%d{helmet}" % game.fell if game.fell else ""), GOOD)
 	elif game.repelled:
-		view.say(p, Game.NEED_TEXT[game.repelled], BAD)
+		view.say(p, "ตีไม่แตก! ถอยกลับ" + (" -%d{helmet}" % game.fell if game.fell else ""), BAD)
 	elif was_raid:
 		view.say(p, "ไม่มีฐานศัตรูที่นี่ เสียเสบียงเปล่า", BAD)
 	elif was_explore and game.board.at(p).nest:
@@ -533,11 +540,11 @@ func _meet(day: int) -> void:
 func _got(all: Vector3i) -> String:
 	return Game.icons(all - game.spilled, "+") + (" คลังเต็ม!" if game.spilled else "")
 
-func _fight_boss() -> void:
+func _fight_boss(party: Vector2i) -> void:
 	if busy:
 		return
 	var day := game.day
-	if not game.slay():
+	if not game.slay(party):
 		menu.close()
 		view.say(Board.CAMP, game.message, BAD)
 		return
@@ -643,7 +650,7 @@ func _update_hint() -> void:
 	elif mode == Mode.FLAG and not c.opened:
 		view.hint = "เอาธงออก" if c.flagged else "{pennant}"
 	elif mode == Mode.RAID and game.can_raid(view.hover):
-		view.hint = Game.NEED_TEXT[game.missing(view.hover)] if c.scouted and game.missing(view.hover) else "{swords} " + Game.icons(game.raid_cost(), "-")
+		view.hint = "{swords} จัดทัพ"
 	elif mode == Mode.RAID and c.flagged:
 		view.hint = "ยังเดินไปไม่ถึง"
 	elif mode == Mode.LANTERN:
@@ -687,13 +694,13 @@ func _explain(p: Vector2i) -> void:
 			CellData.Nest.GOBLIN:
 				row = [["goblin", 28], "%s %d  ตีได้เลย" % ["ก็อบลินหรือผนึก" if game.board.boss else "ก็อบลิน", kinds.count(kind)]]
 			CellData.Nest.SKELETON:
-				row = [["skeleton", 28], "โครงกระดูก %d  %s" % [kinds.count(kind), "มีคนแคระแล้ว" if game.dwarves else "ต้องมีคนแคระ"], ["dwarf", 26]]
+				row = [["skeleton", 28], "โครงกระดูก %d  %s" % [kinds.count(kind), "แพ้คนแคระ"], ["dwarf", 26]]
 				color = good if game.dwarves else red
 			CellData.Nest.BANDIT:
-				row = [["bandit", 28], "โจร %d  เปิดโดนแล้วของหาย" % kinds.count(kind)]
+				row = [["bandit", 28], "โจร %d  ใช้ทหาร คนแคระตามไม่ทัน" % kinds.count(kind), ["soldier", 26]]
 			CellData.Nest.CURSED:
 				var ready := game.working(CellData.Building.MAGE) > 0
-				row = [["cursed", 28], "อัศวินต้องสาป %d  %s" % [kinds.count(kind), "มีหอจอมเวทแล้ว" if ready else "ต้องมีหอจอมเวท"], ["mage", 26]]
+				row = [["cursed", 28], "อัศวินต้องสาป %d  %s" % [kinds.count(kind), "มีหอจอมเวทแล้ว" if ready else "แพ้หอจอมเวท"], ["mage", 26]]
 				color = good if ready else red
 			CellData.Nest.BOSS:
 				row = [["lair", 28], "ถ้ำบอส"]
@@ -900,7 +907,7 @@ func _refresh() -> void:
 	shop.refresh()
 	dragon_button.visible = game.can_slay() and not placing
 	if dragon_button.visible:
-		UiKit.fill(dragon_button, [[Game.BOSSES[game.stage].picture, 36], " %d" % Game.SLAY_COST.x, ["bread", 24]])
+		UiKit.fill(dragon_button, [[Game.BOSSES[game.stage].picture, 36], ["swords", 26]])
 	_bolt(dragon_button)
 	view.fire = game.fire_at if not game.over() else Vector2i(-1, -1)
 	view.fire_text = "คืนนี้พ่นไฟ!" if game.days_to_fire() == 0 else "พ่นไฟอีก %d วัน" % game.days_to_fire()
@@ -934,7 +941,7 @@ func _refresh() -> void:
 	if board.boss:
 		var seals := board.seals().size()
 		title.text = "ผนึก %d/%d" % [Game.SEALS - seals, Game.SEALS] if seals else "ล้มมังกร"
-		goal_panel.tooltip_text = "ทำลายผนึก 3 ชิ้น แล้วสู้มังกร ทหารกับหอลดพลังมันได้อย่างละ %d" % Game.MIGHT
+		goal_panel.tooltip_text = "ทำลายผนึก 3 ชิ้น แล้วสู้มังกร คนที่ไปตีกับหอ ลดพลังมันได้อย่างละ %d" % Game.MIGHT
 	if board.lost:
 		speech.text = "ทหารหมดแล้ว ค่ายต้านไม่ไหว"
 	elif board.won:
@@ -945,7 +952,8 @@ func _refresh() -> void:
 		c.visible = not guide.teaching()
 	UiKit.fill(mode_buttons[Mode.EXPLORE], [["spyglass", 32]])
 	UiKit.fill(mode_buttons[Mode.FLAG], [["pennant", 32]])
-	UiKit.fill(mode_buttons[Mode.RAID], [["bread", 17], str(game.raid_cost().x), ["swords", 26]])
+	UiKit.fill(mode_buttons[Mode.RAID], [["bread", 17], str(game.raid_cost(Vector2i(1, 0)).x), ["swords", 26]])
+	mode_buttons[Mode.RAID].tooltip_text = "ตีฐาน ใช้อาหารคนละ %d" % game.raid_cost(Vector2i(1, 0)).x
 	UiKit.fill(mode_buttons[Mode.LANTERN], [["lantern", 30], str(game.lanterns)])
 	for m in [Mode.EXPLORE, Mode.RAID]:
 		_bolt(mode_buttons[m])

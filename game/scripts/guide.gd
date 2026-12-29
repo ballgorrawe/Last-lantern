@@ -3,7 +3,7 @@ extends RefCounted
 ## อัศวินเฝ้าตะเกียง: บทสอนทีละขั้น แล้วเปลี่ยนเป็นคำแนะนำตามสถานการณ์
 
 const SEED := 280        # กระดานสอนตายตัว ทุกขั้นต้องมีช่องให้ชี้ (มีทดสอบใน test_game.gd)
-const SUPPLIES := Vector3i(14, 4, 0)   # เสบียงแถมในบทสอน
+const SUPPLIES := Vector3i(12, 4, 0)   # เสบียงแถมในบทสอน
 # press = กดปุ่ม, tap = แตะช่อง, look = ดูเฉย ๆ
 # ทุกขั้นบอกก่อนว่าคืออะไรหรือทำไปทำไม แล้วค่อยบอกให้กด (เว็บตัดบรรทัดไทยเองไม่ได้ ต้องใส่ \n)
 const LESSON := [
@@ -17,7 +17,7 @@ const LESSON := [
 	["look", "clue", "เลขคือจำนวนฐานศัตรูใน 8 ช่องรอบมัน\nช่องนี้เลข 1 และเหลือหมอกติดกันช่องเดียว\nฐานจึงอยู่ใต้หมอกช่องนั้นแน่นอน"],
 	["press", "flag", "ถ้าเผลอเปิดเจอฐานศัตรู จะเสียทหาร 1 คน\nเราจึงปักธงกันไว้ และต้องปักก่อนถึงบุกได้\nกดปุ่มธง"],
 	["tap", "nest", "แตะช่องที่มีฐานศัตรู เพื่อปักธง"],
-	["press", "raid", "ปุ่มดาบคือตีฐาน เลขบนปุ่มคืออาหารที่ใช้\nบุกซ้ำในวันเดียวกันจะแพงขึ้น\nกดปุ่มดาบ"],
+	["press", "raid", "ปุ่มดาบคือตีฐาน ใช้อาหารตามจำนวนคนที่ไป\nฐานยิ่งไกลค่าย ยิ่งต้องใช้คนมาก\nกดปุ่มดาบ"],
 	["tap", "nest", "บุกได้เฉพาะฐานที่เราเปิดทางไปถึงแล้ว\nได้ไม้กับที่ดินเพิ่ม แต่บางครั้งเสียทหาร 1 คน\nแตะที่ธงเพื่อบุก"],
 	["press", "shop", "ไม้ใช้สร้างตึกและซ่อมตึกที่พัง\nมาหาทางได้ไม้ทุกวันกัน\nกดเปิดร้านค้า"],
 	["press", "sawmill", "โรงเลื่อยให้ไม้ทุกวัน ต้องวางบนป่า\nกดซื้อ"],
@@ -141,7 +141,7 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 	if flag_mode:
 		return "แตะช่องหมอกที่คิดว่ามีฐานศัตรู แตะซ้ำเพื่อเอาธงออก"
 	if raid_mode:
-		return "แตะช่องธงเพื่อบุก\nบางครั้งเสียทหาร 1 คน"
+		return "แตะธงแล้วเลือกคน\nใช้อาหารตามจำนวนคน"
 	if lantern_mode:
 		return "แตะช่องที่อยากส่อง จะเห็นฐานศัตรูรอบช่องนั้น 3×3"
 	# กล่องเตือนบอกแล้วว่าต้องทำอะไร ตรงนี้บอกว่าทำยังไง
@@ -170,7 +170,7 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 		if game.stage >= 4 and game.count(MAGE) == 0 and game.count(BARRACKS) > 0 and game.can_pay(Game.BUILD_COST[MAGE]):
 			return "สร้างหอจอมเวท ไว้ล้างคำสาปและล้มอัศวินดำ"
 		if game.count(BARRACKS) > 0 and game.dwarves == 0:
-			return "ฝึกคนแคระไว้สักคน โครงกระดูกแพ้ค้อนเท่านั้น"
+			return "ฝึกคนแคระไว้สักคน โครงกระดูกแพ้ค้อน"
 	if game.board.cells.any(func(c: CellData): return c.scouted and not c.nest and not c.opened):
 		return "ช่องกรอบเขียวปลอดภัยแน่ เปิดได้เลย"
 	if game.count(SAWMILL) == 0 and game.stock.x >= 3:
@@ -181,7 +181,7 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 				return "%sจะล้นคลัง รีบใช้\nหรือสร้างคลังเก็บของเพิ่ม" % ["อาหาร", "ไม้", "เหล็ก"][axis]
 	var flagged := _sure_nests(true).filter(func(p: Vector2i): return p != game.board.lair())
 	if flagged.any(game.can_raid):
-		if game.can_pay(game.raid_cost()):
+		if flagged.any(func(p: Vector2i): return game.can_raid(p) and _can_win(p)):
 			return "เจอฐานศัตรูแล้ว กดดาบไปตีเลย ก่อนศัตรูในฐานเพิ่ม"
 	elif not flagged.is_empty():
 		return "เห็นฐานศัตรูแล้วแต่ยังไปไม่ถึง\nเปิดหมอกทำทางไปก่อน"
@@ -193,6 +193,12 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 	if game.lanterns > 0:
 		return "ตัวเลขยังบอกไม่ชัด ลองกดส่องใช้ตะเกียงช่วย"
 	return "ตัวเลขยังบอกไม่ชัด เลือกช่องที่เสี่ยงน้อยที่สุด"
+
+## คนกับอาหารพอตีฐานนี้ให้แตกไหม
+func _can_win(p: Vector2i) -> bool:
+	var kind := game.worst(p)
+	var party := game.crew(kind, game.camp_force(p))
+	return game.might(party, kind) >= game.camp_force(p) and game.can_pay(game.raid_cost(party))
 
 func night_line() -> String:
 	return NIGHT_LINES[game.day % NIGHT_LINES.size()]

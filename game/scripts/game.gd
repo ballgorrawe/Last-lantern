@@ -40,8 +40,8 @@ const WHERE := {
 	CellData.Building.STOREHOUSE: "คลังสร้างบนที่ว่าง ไม่ใช่ภูเขา",
 }
 const CHEST := Vector3i(4, 4, 0)
-const CAMP_STORE := Vector3i(16, 12, 6)   # แคมป์เก็บของได้เท่านี้ ที่เกินหายไป
-const HOUSE_STORE := Vector3i(6, 6, 3)    # คลังหนึ่งหลังเก็บเพิ่มเท่านี้
+const CAMP_STORE := Vector3i(12, 12, 6)   # แคมป์เก็บของได้เท่านี้ ที่เกินหายไป
+const HOUSE_STORE := Vector3i(8, 6, 3)    # คลังหนึ่งหลังเก็บเพิ่มเท่านี้
 # nests = รังพิเศษเรียงจากไกลแคมป์สุด ที่เหลือเป็นก็อบลิน
 # raid = มอนที่บุกค่ายครั้งแรก และจำนวนที่เพิ่มทุกครั้งถัดไป
 const STAGES := [
@@ -52,21 +52,29 @@ const STAGES := [
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
 	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(3, 3),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
-	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 1),
+	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 2),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
-# บอสประจำด่าน ล้มได้คือชนะ power = แรงตอนเริ่ม ลดลง 1 ต่อรังที่ปราบ (มังกรลดด้วยการสู้แทน)
-# needs = สิ่งที่ต้องมีจึงสู้ได้ ใช้คำเดียวกับ missing()
+# บอสประจำด่าน ล้มได้คือชนะ power = พลังตอนเริ่ม ลดลง MIGHT ต่อรังที่ปราบ (มังกรลดด้วยการสู้แทน)
+# kind = แพ้ทางเหมือนศัตรูชนิดไหน
 const LAIR_LOCK := 12                 # ต้องปราบรังเท่านี้ ประตูถ้ำบอสจึงเปิด กันรีบล้มบอสโดยข้ามทั้งแมป
 const BOSSES := {
-	1: {"name": "ราชาก็อบลิน", "picture": "goblin_king", "power": 26},
-	2: {"name": "แม่ทัพโครงกระดูก", "picture": "skeleton_general", "power": 26, "needs": "dwarf"},
-	3: {"name": "หัวหน้าโจร", "picture": "bandit_chief", "power": 26},
-	4: {"name": "อัศวินดำ", "picture": "black_knight", "power": 26, "needs": "mage"},
-	5: {"name": "มังกร", "picture": "dragon", "power": 23},
+	1: {"name": "ราชาก็อบลิน", "picture": "goblin_king", "power": 260, "kind": CellData.Nest.GOBLIN},
+	2: {"name": "แม่ทัพโครงกระดูก", "picture": "skeleton_general", "power": 260, "kind": CellData.Nest.SKELETON},
+	3: {"name": "หัวหน้าโจร", "picture": "bandit_chief", "power": 260, "kind": CellData.Nest.BANDIT},
+	4: {"name": "อัศวินดำ", "picture": "black_knight", "power": 260, "kind": CellData.Nest.CURSED},
+	5: {"name": "มังกร", "picture": "dragon", "power": 170, "kind": CellData.Nest.GOBLIN},
 }
-const MIGHT := 10                     # แสดงแรง 1 เป็นพลังเท่านี้ตอนสู้บอส กติกาข้างในยังนับทีละ 1
+const MIGHT := 10                     # พลังของคนหนึ่งคนตามปกติ ของหอหนึ่งหลัง และที่บอสเสียต่อรังที่ปราบ
+# แพ้ทาง: พลังของทหาร, คนแคระ ต่อคน เมื่อเจอศัตรูชนิดนี้ (ไม่อยู่ในตาราง = ก็อบลิน)
+const WORTH := {
+	CellData.Nest.GOBLIN: Vector2i(10, 10),
+	CellData.Nest.SKELETON: Vector2i(5, 20),
+	CellData.Nest.BANDIT: Vector2i(10, 5),
+	CellData.Nest.CURSED: Vector2i(5, 5),   # มีหอจอมเวทแล้วเท่ากับก็อบลิน
+}
+const CAMP_FORCE := Vector2i(20, 60)  # พลังรังใกล้แคมป์สุดและไกลสุด ห่างช่องละ MIGHT
 const TOWN_CHEST := Vector3i(4, 4, 2)
 const LOOTS := {
 	CellData.Nest.GOBLIN: Vector3i(0, 3, 0), CellData.Nest.SKELETON: Vector3i(0, 3, 1),
@@ -74,9 +82,7 @@ const LOOTS := {
 	CellData.Nest.SEAL: Vector3i(4, 4, 2), CellData.Nest.BOSS: Vector3i.ZERO,
 }
 const STOLEN := Vector3i(3, 3, 0)     # เผลอเปิดโดนโจร โดนขโมยไม่เกินเท่านี้
-const NEED_TEXT := {"dwarf": "โครงกระดูก! ต้องมี{dwarf}", "mage": "คำสาป! ต้องมี{mage}"}
-const DRAGON_HP: int = BOSSES[5].power   # ทหารและหอลดได้อย่างละ 1 ต่อการสู้หนึ่งครั้ง
-const SLAY_COST := Vector3i(6, 0, 0)
+const DRAGON_HP: int = BOSSES[5].power
 const FIRE_EVERY := 4                 # มังกรพ่นไฟทุกกี่วัน
 const SEALS := 3
 const DWARF_COST := Vector3i(3, 0, 2)
@@ -87,14 +93,14 @@ const START_LANTERNS := 3
 const HIRE_COST := Vector3i(3, 0, 0)
 const HIRE_STEP := 5                  # มีทหารครบทุกเท่านี้ คนต่อไปแพงขึ้น 1 อาหาร
 const HIRE_MORE := 3                  # แพงขึ้นได้ไม่เกินเท่านี้
-const RAID_COST := Vector3i(4, 0, 0)     # เสบียงบุกรังหนึ่งครั้ง
-const RAID_MORE := Vector3i(4, 0, 0)     # บุกซ้ำในวันเดียวกัน แพงขึ้นครั้งละเท่านี้ กันไล่กวาดรังรวดเดียว
+const MARCH_COST := 1                 # อาหารต่อคนที่ออกไปตี บุกซ้ำในวันเดียวกันแพงขึ้นคนละเท่านี้ กันไล่กวาดรังรวดเดียว
 const RAID_EVERY := 5
 const GROW_EVERY := 3
 const GROW_FROM := 6                  # รังเริ่มโตวันนี้ ต้นเกมจึงไม่มีใครมาพังตึก
 const KILLS_PER := 3                  # มอนที่บุกค่ายทุกกี่ตัวล้มทหารได้ 1 คน
 const ROUT := 3                       # มอนมากกว่าทหารกี่เท่าจึงแพ้ทั้งค่าย
 const STRIKE_RISK := 0.4              # โอกาสเสียทหาร 1 คนเมื่อตีฐานแตก
+const STRONG_RISK := 0.15             # โอกาสเดียวกันเมื่อพลังเรามากกว่า 2 เท่า
 const REPAIR_COST := Vector3i(0, 4, 0)   # ซ่อมตึกหนึ่งหลัง ใช้แรง 1 ด้วย
 const LOOKAHEAD := 10                 # มองการโจมตีล่วงหน้ากี่คืน
 const NEST_FULL := 3
@@ -119,7 +125,7 @@ var event_chance := EVENT_CHANCE
 var luck := RandomNumberGenerator.new()
 var stage := 1
 var dwarves := 0       # ทหารพิเศษ นับเป็นทหารคนหนึ่งตอนกันค่าย
-var repelled := ""     # บุกรังพิเศษโดยขาดสิ่งนี้ จึงต้องถอย
+var repelled := false  # ตีฐานล่าสุดแล้วไม่แตก
 var stolen := Vector3i.ZERO   # ของที่โจรเพิ่งขโมยไป
 var dragon := 0        # แรงมังกรที่เหลือ
 var fire_at := Vector2i(-1, -1)   # กลางพื้นที่ 3x3 ที่มังกรจะพ่นไฟ
@@ -132,7 +138,7 @@ var soldiers := START_SOLDIERS
 var lanterns := START_LANTERNS
 var raids_today := 0
 var message := ""
-var struck := false    # ตีฐานล่าสุดแล้วเสียทหาร
+var fell := 0          # ตีฐานล่าสุดแล้วเสียกี่คน
 var hurt := false      # การกดล่าสุดทำให้เสียทหาร
 var report := {}       # ผลของวันที่เพิ่งจบ ให้หน้าสรุปใช้
 var logging := false   # จดทุกการกระทำลง diary (เปิดเฉพาะตอนคนเล่น)
@@ -143,7 +149,7 @@ var _last_note := 0
 func start(new_seed: int, new_stage := 1) -> void:
 	stage = new_stage
 	dwarves = 0
-	repelled = ""
+	repelled = false
 	stolen = Vector3i.ZERO
 	board.setup(new_seed, STAGES[stage].nests)
 	board.boss = stage == LAST_STAGE
@@ -189,7 +195,7 @@ func _knew(p: Vector2i) -> String:
 
 ## บันทึกรอบที่เล่นค้าง ใช้ค่าสุ่มต่อจากเดิม ปิดแล้วเปิดใหม่จึงเปลี่ยนโชคไม่ได้
 const SAVE := "user://run.save"
-const SAVE_VERSION := 1   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
+const SAVE_VERSION := 2   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
 const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds"]
 const KEPT_BOARD := ["seed_value", "boss"]
 const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
@@ -210,7 +216,7 @@ func recall() -> bool:
 	if f == null or f.get_length() == 0:
 		return false
 	var data: Variant = f.get_var()
-	if not data is Dictionary or data.get("version") != SAVE_VERSION or data.cells.size() != Board.SIZE * Board.SIZE:
+	if not data is Dictionary or not data.get("version") in [1, SAVE_VERSION] or data.cells.size() != Board.SIZE * Board.SIZE:
 		return false
 	start(data.board[0], data.game[0])
 	_unpack(self, KEPT, data.game)
@@ -219,6 +225,8 @@ func recall() -> bool:
 		_unpack(board.cells[i], KEPT_CELL, data.cells[i])
 		if data.cells[i].size() < KEPT_CELL.size():   # เซฟเก่ายังไม่จำเลขตอนวางตึก
 			board.cells[i].rich = board.cells[i].number
+	if data.version == 1:   # เดิมนับแรงมังกรทีละ 1
+		dragon *= MIGHT
 	luck.seed = data.luck[0]
 	luck.state = data.luck[1]
 	return true
@@ -391,7 +399,7 @@ func repair(p: Vector2i) -> bool:
 ## สำรวจช่อง คืนรายการช่องที่เพิ่งเปิด
 func explore(p: Vector2i) -> Array[Vector2i]:
 	hurt = false
-	repelled = ""
+	repelled = false
 	stolen = Vector3i.ZERO
 	spilled = Vector3i.ZERO
 	var none: Array[Vector2i] = []
@@ -459,9 +467,79 @@ func _tell_nest() -> Vector2i:
 func can_raid(p: Vector2i) -> bool:
 	return not over() and board.inside(p) and board.at(p).flagged and board.at(p).kind != CellData.Nest.BOSS and reached(p)
 
-## เสบียงบุกครั้งต่อไปของวันนี้
-func raid_cost() -> Vector3i:
-	return RAID_COST + RAID_MORE * raids_today
+## เสบียงของกองนี้ ถ้าไปตีรังตอนนี้
+func raid_cost(party: Vector2i) -> Vector3i:
+	return Vector3i((party.x + party.y) * MARCH_COST * (1 + raids_today), 0, 0)
+
+## พลังต่อคน (ทหาร, คนแคระ) เมื่อเจอศัตรูชนิดนี้
+func worth(kind: int) -> Vector2i:
+	if kind == CellData.Nest.CURSED and working(CellData.Building.MAGE) > 0:
+		kind = CellData.Nest.GOBLIN
+	return WORTH.get(kind, WORTH[CellData.Nest.GOBLIN])
+
+func might(party: Vector2i, kind: int) -> int:
+	var each := worth(kind)
+	return party.x * each.x + party.y * each.y
+
+## พลังของรังที่ช่องนี้ ดูจากระยะอย่างเดียว ธงผิดช่องจึงไม่บอกใบ้
+func camp_force(p: Vector2i) -> int:
+	var far := maxi(absi(p.x - Board.CAMP.x), absi(p.y - Board.CAMP.y))
+	return clampi(far * MIGHT, CAMP_FORCE.x, CAMP_FORCE.y)
+
+## ชนิดศัตรูที่เป็นไปได้ในช่องนี้ เท่าที่ตัวเลขรอบ ๆ บอก (ผนึกนับเป็นก็อบลิน) ว่าง = ไม่มีเบาะแส
+func suspects(p: Vector2i) -> Array:
+	var plain := func(k: int): return CellData.Nest.GOBLIN if k == CellData.Nest.SEAL else k
+	if board.at(p).scouted and board.at(p).nest:
+		return [plain.call(board.at(p).kind)]
+	var out := []
+	var first := true
+	for n in board.neighbors(p):
+		if not board.at(n).opened or n == Board.CAMP or board.at(n).number == 0:
+			continue
+		var kinds := board.kinds_near(n).map(plain)
+		if first:
+			for k in kinds:
+				if not k in out and k != CellData.Nest.BOSS:
+					out.append(k)
+		else:
+			out = out.filter(func(k: int): return k in kinds)
+		first = false
+	return out
+
+## ชนิดที่ต้องใช้คนมากที่สุดในบรรดาที่เป็นไปได้ จัดทัพเผื่อไว้แบบนี้จึงไม่มีเซอร์ไพรส์
+func worst(p: Vector2i) -> int:
+	var out: int = CellData.Nest.GOBLIN
+	var most := -1
+	for k in suspects(p):
+		var party := crew(k, camp_force(p))
+		var need := party.x + party.y + (100 if might(party, k) < camp_force(p) else 0)
+		if need > most:
+			most = need
+			out = k
+	return out
+
+## กองที่เล็กที่สุดที่ชนะศัตรูนี้ได้ ใช้คนที่ได้เปรียบก่อน ถ้าไม่มีทางพอคือไปทุกคน
+func crew(kind: int, force: int) -> Vector2i:
+	var each := worth(kind)
+	var party := Vector2i.ZERO
+	while (party == Vector2i.ZERO or might(party, kind) < force) and party.x + party.y < army():   # อย่างน้อย 1 คนเสมอ
+		if party.y < dwarves and (each.y > each.x or party.x == soldiers):
+			party.y += 1
+		else:
+			party.x += 1
+	return party
+
+## ตีรังที่มีพลังเท่านี้แล้วจะเสียกี่คนแน่ ๆ (0 = ตีแตก) คนสุดท้ายหนีกลับมาได้เสมอ
+func raid_toll(party: Vector2i, kind: int, force: int) -> int:
+	var short := force - might(party, kind)
+	return 0 if short <= 0 else clampi(ceili(short / (2.0 * MIGHT)), 1, mini(party.x + party.y, army() - 1)) if army() > 1 else 0
+
+## โอกาสเสีย 1 คนทั้งที่ตีแตก
+func raid_risk(party: Vector2i, kind: int, force: int) -> float:
+	return STRONG_RISK if might(party, kind) >= force * 2 else STRIKE_RISK
+
+func _fits(party: Vector2i) -> bool:
+	return party.x >= 0 and party.y >= 0 and party.x + party.y > 0 and party.x <= soldiers and party.y <= dwarves
 
 ## เดินจากแคมป์ผ่านช่องที่เปิดแล้วไปถึงข้างช่องนี้ได้ไหม
 func reached(p: Vector2i) -> bool:
@@ -476,45 +554,43 @@ func reached(p: Vector2i) -> bool:
 				next.append(n)
 	return false
 
-## สิ่งที่ยังขาดเพื่อปราบรังนี้ ว่าง = พร้อม
-func missing(p: Vector2i) -> String:
-	var kind := board.at(p).kind
-	return _lacking({CellData.Nest.SKELETON: "dwarf", CellData.Nest.CURSED: "mage"}.get(kind, ""))
-
-## บุกช่องที่ปักธง (รังโครงกระดูกต้องมีคนแคระ): มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียแค่เสบียง
-func raid(p: Vector2i) -> Array[Vector2i]:
+## บุกช่องที่ปักธงด้วยกองนี้ (ไม่ระบุ = กองที่พอดี): มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียแค่เสบียง
+func raid(p: Vector2i, party := Vector2i.ZERO) -> Array[Vector2i]:
 	hurt = false
-	struck = false
-	repelled = ""
+	fell = 0
+	repelled = false
 	spilled = Vector3i.ZERO
 	var newly: Array[Vector2i] = []
 	if not can_raid(p):
 		message = "ยังเดินไปไม่ถึง เปิดทางไปก่อน" if board.inside(p) and board.at(p).flagged else "ปักธงช่องที่คิดว่ามีฐานศัตรูก่อน แล้วค่อยบุก"
 		return newly
-	var lack := missing(p) if board.at(p).nest else ""
-	if lack and board.at(p).scouted:
-		message = NEED_TEXT[lack]
+	if party == Vector2i.ZERO:
+		party = crew(worst(p), camp_force(p))
+	if not _fits(party):
 		return newly
 	var knew := _knew(p)
 	var kind := board.at(p).kind if board.at(p).nest else -1
-	if not _pay(raid_cost()):
+	var force := camp_force(p)
+	var ours := might(party, kind)
+	if not _pay(raid_cost(party)):
 		return newly
 	raids_today += 1
-	if lack:
-		repelled = lack
+	if kind >= 0 and ours < force:
+		repelled = true
 		board.reveal_nest(p)
+		_fall(raid_toll(party, kind, force), party)
 	elif board.at(p).nest:
 		_gain(loot(p))
 		if board.at(p).kind == CellData.Nest.CURSED:
 			soldiers += 1   # พ้นคำสาปแล้วมาอยู่กับเรา ไม่ต้องใช้ที่พัก
 		newly = board.clear_nest(p)
-		if army() > 1 and luck.randf() < STRIKE_RISK:   # คนสุดท้ายไม่ล้มเพราะโชค
-			_lose_soldiers(1)
-			struck = true
+		if army() > 1 and luck.randf() < raid_risk(party, kind, force):   # คนสุดท้ายไม่ล้มเพราะโชค
+			_fall(1, party)
 	else:
 		board.at(p).flagged = false
 		newly = board.open(p)   # ไม่มีใครให้สู้ เสียแค่เสบียงกับแรง
-	_note("raid", {"at": [p.x, p.y], "knew": knew, "kind": kind, "got": "lack" if lack else "clear" if kind >= 0 else "empty", "lost": int(struck)})
+	_note("raid", {"at": [p.x, p.y], "knew": knew, "kind": kind, "sent": [party.x, party.y], "might": ours, "force": force,
+		"got": "back" if repelled else "clear" if kind >= 0 else "empty", "lost": fell})
 	_use_point()
 	return newly
 
@@ -563,6 +639,16 @@ func use_lantern(p: Vector2i) -> bool:
 	board.scout(p)
 	_note("lantern", {"at": [p.x, p.y]})
 	return true
+
+## คนในกองที่ออกไปล้ม ทหารธรรมดาก่อน
+func _fall(n: int, party: Vector2i) -> void:
+	fell = n
+	var men := mini(n, party.x)
+	soldiers -= men
+	dwarves -= n - men
+	hurt = n > 0
+	if army() == 0:
+		board.lost = true
 
 func _lose_soldiers(n: int) -> void:
 	hurt = true
@@ -687,49 +773,52 @@ func _burn() -> void:
 func can_slay() -> bool:
 	if over():
 		return false
-	return board.seals().is_empty() if board.boss else board.lair() != NOWHERE and lair_locks() == 0 and reached(board.lair()) and not boss_lacks()
+	return board.seals().is_empty() if board.boss else board.lair() != NOWHERE and lair_locks() == 0 and reached(board.lair())
 
 ## ต้องปราบรังอีกกี่แห่ง ประตูถ้ำบอสจึงเปิด
 func lair_locks() -> int:
 	return maxi(0, LAIR_LOCK - cleared())
 
-## สิ่งที่ยังขาดก่อนสู้บอสด่านนี้: "dwarf", "mage" หรือ "" = ไม่ขาด
-func boss_lacks() -> String:
-	return _lacking(BOSSES[stage].get("needs", ""))
-
-func _lacking(what: String) -> String:
-	if what == "dwarf" and dwarves == 0 or what == "mage" and working(CellData.Building.MAGE) == 0:
-		return what
-	return ""
-
-## แรงบอสตอนนี้
+## พลังบอสตอนนี้
 func foe() -> int:
-	return dragon if board.boss else maxi(1, BOSSES[stage].power - cleared())
+	return dragon if board.boss else maxi(MIGHT, BOSSES[stage].power - cleared() * MIGHT)
 
 func cleared() -> int:
 	return Board.NEST_COUNT - board.nests_left()
 
-## แรงที่ใช้สู้บอส
-func power() -> int:
-	return army() + working(CellData.Building.TOWER)
+## กองที่พอดีสำหรับบอส หอช่วยยิงโดยไม่ต้องเดินไป
+func boss_crew() -> Vector2i:
+	return crew(BOSSES[stage].kind, foe() - towers())
 
-## ทหารที่จะเสียถ้าสู้บอสตอนนี้ (0 = ชนะ)
-func slay_loss() -> int:
-	var left := maxi(0, foe() - power())
-	return mini(army(), ceili(left / (3.0 if board.boss else 2.0)))
+func towers() -> int:
+	return working(CellData.Building.TOWER) * MIGHT
 
-## สู้บอส: แรงเราถึงแรงบอสคือชนะ ไม่ถึงเสียทหาร มังกรบาดเจ็บค้างไว้ บอสอื่นหายดีทุกครั้ง
-func slay() -> bool:
-	if not can_slay() or not _pay(SLAY_COST):
+## พลังที่ใช้สู้บอส ถ้าส่งกองนี้
+func power(party: Vector2i) -> int:
+	return might(party, BOSSES[stage].kind) + towers()
+
+func slay_cost(party: Vector2i) -> Vector3i:
+	return Vector3i((party.x + party.y) * MARCH_COST, 0, 0)
+
+## คนที่จะเสียถ้าส่งกองนี้ไปสู้บอสตอนนี้ (0 = ชนะ)
+func slay_loss(party: Vector2i) -> int:
+	var left := maxi(0, foe() - power(party))
+	return mini(party.x + party.y, ceili(left / float(MIGHT) / (3.0 if board.boss else 2.0)))
+
+## สู้บอส: พลังเราถึงพลังบอสคือชนะ ไม่ถึงเสียทหาร มังกรบาดเจ็บค้างไว้ บอสอื่นหายดีทุกครั้ง
+func slay(party := Vector2i.ZERO) -> bool:
+	if party == Vector2i.ZERO:
+		party = boss_crew()
+	if not can_slay() or not _fits(party) or not _pay(slay_cost(party)):
 		return false
-	duel = {"boss": BOSSES[stage], "before": foe(), "power": power(), "soldiers": army(), "dwarves": dwarves, "raid": 0, "lost": slay_loss()}
+	duel = {"boss": BOSSES[stage], "before": foe(), "power": power(party), "soldiers": party.x + party.y, "dwarves": party.y, "raid": 0, "lost": slay_loss(party)}
 	if board.boss:
 		dragon = maxi(0, dragon - duel.power)
 	if duel.lost == 0:
 		board.won = true
 	else:
-		_lose_soldiers(duel.lost)
-	_note("boss", {"foe": duel.before, "power": duel.power, "lost": duel.lost})
+		_fall(duel.lost, party)
+	_note("boss", {"foe": duel.before, "power": duel.power, "sent": [party.x, party.y], "lost": duel.lost})
 	_use_point()
 	return true
 

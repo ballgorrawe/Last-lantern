@@ -21,9 +21,9 @@ const GOODS := {
 	"mage": {"kind": CellData.Building.MAGE, "stage": 4, "name": "หอจอมเวท",
 		"gives": ["ล้างคำสาป +1", ["lantern", 20]], "no_room": "ต้องมีที่ว่าง"},
 	"storehouse": {"kind": CellData.Building.STOREHOUSE, "stage": 1, "name": "คลังเก็บของ",
-		"gives": ["เก็บเพิ่ม +%d" % Game.HOUSE_STORE.x, ["bread", 18], ["logs", 18]], "no_room": "ต้องมีที่ว่าง"},
+		"gives": ["เก็บ +%d" % Game.HOUSE_STORE.x, ["bread", 18], "+%d" % Game.HOUSE_STORE.y, ["logs", 18]], "no_room": "ต้องมีที่ว่าง"},
 	SOLDIER: {"stage": 1, "name": "ทหาร", "gives": []},
-	DWARF: {"stage": 2, "name": "คนแคระ", "gives": ["ปราบ", ["skeleton", 20], "ได้"]},
+	DWARF: {"stage": 2, "name": "คนแคระ", "gives": ["ชนะทาง", ["skeleton", 20]]},
 }
 const CARD := Vector2(154, 138)
 const GAP := 6.0
