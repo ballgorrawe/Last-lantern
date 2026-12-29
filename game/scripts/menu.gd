@@ -729,6 +729,12 @@ func journal(n: int, from: Callable) -> void:
 	var next := UiKit.button(buttons, "ถัดไป", journal.bind(n + 1, from), Vector2(140, 44))
 	next.disabled = n == Journal.PAGES.size() - 1
 
+## ล้มบอสด่าน 1–4: เล่าเรื่องต่อก่อนขึ้นหน้าสรุป
+func victory() -> void:
+	in_run = false
+	_collect()
+	_story("w%d" % game.stage, finished)
+
 func ending() -> void:
 	in_run = false
 	_collect()

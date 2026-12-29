@@ -52,7 +52,7 @@ const STAGES := [
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
 	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(3, 3),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
-	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 2),
+	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(3, 3),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
@@ -83,7 +83,7 @@ const LOOTS := {
 }
 const STOLEN := Vector3i(3, 3, 0)     # เผลอเปิดโดนโจร โดนขโมยไม่เกินเท่านี้
 const DRAGON_HP: int = BOSSES[5].power
-const FIRE_EVERY := 4                 # มังกรพ่นไฟทุกกี่วัน
+const FIRE_EVERY := 3                 # มังกรพ่นไฟทุกกี่วัน
 const SEALS := 3
 const DWARF_COST := Vector3i(3, 0, 2)
 const CAMP_BEDS := 4                  # แคมป์รับคนได้เท่านี้

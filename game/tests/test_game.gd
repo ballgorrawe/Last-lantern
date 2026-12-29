@@ -274,7 +274,7 @@ func _pressure() -> void:
 		for d in [1, 6, 11, 16]:
 			g.day = d
 			waves.append(g.raid_force())
-		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [3, 5, 7, 9], [3, 6, 9, 12], [2, 4, 6, 8]][n], "raids grow with the days in stage %d" % n)
+		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [3, 5, 7, 9], [3, 6, 9, 12], [3, 6, 9, 12]][n], "raids grow with the days in stage %d" % n)
 	for s in 20:
 		g.start(s)
 		for p in plots(g, FARM).slice(0, 5):

@@ -579,7 +579,7 @@ func _fight_boss(party: Vector2i) -> void:
 				Sound.play("win")
 				menu.ending()
 			else:
-				menu.finished()
+				menu.victory()
 		elif game.over():
 			menu.finished()
 		else:

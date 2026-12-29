@@ -48,6 +48,23 @@ const TALES := {
 		["knight", "อัศวินเฝ้าตะเกียง", "ถ้ามังกรล้ม ชะตาของหมอก\nจะอยู่ในมือพวกเรา"],
 		["girl", "เจ้าหญิง", "ไปกันเถอะ\nมีท่านอยู่ ข้าไม่กลัวแล้ว"],
 	],
+	# หลังล้มบอสแต่ละด่าน
+	"w1": [
+		["refugee", "ชาวบ้าน", "ราชาก็อบลินล้มแล้ว!\nคืนนี้พวกเราจะได้นอนหลับเสียที"],
+		["knight", "อัศวินเฝ้าตะเกียง", "หมอกถอยไปแล้ว แต่ข้างหน้ายังมืด\nพักให้พอ แล้วเราจะไปต่อ"],
+	],
+	"w2": [
+		["dwarf", "ช่างตีเหล็กคนแคระ", "แม่ทัพกองเป็นกระดูกแล้ว!\nค้อนข้าได้พักเสียที"],
+		["girl", "เด็กหญิง", "ก่อนล้มลง เขาก้มหัวให้ข้า\nทำไมกันนะ"],
+	],
+	"w3": [
+		["refugee", "ชาวบ้าน", "หมู่บ้านเป็นของพวกเราอีกครั้ง\nขอบคุณท่านอัศวิน"],
+		["girl", "เด็กหญิง", "หัวหน้าโจรเห็นตราของข้า\nแล้วเขาก็หน้าซีด... เขารู้อะไรนะ"],
+	],
+	"w4": [
+		["cursed", "อัศวินต้องสาป", "อัศวินดำได้พักแล้ว\nแต่สัญญากับมังกรยังไม่จบ"],
+		["girl", "เด็กหญิง", "งั้นเราไปหามังกรกัน\nข้าอยากรู้ว่าข้าเป็นใคร"],
+	],
 	"end": [
 		["girl", "เจ้าหญิง", "มังกรล้มแล้ว...\nแต่ถ้าหมอกหายไป ข้าก็จะหายไปด้วย"],
 		["girl", "เจ้าหญิง", "ท่านเลือกเถอะ\nข้าเชื่อใจท่าน"],
@@ -62,9 +79,9 @@ const TALES := {
 }
 # สีของฉาก
 const MOOD := {"t1": Color("ff9a6b"), "l1": Color("a9b8ff"), "l2": Color("ffd59a"), "l3": Color("c8a6ff"), "t2": Color("a9b8ff"), "t3": Color("ffb27a"), "t4": Color("9a8cff"),
-	"t5": Color("ff8a7a"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8"), "dawn": Color("fff0c8")}
+	"t5": Color("ff8a7a"), "w1": Color("a9b8ff"), "w2": Color("a9b8ff"), "w3": Color("ffb27a"), "w4": Color("9a8cff"), "end": Color("c8b6ff"), "free": Color("ffe9b0"), "keep": Color("9fb6e8"), "dawn": Color("fff0c8")}
 # ภาพฉากหลัง ฉากที่ไม่มีในนี้ใช้หมอกย้อมสีตาม MOOD
-const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "keep": "camp"}
+const PLACES := {"t1": "city", "l1": "camp", "l2": "camp", "l3": "camp", "t2": "camp", "t3": "village", "t4": "castle", "w1": "camp", "w2": "camp", "w3": "village", "w4": "castle", "keep": "camp"}
 const FLOOR := 0.84            # เส้นที่ตัวละครยืน วัดจากบนลงล่างของภาพฉาก
 const DRAGON := ["t1", "t5"]   # ฉากที่มีเงามังกรบินอยู่ข้างหลัง
 const IN_LESSON := ["l1", "l2", "l3"]   # ฉากคั่นในบทสอน มีปุ่มให้เลิกเรียนได้
@@ -74,6 +91,7 @@ const TALL := 215.0
 var scene := ""
 var at := -1
 var clock := 0.0
+var shaking := 0.0   # จอสั่นอีกกี่วินาที
 var look := 0.0      # กล้องหันไปทางไหน -1 ขวา ถึง 1 ซ้าย
 var zoomed := 0.0    # กล้องเดินเข้าใกล้แล้วแค่ไหน
 var typed := 0.0
@@ -149,7 +167,30 @@ func _ready() -> void:
 	leave.offset_right = -12
 	leave.offset_top = 10
 	leave.offset_bottom = 52
+	if scene.begins_with("t"):
+		_title(int(scene.substr(1)))
 	_say(0)
+
+## ชื่อด่านลอยขึ้นกลางฟ้าแล้วจางไป ไม่ขวางการแตะ
+func _title(stage: int) -> void:
+	var sign := VBoxContainer.new()
+	sign.mouse_filter = MOUSE_FILTER_IGNORE
+	sign.add_theme_constant_override("separation", -4)
+	add_child(sign)
+	sign.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	sign.offset_top = 14
+	for line: Array in [["ด่าน %d" % stage, 18, Color("ffeccb")], [Game.STAGES[stage].name, 38, UiKit.GOLD]]:
+		var l := UiKit.label(sign, line[1], line[0], line[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", UiKit.title_font())
+		l.add_theme_constant_override("outline_size", 10)
+		l.add_theme_color_override("font_outline_color", Color("1c0f08"))
+	sign.modulate.a = 0.0
+	var t := sign.create_tween()
+	t.tween_property(sign, "modulate:a", 1.0, 0.7)
+	t.tween_interval(2.2)
+	t.tween_property(sign, "modulate:a", 0.0, 0.9)
+	t.tween_callback(sign.queue_free)
 
 func _layer(path: String, color: Color) -> TextureRect:
 	var t := UiKit.image(self, path, Vector2.ZERO)
@@ -184,6 +225,9 @@ func _say(n: int) -> void:
 	words.visible_characters = 0
 	typed = 0.0
 	Sound.speak("%s_%d" % [scene, n])
+	if scene in DRAGON and "มังกร" in lines[n][2]:
+		Sound.play("roar")
+		shaking = 0.8
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -194,12 +238,16 @@ func _process(delta: float) -> void:
 	typed += delta * LETTERS
 	words.visible_characters = -1 if typed >= words.text.length() else int(typed)
 	var t := Time.get_ticks_msec() / 1000.0
+	shaking = maxf(0.0, shaking - delta)
+	var jolt := Vector2(randf_range(-9, 9), randf_range(-6, 6)) * shaking
 	# ฟ้าค่อย ๆ ซูม หมอกลอยสวนกัน
 	if PLACES.has(scene):
 		_camera(delta)
 	else:
 		sky.pivot_offset = size / 2
 		sky.scale = Vector2.ONE * (1.12 + 0.06 * sin(t * 0.25))
+		sky.position = Vector2.ZERO
+	sky.position += jolt
 	for i in mists.size():
 		mists[i].pivot_offset = size / 2
 		mists[i].scale = Vector2.ONE * 1.35
@@ -209,7 +257,7 @@ func _process(delta: float) -> void:
 	# คนพูดสลับยืนซ้ายขวา คนฟังยืนมืดอีกฝั่ง
 	var left := _side(at)
 	var enter := 1.0 - pow(1.0 - clampf(clock / 0.45, 0.0, 1.0), 3)
-	var ground := size.y - 128 - TALL
+	var ground := size.y - 144 - TALL
 	var talking := absf(sin(t * 7.0)) * 5 if words.visible_characters >= 0 else 0.0
 	actor.position = Vector2(_spot(left) + (-260 if left else 260) * (1.0 - enter), ground - talking)
 	actor.modulate.a = enter
@@ -219,12 +267,14 @@ func _process(delta: float) -> void:
 		a.scale = Vector2(1.0, 1.0 + 0.012 * sin(t * 2.2 + (0.0 if a == actor else 1.5)))
 	other.position = Vector2(_spot(not left), ground + 6)
 	other.modulate = Color(0.42, 0.4, 0.55)
+	for a: TextureRect in [actor, other]:
+		a.position += jolt
 
 ## กล้องค่อย ๆ หันไปหาคนพูด พื้นในภาพตรงกับเท้าตัวละครเสมอ ไม่ว่าจออัตราส่วนไหน
 func _camera(delta: float) -> void:
 	look = lerpf(look, 1.0 if _side(at) else -1.0, 1.0 - exp(-delta * 1.6))
 	zoomed = minf(1.0, zoomed + delta / 14.0)
-	var ground := size.y - 134
+	var ground := size.y - 150
 	var tall := maxf((size.x + 80) * 9 / 16, ground / FLOOR) * (1.02 + 0.08 * zoomed)
 	sky.size = Vector2(tall * 16 / 9, tall)
 	sky.position = Vector2((size.x - sky.size.x) / 2 + look * 22, ground - tall * FLOOR)
