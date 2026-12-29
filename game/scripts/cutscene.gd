@@ -12,8 +12,8 @@ const FRIENDS := {"place": "dawn", "motes": "light", "text": "คนที่เ
 const NIGHT_FRIENDS := {"place": "village", "motes": "firefly", "text": "คนที่เราเคยไว้ชีวิต กลับมาช่วยสร้างบ้านใหม่", "cast": [["spared", 0.5, 150, "in"]]}
 const FILMS := {
 	"fall": [
-		{"place": "lair", "motes": "ember", "text": "มังกรกางปีกเป็นครั้งสุดท้าย", "cast": [["dragon", 0.5, 250, "still"]], "sound": "roar", "shake": 1.2, "hit": 0.8},
-		{"place": "lair", "motes": "ember", "text": "แล้วไฟที่เผาแผ่นดินมาแสนนาน ก็ดับลง", "cast": [["dragon", 0.5, 250, "fall"]], "sound": "thunder", "shake": 1.6, "flash": 0.8, "hit": 1.5},
+		{"place": "lair", "motes": "ember", "text": "มังกรกางปีกเป็นครั้งสุดท้าย", "cast": [["dragon", 0.5, 290, "still"]], "sound": "roar", "shake": 1.2, "hit": 0.8},
+		{"place": "lair", "motes": "ember", "text": "แล้วไฟที่เผาแผ่นดินมาแสนนาน ก็ดับลง", "cast": [["dragon", 0.5, 290, "fall"]], "sound": "thunder", "shake": 1.6, "flash": 0.8, "hit": 1.5},
 		{"place": "lair", "motes": "wisp", "text": "เหลือเพียงหมอก กับเด็กหญิงคนหนึ่ง", "cast": [["knight", 0.3, 170, "in"], ["girl_sad", 0.68, 150, "still"]]},
 	],
 	"free": [
@@ -148,9 +148,14 @@ func _shoot(n: int) -> void:
 	_place()
 
 func _join(c: Array) -> void:
-	var a := UiKit.image(stage, "", Vector2.ZERO)
-	a.texture = UiKit.trimmed(c[0])
-	a.mouse_filter = MOUSE_FILTER_IGNORE
+	var a: Control
+	if c[0] == "dragon":
+		a = Dragon.new()
+		stage.add_child(a)
+	else:
+		a = UiKit.image(stage, "", Vector2.ZERO)
+		a.texture = UiKit.trimmed(c[0])
+		a.mouse_filter = MOUSE_FILTER_IGNORE
 	actors.append([a, c])
 
 ## หน้าสุดท้าย: ชื่อตอนจบ (คัตซีนมังกรล้มยังมีเรื่องต่อ จึงจบเลย)
@@ -219,7 +224,7 @@ func _place() -> void:
 	var light: Array = s.get("dawn", [0.0, 0.0])
 	warm.modulate.a = lerpf(light[0], light[1], u)
 	for pair in actors:
-		var a: TextureRect = pair[0]
+		var a: Control = pair[0]
 		var c: Array = pair[1]
 		var h: float = c[2]
 		a.size = Vector2(h, h)
@@ -239,8 +244,6 @@ func _place() -> void:
 				var drop := pow(clampf(clock / 1.5, 0.0, 1.0), 2)
 				a.pivot_offset = Vector2(h / 2, h / 2)
 				a.rotation = lerpf(0.0, 0.5, drop)
-				spot.y += lerpf(-90, 36, drop)
+				spot.y += lerpf(0, 50, drop)
 				a.modulate = Color(1, 1, 1).lerp(Color(0.16, 0.1, 0.12), clampf((clock - 1.5) / 1.6, 0.0, 1.0))
-		if c[0] == "dragon" and c[3] == "still":
-			spot.y += -90 + 12 * sin(clock * 3.0)
 		a.position = spot + jolt

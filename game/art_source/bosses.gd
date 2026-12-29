@@ -7,7 +7,7 @@ const SHEETS := {
 	"nests": ["buildings/nest_goblin", "buildings/nest_skeleton", "buildings/nest_bandit", "buildings/nest_cursed",
 		"buildings/lair", "characters/farmer", "characters/lumberjack", "characters/guard"],
 	"poses": ["characters/dwarf_attack", "characters/skeleton_attack", "characters/bandit_attack", "characters/cursed_attack",
-		"characters/dwarf_hit", "characters/soldier_hit", "characters/goblin_hit", "characters/dragon_fire"],
+		"characters/dwarf_hit", "characters/soldier_hit", "characters/goblin_hit"],
 	"walk": ["characters/soldier_walk0", "characters/dwarf_walk0", "characters/goblin_walk0", "characters/skeleton_walk0",
 		"characters/soldier_walk1", "characters/dwarf_walk1", "characters/goblin_walk1", "characters/skeleton_walk1"],
 	# ท่าเดิน 4 จังหวะ ทับสองรูปแรกของแผ่น walk จึงต้องอยู่ทีหลัง
@@ -20,7 +20,7 @@ const SHEETS := {
 }
 const SIDE := 256
 const LAMPS := {"characters/knight_raise": Vector2(84, 207), "characters/knight_bow": Vector2(105, 297)}   # กลางตะเกียงในช่อง
-const SPILL := {"characters/dragon_fire": Vector2i(33, 0), "characters/goblin_hit": Vector2i(0, 33)}   # ไฟมังกรล้นไปช่องซ้าย: ขยายซ้าย, ตัดขวา
+const SPILL := {"characters/goblin_hit": Vector2i(0, 33)}   # รูปข้าง ๆ ล้นเข้ามา: ขยายซ้าย, ตัดขวา
 # ขยายท่าใหม่ให้ตัวเท่ารูปยืนเดิม
 const GROW := {"soldier": 1.08, "dwarf": 1.25, "goblin": 1.28, "skeleton": 1.2, "bandit": 1.28, "cursed": 1.2, "girl": 1.3, "knight": 1.2, "refugee": 1.28}
 
@@ -34,7 +34,7 @@ func _init() -> void:
 		var count: int = SHEETS[sheet_name].size()
 		var across := 3 if count == 9 else 4
 		var w := sheet.get_width() / across
-		var h := sheet.get_height() * across / count
+		var h := sheet.get_height() / ceili(count / float(across))
 		for i in count:
 			var more: Vector2i = SPILL.get(SHEETS[sheet_name][i], Vector2i.ZERO)
 			var pic := sheet.get_region(Rect2i(i % across * w - more.x, i / across * h, w + more.x - more.y, h))

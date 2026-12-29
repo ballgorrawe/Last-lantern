@@ -107,7 +107,7 @@ const ICONS := {
 	"skeleton": "characters/skeleton", "goblin": "characters/goblin", "goblin_king": "characters/goblin_king", "goblin_king_attack": "characters/goblin_king_attack", "skeleton_general": "characters/skeleton_general", "skeleton_general_attack": "characters/skeleton_general_attack", "bandit_chief": "characters/bandit_chief", "bandit_chief_attack": "characters/bandit_chief_attack", "black_knight": "characters/black_knight", "black_knight_attack": "characters/black_knight_attack", "lair": "buildings/lair", "fire": "buildings/fire", "knight": "characters/knight",
 	"soldier": "characters/soldier", "soldier_attack": "characters/soldier_attack", "goblin_attack": "characters/goblin_attack",
 	"dwarf_attack": "characters/dwarf_attack", "dwarf_hit": "characters/dwarf_hit", "soldier_hit": "characters/soldier_hit", "goblin_hit": "characters/goblin_hit",
-	"goblin_walk0": "characters/goblin_walk0", "goblin_walk1": "characters/goblin_walk1", "dragon_fire": "characters/dragon_fire",
+	"goblin_walk0": "characters/goblin_walk0", "goblin_walk1": "characters/goblin_walk1", "dragon_body": "characters/dragon_body", "dragon_wing": "characters/dragon_wing", "dragon_flame": "characters/dragon_flame",
 	"girl_sad": "characters/girl_sad", "girl_shock": "characters/girl_shock", "girl_smile": "characters/girl_smile", "girl_firm": "characters/girl_firm",
 	"knight_raise": "characters/knight_raise", "knight_bow": "characters/knight_bow", "refugee_fear": "characters/refugee_fear", "refugee_glad": "characters/refugee_glad",
 	 "grass": "tiles/grass", "fog": "tiles/fog1",

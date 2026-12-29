@@ -6,7 +6,10 @@ const START := 0.6
 const BLOW := 0.28
 const AFTER := 1.6
 const LAIR := Vector2(590, 100)
-const DRAGON := 230.0
+const LAIR_PICTURE := preload("res://assets/backgrounds/story_lair.jpg")
+const BOSS := 230.0
+const FEET := Vector2(580, 200)      # มังกรยืนตรงนี้
+const BIG := 0.31
 
 var before := 0
 var power := 0
@@ -17,6 +20,9 @@ func _init(report: Dictionary) -> void:
 	before = ceili(report.before / float(Game.MIGHT))
 	power = before if report.lost == 0 else mini(before - 1, report.power / Game.MIGHT)
 	boss = report.boss
+	if boss.picture == "dragon":
+		custom_minimum_size.y = 222
+		clip_contents = true
 
 func _length() -> float:
 	return _blows_end() + AFTER
@@ -27,25 +33,34 @@ func _strikes() -> int:
 func _blows_end() -> float:
 	return START + power * BLOW
 
+## ในรังมังกร พื้นหินอยู่ต่ำกว่าฉากอื่น
+func _soldier_home(i: int) -> Vector2:
+	var home := super(i)
+	return Vector2(home.x, 98 + (i % 4) * 30) if boss.picture == "dragon" else home
+
 func _draw() -> void:
 	var t := (clock - START) / BLOW
 	var hp := maxi(0, before - _strikes())
 	var after := maxf(0.0, clock - _blows_end())
 	var striking := t > 0.0 and t < power and hp > 0
 	var shake := Vector2(randf_range(-3, 3), randf_range(-3, 3)) if striking and fmod(t, 1.0) > 0.5 else Vector2.ZERO
-	draw_set_transform(shake)
-	draw_texture_rect(UiKit.icon("tent"), Rect2(0, 56, 120, 120), false)
+	var flies: bool = boss.picture == "dragon"
 	var down := clampf(after / AFTER, 0.0, 1.0) if hp == 0 else 0.0
 	var at := LAIR + Vector2(0, 5 * sin(clock * 3.0) * (1.0 - down) + 50 * down)
-	var flies: bool = boss.picture == "dragon"
 	var angry := hp > 0 and after > 0.0 and after < 1.1
 	if angry and not flies:
 		at = at.lerp(Vector2(330, 100), sin(minf(1.0, after / 0.8) * PI))
-	draw_set_transform(at + shake, 0.35 * down)
-	var body := Rect2(-DRAGON / 2, -DRAGON / 2, DRAGON, DRAGON)
-	if angry and flies:   # รูปพ่นไฟตัวเล็กกว่าและเยื้องขวา ขยายให้ตัวทับรูปเดิม
-		body = Rect2(-DRAGON * 0.77, -DRAGON * 0.82, DRAGON * 1.32, DRAGON * 1.32)
-	draw_texture_rect(UiKit.icon(boss.picture + (("_fire" if flies else "_attack") if angry else "")), body, false, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.8))
+	draw_set_transform(shake)
+	var rage := sin(clampf(after / 1.3, 0.0, 1.0) * PI) if flies and hp > 0 else 0.0
+	if flies:
+		draw_texture_rect_region(LAIR_PICTURE, Rect2(0, 0, 760, 222), Rect2(0, 363, 1344, 393))
+		draw_rect(Rect2(0, 0, 760, 222), Color("c08a3e"), false, 2.0)
+		var flinch := Vector2(7 * sin(fmod(t, 1.0) * PI), 0) if striking else Vector2.ZERO
+		Dragon.paint(self, FEET + flinch + Vector2(0, 16 * down), BIG, clock, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.7), rage, down)
+	else:
+		draw_texture_rect(UiKit.icon("tent"), Rect2(0, 56, 120, 120), false)
+		draw_set_transform(at + shake, 0.35 * down)
+		draw_texture_rect(UiKit.icon(boss.picture + ("_attack" if angry else "")), Rect2(-BOSS / 2, -BOSS / 2, BOSS, BOSS), false, Color(1, 1 - down * 0.6, 1 - down * 0.6, 1 - down * 0.8))
 	var shown := mini(soldiers, 12)
 	for i in shown:
 		var home := _soldier_home(i)
@@ -63,11 +78,9 @@ func _draw() -> void:
 		_slash(LAIR - Vector2(60, 0), fmod(t, 1.0))
 	if angry and not flies and after > 0.3 and after < 0.7:
 		_slash(Vector2(250, 110), (after - 0.3) / 0.4)
-	if angry and flies:
-		for i in 6:
-			var size := 40.0 + i * 11
-			var spot := (LAIR + Vector2(-90, -20)).lerp(Vector2(250, 110), minf(1.0, after * 2.5) * (i + 1) / 6.0)
-			draw_texture_rect(UiKit.icon("fire"), Rect2(spot - Vector2(size, size) / 2, Vector2(size, size)), false, Color(1, 1, 1, 1.1 - after))
+	if flies and rage > 0.0 and after > 0.3:
+		Dragon.breathe(self, Dragon.mouth(FEET, BIG, clock, rage), Vector2(120, 170), clock, clampf((after - 0.3) * 5.0, 0.0, 1.0) * clampf((1.3 - after) * 4.0, 0.0, 1.0))
 	draw_set_transform(Vector2.ZERO)
-	draw_rect(Rect2(468, -6, 244, 14), Color("2a1b10"))
-	draw_rect(Rect2(470, -4, 240.0 * hp * Game.MIGHT / boss.power, 10), Color("d8452e"))
+	var bar := 206.0 if flies else -6.0
+	draw_rect(Rect2(468, bar, 244, 14), Color("2a1b10"))
+	draw_rect(Rect2(470, bar + 2, 240.0 * hp * Game.MIGHT / boss.power, 10), Color("d8452e"))

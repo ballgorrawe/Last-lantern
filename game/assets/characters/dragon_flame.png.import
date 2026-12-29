@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hu4chsjsyb5n"
-path="res://.godot/imported/dragon_fire.png-15e86d347b6494c5d66467963ef07c39.ctex"
+uid="uid://drsl42cpb63se"
+path="res://.godot/imported/dragon_flame.png-b2a92d5e1a18e82dc7af4b0e88d6cc67.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/dragon_fire.png"
-dest_files=["res://.godot/imported/dragon_fire.png-15e86d347b6494c5d66467963ef07c39.ctex"]
+source_file="res://assets/characters/dragon_flame.png"
+dest_files=["res://.godot/imported/dragon_flame.png-b2a92d5e1a18e82dc7af4b0e88d6cc67.ctex"]
 
 [params]
 

@@ -62,7 +62,7 @@ func _ready() -> void:
 		tex[n] = load("res://assets/buildings/%s.png" % n)
 	tex["seal"] = load("res://assets/icons/seal.png")
 	tex["glow"] = load("res://assets/tiles/glow.png")
-	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "dragon", "soldier_walk0", "soldier_walk1", "soldier_walk2", "soldier_walk3",
+	for n in ["goblin", "soldier", "soldier_attack", "skeleton", "dwarf", "bandit", "cursed", "soldier_walk0", "soldier_walk1", "soldier_walk2", "soldier_walk3",
 			"dwarf_walk0", "dwarf_walk1", "dwarf_walk2", "dwarf_walk3", "dwarf_attack",
 			"soldier_hit", "dwarf_hit", "goblin_hit", "goblin_attack", "skeleton_attack", "bandit_attack", "cursed_attack",
 			"goblin_walk0", "goblin_walk1", "skeleton_walk0", "skeleton_walk1"]:
@@ -287,7 +287,7 @@ func _draw_fire() -> void:
 	draw_colored_polygon(zone, Color(1.0, 0.25, 0.1, 0.12 + 0.14 * glow))
 	zone.append(zone[0])
 	draw_polyline(zone, Color("ff6a3d"), 3.0, true)
-	_sprite("dragon", top + Vector2(20 * sin(clock), -h - 6 + 5 * sin(clock * 2.6)), 84, 0, Color(1, 1, 1, 0.92))
+	Dragon.paint(self, top + Vector2(20 * sin(clock), -h + 20 + 5 * sin(clock * 2.6)), 0.125, clock * 2.0)
 	_caption(top + Vector2(0, -h + 34), fire_text, 13, Color("ffd0a8"))
 
 func _draw_mark(p: Vector2i) -> void:

@@ -151,7 +151,7 @@ var actor := TextureRect.new()
 var other := TextureRect.new()   # คนที่พูดก่อนหน้า ยืนฟัง
 var sky: TextureRect
 var mists: Array[TextureRect] = []
-var dragon: TextureRect
+var dragon: Dragon
 var who: Label
 var words: Label
 var next_button: Button
@@ -185,9 +185,10 @@ func _ready() -> void:
 	sky.stretch_mode = TextureRect.STRETCH_SCALE
 	sky.mouse_filter = MOUSE_FILTER_IGNORE
 	if scene in DRAGON:
-		dragon = UiKit.image(self, "res://assets/characters/dragon.png", Vector2(300, 300))
-		dragon.modulate = Color(0.12, 0.05, 0.1, 0.75)
-		dragon.mouse_filter = MOUSE_FILTER_IGNORE
+		dragon = Dragon.new()
+		dragon.size = Vector2(300, 300)
+		dragon.modulate = Color(0.12, 0.05, 0.1, 0.8)
+		add_child(dragon)
 	for i in 2:
 		mists.append(_layer("res://assets/backgrounds/fog.png", Color(1, 1, 1, 0.22)))
 	glow = UiKit.image(self, "", Vector2.ZERO)
