@@ -95,6 +95,16 @@ func _economy() -> void:
 	var before := g.stock
 	check(g.build(plots(g, FARM)[0], FARM) and g.stock == before, "first farm is free")
 	check(g.points == 2, "build uses a point")
+	check(range(1, 5).map(func(n: int): return Game.output(FARM, n).x) == [2, 3, 4, 4], "better land feeds more")
+	var farm: CellData = g.board.cells.filter(func(c: CellData): return c.building == FARM)[0]
+	var fed := g.income()
+	farm.number = 0
+	check(g.income() == fed, "clearing a nest nearby keeps the harvest")
+	g.soldiers = 3
+	var cheap := g.hire_cost().x
+	g.soldiers = 12
+	check(cheap == 3 and g.hire_cost().x == 5 and g.upkeep() == 6, "a big army costs more")
+	g.soldiers = Game.START_SOLDIERS
 	check(g.build_cost(FARM) == Vector3i(0, 2, 0), "second farm costs wood")
 	g.stock = Vector3i.ZERO
 	check(not g.build(plots(g, SAWMILL)[0], SAWMILL) and g.points == 2, "refused build is free")
@@ -125,6 +135,7 @@ func _soldiers() -> void:
 	check(g.soldiers == 2 and g.hurt and g.points == 2 and not g.over(), "hitting a nest costs one soldier")
 	check(g.can_raid(nest), "a nest that was hit can be raided")
 	var stock := g.stock
+	_luck(g, true)
 	check(not g.raid(nest).is_empty() and g.stock == stock + Game.LOOTS[CellData.Nest.GOBLIN] - Game.RAID_COST, "raid gives land and loot")
 	check(g.board.nests_left() == Board.NEST_COUNT - 1 and g.soldiers == 2 and g.board.at(nest).opened, "nest is gone for good")
 	var wrong := closed_safe(g)[0]
@@ -135,7 +146,17 @@ func _soldiers() -> void:
 	g.stock.x = 9
 	check(g.raid_cost() == Game.RAID_COST + Game.RAID_MORE, "the second raid of the day costs more")
 	g.raid(wrong)
-	check(g.soldiers == 2 and not g.hurt and g.stock.x == 1 and g.board.at(wrong).opened, "raiding a safe cell wastes food, not soldiers")
+	check(g.soldiers == 2 and not g.hurt and g.stock.x == 0 and g.board.at(wrong).opened, "raiding a safe cell wastes food, not soldiers")
+	for army in [5, 1]:
+		g.start(3)
+		g.soldiers = army
+		g.stock = Vector3i(9, 9, 0)
+		walk(g, nest)
+		g.board.toggle_flag(nest)
+		_luck(g, false)
+		g.raid(nest)
+		check(g.soldiers == maxi(1, army - 1) and g.struck == (army > 1) and not g.board.at(nest).nest, "an attack may cost a soldier but never the last one")
+	g.soldiers = 2
 	g.stock = Vector3i(3, 0, 0)
 	check(g.hire() and g.soldiers == 3 and not g.hire() and g.soldiers == 3, "hiring costs food")
 	g.points = 3
@@ -207,6 +228,14 @@ func _boss() -> void:
 			g.board.at(Vector2i(Board.CAMP.x + 1, Board.CAMP.y)).building = MAGE
 		check(g.slay() and g.board.won, "the boss of stage %d falls" % n)
 
+## ตั้งดวงให้การตีฐานครั้งถัดไปเสียหรือไม่เสียทหาร
+func _luck(g: Game, good: bool) -> void:
+	for s in 100:
+		g.luck.seed = s
+		if (g.luck.randf() >= Game.STRIKE_RISK) == good:
+			g.luck.seed = s
+			return
+
 func _unlock(g: Game) -> void:
 	while g.lair_locks() > 0:
 		g.board.clear_nest(nests(g)[0])
@@ -220,7 +249,7 @@ func _pressure() -> void:
 		for d in [1, 6, 11, 16]:
 			g.day = d
 			waves.append(g.raid_force())
-		check(waves == ([2, 3, 4, 5] if n == 1 else [2, 4, 6, 8]), "raids grow with the days in stage %d" % n)
+		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [3, 5, 7, 9], [3, 6, 9, 12], [2, 3, 4, 5]][n], "raids grow with the days in stage %d" % n)
 	for s in 20:
 		g.start(s)
 		for p in plots(g, FARM).slice(0, 5):
@@ -278,7 +307,7 @@ func _raids() -> void:
 	check(g.days_to_raid() == 0, "raid tonight")
 	g.soldiers = 20
 	g.end_day()
-	check(g.report.raid > 0 and g.report.lost == 0 and g.soldiers == 20, "enough soldiers hold the raid")
+	check(g.report.raid > 0 and g.report.lost == 1 and g.soldiers == 19, "a big army still pays for a raid")
 	check(g.days_to_raid() == Game.RAID_EVERY - 1, "countdown restarts after a raid")
 	g.day = Game.RAID_EVERY * 5
 	for c in g.board.cells:
@@ -287,7 +316,7 @@ func _raids() -> void:
 	g.soldiers = force - 1
 	g.end_day()
 	var toll := ceili(force / float(Game.KILLS_PER))
-	check(g.report.lost == mini(force - 1, toll + 1) and g.soldiers == force - 1 - g.report.lost, "a short army loses more")
+	check(g.report.lost == toll + 1 and g.soldiers == force - 1 - g.report.lost, "a short army loses more")
 	for extra in [0, toll]:
 		g.board.lost = false
 		g.day = Game.RAID_EVERY * 5
@@ -295,7 +324,12 @@ func _raids() -> void:
 		for c in g.board.cells:
 			c.monsters = 3 if c.nest else 0
 		g.end_day()
-		check(g.report.lost == toll - extra, "an even fight has a price, spare soldiers remove it")
+		check(g.report.lost == toll, "every raid has a price")
+	g.day = Game.RAID_EVERY * 5
+	g.soldiers = force / 2
+	check(g.raid_loss() == ceili(g.soldiers / 2.0), "a weak camp keeps half its army")
+	g.soldiers = force / Game.ROUT
+	check(g.raid_loss() == g.soldiers, "a tiny camp falls")
 	# รังโตเต็มตีฟาร์มที่ติดกัน แล้วฟาร์มกลับมาผลิตวันถัดไป
 	for s in 50:
 		g.start(s)
@@ -373,7 +407,7 @@ func _save() -> void:
 	check(h.recall(), "save loads")
 	for pair in [[g, h], [g.board, h.board]] + range(g.board.cells.size()).map(func(i: int): return [g.board.cells[i], h.board.cells[i]]):
 		for prop in pair[0].get_property_list():
-			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not prop.name in ["board", "luck", "cells", "report", "message", "hurt", "repelled", "stolen", "event", "duel"]:
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not prop.name in ["board", "luck", "cells", "report", "message", "hurt", "struck", "spilled", "repelled", "stolen", "event", "duel"]:
 				check(pair[0].get(prop.name) == pair[1].get(prop.name), "saved " + prop.name)
 	check(g.luck.randi() == h.luck.randi(), "luck goes on")
 	var f := FileAccess.open(Game.SAVE, FileAccess.WRITE)
@@ -462,7 +496,7 @@ func _simulate(careful: bool) -> Dictionary:
 		var g := Game.new()
 		g.start(s, stage)
 		var last_nests := g.board.nests_left()
-		while not g.over() and g.day < 80:
+		while not g.over() and g.day < 120:
 			var raids_before := g.raids_today
 			_turn(g, rng, careful)
 			sweeps += int(raids_before == 2 and g.day > 1 and g.points == 3 and g.board.nests_left() < last_nests)
@@ -503,9 +537,9 @@ func _events() -> void:
 ## ด่าน 2 ขึ้นไป: เหมือง ค่ายทหาร หอ แล้วคนแคระ คืน true ถ้าใช้แต้มไปแล้ว
 func _town(g: Game, careful: bool) -> bool:
 	if g.board.boss and g.can_slay():
-		while g.power() < g.dragon and g.hire():
+		while g.power() < g.dragon and g.stock.x >= Game.SLAY_COST.x + g.hire_cost().x and g.hire():   # เหลืออาหารไว้สู้
 			pass
-		var ready := g.power() >= g.dragon or g.army() >= g.beds() if careful else g.power() >= 6
+		var ready := g.slay_loss() * 2 <= g.army() or g.army() >= g.beds() if careful else g.power() >= 6
 		if ready and g.slay():
 			return true
 	if g.dwarves == 0:
@@ -563,6 +597,7 @@ func _skeletons() -> void:
 	check(g.points == 2 and not g.repelled, "a known skeleton nest costs nothing to try")
 	g.dwarves = 1
 	g.stock = Vector3i(50, 0, 0)
+	_luck(g, true)
 	g.raid(p)
 	check(not g.board.at(p).nest and g.stock.z == Game.LOOTS[CellData.Nest.SKELETON].z and g.dwarves == 1, "a dwarf clears the skeletons")
 	g.start(1)
@@ -599,6 +634,7 @@ func _cursed() -> void:
 	g.raid(p)
 	check(g.points == 3 and g.board.at(p).nest, "cursed knights need a mage tower")
 	check(g.build(plots(g, MAGE)[0], MAGE) and g.lanterns == 4, "mage tower gives a lantern")
+	_luck(g, true)
 	g.raid(p)
 	check(not g.board.at(p).nest and g.soldiers == 4, "a freed knight joins")
 
@@ -648,7 +684,7 @@ func _turn(g: Game, rng: RandomNumberGenerator, careful: bool) -> void:
 		return
 	if careful and g.days_to_raid() <= 2:
 		# เหลืออาหารไว้บุกรัง ไม่งั้นจ้างจนหมดแล้วไม่มีวันชนะ
-		while g.raid_loss() > 0 and (g.raid_loss() >= g.army() or g.stock.x >= Game.RAID_COST.x + Game.HIRE_COST.x) and g.hire():
+		while g.army() < g.raid_force() and g.hire():
 			pass
 	# มือใหม่จ้างทหารเฉพาะคืนที่มอนสเตอร์จะบุก ตามที่กล่องเตือนบอก แต่พอแค่เท่ามอน
 	if not careful and g.days_to_raid() == 0:

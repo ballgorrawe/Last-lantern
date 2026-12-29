@@ -25,10 +25,11 @@ const BUILD_ON := {
 	CellData.Building.MINE: CellData.Terrain.HILL,
 }
 const OUTPUT := {
-	CellData.Building.FARM: Vector3i(2, 0, 0),
+	CellData.Building.FARM: Vector3i(1, 0, 0),
 	CellData.Building.SAWMILL: Vector3i(0, 1, 0),
 	CellData.Building.MINE: Vector3i(0, 0, 1),
 }
+const FARM_BASE := Vector3i(1, 0, 0)   # ฟาร์มได้เพิ่มเท่านี้เสมอ คนที่วางบนเลขต่ำจึงยังพออยู่ได้
 const WHERE := {
 	CellData.Building.FARM: "ฟาร์มสร้างบนทุ่งหญ้าว่าง",
 	CellData.Building.SAWMILL: "โรงเลื่อยสร้างบนป่าที่เปิดแล้ว",
@@ -47,11 +48,11 @@ const STAGES := [
 	{},
 	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "raid": Vector2i(2, 1), "nests": {CellData.Nest.BOSS: 1}},
 	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2), "nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 8}},
-	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2),
+	{"name": "ดงโจร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(3, 2),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
-	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(2, 2),
+	{"name": "อัศวินต้องสาป", "stock": Vector3i(10, 8, 0), "raid": Vector2i(3, 3),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
-	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 2),
+	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(2, 1),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
 ]
 const LAST_STAGE := 5
@@ -63,7 +64,7 @@ const BOSSES := {
 	2: {"name": "แม่ทัพโครงกระดูก", "picture": "skeleton_general", "power": 26, "needs": "dwarf"},
 	3: {"name": "หัวหน้าโจร", "picture": "bandit_chief", "power": 26},
 	4: {"name": "อัศวินดำ", "picture": "black_knight", "power": 26, "needs": "mage"},
-	5: {"name": "มังกร", "picture": "dragon", "power": 26},
+	5: {"name": "มังกร", "picture": "dragon", "power": 23},
 }
 const MIGHT := 10                     # แสดงแรง 1 เป็นพลังเท่านี้ตอนสู้บอส กติกาข้างในยังนับทีละ 1
 const TOWN_CHEST := Vector3i(4, 4, 2)
@@ -84,12 +85,16 @@ const BARRACKS_BEDS := 4              # ค่ายทหารหนึ่ง�
 const START_SOLDIERS := 3
 const START_LANTERNS := 3
 const HIRE_COST := Vector3i(3, 0, 0)
+const HIRE_STEP := 5                  # มีทหารครบทุกเท่านี้ คนต่อไปแพงขึ้น 1 อาหาร
+const HIRE_MORE := 3                  # แพงขึ้นได้ไม่เกินเท่านี้
 const RAID_COST := Vector3i(4, 0, 0)     # เสบียงบุกรังหนึ่งครั้ง
 const RAID_MORE := Vector3i(4, 0, 0)     # บุกซ้ำในวันเดียวกัน แพงขึ้นครั้งละเท่านี้ กันไล่กวาดรังรวดเดียว
 const RAID_EVERY := 5
 const GROW_EVERY := 3
 const GROW_FROM := 6                  # รังเริ่มโตวันนี้ ต้นเกมจึงไม่มีใครมาพังตึก
-const KILLS_PER := 4                  # มอนที่บุกค่ายทุกกี่ตัวล้มทหารได้ 1 คน
+const KILLS_PER := 3                  # มอนที่บุกค่ายทุกกี่ตัวล้มทหารได้ 1 คน
+const ROUT := 3                       # มอนมากกว่าทหารกี่เท่าจึงแพ้ทั้งค่าย
+const STRIKE_RISK := 0.4              # โอกาสเสียทหาร 1 คนเมื่อตีฐานแตก
 const REPAIR_COST := Vector3i(0, 4, 0)   # ซ่อมตึกหนึ่งหลัง ใช้แรง 1 ด้วย
 const LOOKAHEAD := 10                 # มองการโจมตีล่วงหน้ากี่คืน
 const NEST_FULL := 3
@@ -127,6 +132,7 @@ var soldiers := START_SOLDIERS
 var lanterns := START_LANTERNS
 var raids_today := 0
 var message := ""
+var struck := false    # ตีฐานล่าสุดแล้วเสียทหาร
 var hurt := false      # การกดล่าสุดทำให้เสียทหาร
 var report := {}       # ผลของวันที่เพิ่งจบ ให้หน้าสรุปใช้
 var logging := false   # จดทุกการกระทำลง diary (เปิดเฉพาะตอนคนเล่น)
@@ -187,7 +193,7 @@ const SAVE_VERSION := 1   # เพิ่มเมื่อเปลี่ยน�
 const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds"]
 const KEPT_BOARD := ["seed_value", "boss"]
 const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
-	"scouted", "monsters", "damaged", "number"]
+	"scouted", "monsters", "damaged", "number", "rich"]
 
 func keep() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -211,6 +217,8 @@ func recall() -> bool:
 	_unpack(board, KEPT_BOARD, data.board)
 	for i in board.cells.size():
 		_unpack(board.cells[i], KEPT_CELL, data.cells[i])
+		if data.cells[i].size() < KEPT_CELL.size():   # เซฟเก่ายังไม่จำเลขตอนวางตึก
+			board.cells[i].rich = board.cells[i].number
 	luck.seed = data.luck[0]
 	luck.state = data.luck[1]
 	return true
@@ -259,6 +267,10 @@ func build_cost(kind: int) -> Vector3i:
 		return Vector3i(0, mini(count(kind) + 1, FARM_TOP), 0)
 	return BUILD_COST[kind]
 
+## ผลผลิตต่อวันของตึกที่วางบนเลขนี้
+static func output(kind: int, number: int) -> Vector3i:
+	return OUTPUT[kind] * multiplier(number) + (FARM_BASE if kind == CellData.Building.FARM else Vector3i.ZERO)
+
 static func multiplier(number: int) -> int:
 	return clampi(number, 1, 3)
 
@@ -266,7 +278,7 @@ func income() -> Vector3i:
 	var total := Vector3i.ZERO
 	for c in board.cells:
 		if OUTPUT.has(c.building) and not c.damaged:
-			total += OUTPUT[c.building] * multiplier(c.number)
+			total += output(c.building, c.rich)
 	return total
 
 ## เก็บของได้สูงสุด คลังที่พังไม่นับจนกว่าจะซ่อม
@@ -287,9 +299,9 @@ func days_to_full(axis: int) -> int:
 		return 0
 	return ceili(left / float(more)) if more > 0 else -1
 
-## ทหารทุก 3 คนกินอาหาร 1 ต่อวัน
+## ทหารทุก 2 คนกินอาหาร 1 ต่อวัน
 func upkeep() -> int:
-	return army() / 3
+	return army() / 2
 
 ## เหลืออีกกี่คืนมอนสเตอร์จะบุก (0 = คืนนี้)
 func days_to_raid() -> int:
@@ -301,14 +313,15 @@ func raid_force() -> int:
 	var raid: Vector2i = STAGES[stage].raid
 	return maxi(0, raid.x + raid.y * wave - working(CellData.Building.TOWER))
 
-## ทหารที่ต้องมีจึงไม่เสียใครในวันบุก: ทหารที่เกินมอนช่วยเพื่อนได้คนละ 1
-func safe_army() -> int:
-	var force := raid_force()
-	return force + ceili(force / float(KILLS_PER))
-
-## ทหารที่จะเสียถ้าถูกบุกตอนนี้
+## ทหารที่จะเสียถ้าถูกบุกตอนนี้: ถูกบุกแล้วมีคนล้มเสมอ ขาดคนยิ่งเสียเพิ่ม แต่ไม่เกินครึ่งกองทัพ จะได้ตั้งตัวใหม่ได้
+## เว้นแต่มอนมากกว่าเรา ROUT เท่า ค่ายแตก
 func raid_loss() -> int:
-	return clampi(safe_army() - army(), 0, army())
+	var force := raid_force()
+	if force == 0:
+		return 0
+	if force >= army() * ROUT:
+		return army()
+	return mini(ceili(force / float(KILLS_PER)) + maxi(0, force - army()), ceili(army() / 2.0))
 
 ## คืนนี้รังนี้จะออกมาตีตึกข้าง ๆ
 func will_sally(p: Vector2i) -> bool:
@@ -471,6 +484,7 @@ func missing(p: Vector2i) -> String:
 ## บุกช่องที่ปักธง (รังโครงกระดูกต้องมีคนแคระ): มีรังจริงได้พื้นที่กับของ ไม่มีรังเสียแค่เสบียง
 func raid(p: Vector2i) -> Array[Vector2i]:
 	hurt = false
+	struck = false
 	repelled = ""
 	spilled = Vector3i.ZERO
 	var newly: Array[Vector2i] = []
@@ -494,19 +508,26 @@ func raid(p: Vector2i) -> Array[Vector2i]:
 		if board.at(p).kind == CellData.Nest.CURSED:
 			soldiers += 1   # พ้นคำสาปแล้วมาอยู่กับเรา ไม่ต้องใช้ที่พัก
 		newly = board.clear_nest(p)
+		if army() > 1 and luck.randf() < STRIKE_RISK:   # คนสุดท้ายไม่ล้มเพราะโชค
+			_lose_soldiers(1)
+			struck = true
 	else:
 		board.at(p).flagged = false
 		newly = board.open(p)   # ไม่มีใครให้สู้ เสียแค่เสบียงกับแรง
-	_note("raid", {"at": [p.x, p.y], "knew": knew, "kind": kind, "got": "lack" if lack else "clear" if kind >= 0 else "empty"})
+	_note("raid", {"at": [p.x, p.y], "knew": knew, "kind": kind, "got": "lack" if lack else "clear" if kind >= 0 else "empty", "lost": int(struck)})
 	_use_point()
 	return newly
 
 func loot(p: Vector2i) -> Vector3i:
 	return LOOTS[board.at(p).kind]
 
+## ยิ่งมีทหารมาก คนสมัครใจยิ่งเหลือน้อย
+func hire_cost() -> Vector3i:
+	return HIRE_COST + Vector3i(mini(army() / HIRE_STEP, HIRE_MORE), 0, 0)
+
 ## จ้างทหารไม่ใช้แต้ม
 func hire() -> bool:
-	if over() or _full() or not _pay(HIRE_COST):
+	if over() or _full() or not _pay(hire_cost()):
 		return false
 	soldiers += 1
 	_note("hire")
@@ -584,6 +605,7 @@ func build(p: Vector2i, kind: int) -> bool:
 	var spots := footprint(p, kind)
 	for q in spots:
 		board.at(q).building = kind
+		board.at(q).rich = board.at(q).number
 		board.at(q).front = spots[-1]
 		board.at(q).cell = q
 	if kind == CellData.Building.MAGE:
@@ -722,7 +744,7 @@ func _sally() -> void:
 			board.reveal_nest(p)
 			return
 
-## วันบุก: สู้แล้วมีคนล้มเสมอ เว้นแต่ทหารเกินมอนพอ
+## วันบุก
 func _night_raid() -> void:
 	var force := raid_force()
 	report.raid = force

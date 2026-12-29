@@ -73,7 +73,7 @@ func open() -> void:
 
 func cost(id: String) -> Vector3i:
 	if id == SOLDIER:
-		return Game.HIRE_COST
+		return game.hire_cost()
 	if id == DWARF:
 		return Game.DWARF_COST
 	return game.build_cost(GOODS[id].kind)

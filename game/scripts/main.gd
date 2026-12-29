@@ -482,10 +482,10 @@ func _on_tapped(p: Vector2i) -> void:
 	if game.board.won:
 		view.say(p, "ตีฐานศัตรูแตกครบแล้ว!", GOOD)
 	elif game.board.nests_left() < nests and game.cleared() == Game.LAIR_LOCK and game.board.lair() != Game.NOWHERE:
-		view.say(p, "ประตูถ้ำบอสเปิดแล้ว!", GOOD)
+		view.say(p, "ประตูถ้ำบอสเปิดแล้ว!" + (" -1{helmet}" if game.struck else ""), GOOD)
 	elif game.board.nests_left() < nests:
 		view.say(p, ("ผนึกแตกแล้ว! " if kind == CellData.Nest.SEAL else "ตีฐานแตกแล้ว! ") + _got(loot)
-			+ (" +1{helmet}" if kind == CellData.Nest.CURSED else ""), GOOD)
+			+ (" +1{helmet}" if kind == CellData.Nest.CURSED else "") + (" -1{helmet}" if game.struck else ""), GOOD)
 	elif game.repelled:
 		view.say(p, Game.NEED_TEXT[game.repelled], BAD)
 	elif was_raid:
@@ -497,7 +497,7 @@ func _on_tapped(p: Vector2i) -> void:
 	elif was_explore:
 		view.say(p, Game.icons(Game.OPEN_COST[game.board.at(p).terrain], "-"), GOOD)
 	else:
-		view.say(p, _yield_text(game.board.at(p).building, game.board.at(p).number), GOOD)
+		view.say(p, _yield_text(game.board.at(p).building, game.board.at(p).rich), GOOD)
 	if game.event:
 		_meet(day)
 		return
@@ -657,7 +657,7 @@ func _update_hint() -> void:
 		view.plan = game.footprint(view.hover, BUILD_KIND[mode])
 		view.hint = _yield_text(BUILD_KIND[mode], c.number)
 	elif c.building != CellData.Building.NONE:
-		view.hint = _yield_text(c.building, c.number)
+		view.hint = _yield_text(c.building, c.rich)
 	elif c.opened and c.number > 0:   # ระหว่างบทสอน
 		view.hint = "%d{goblin} รอบช่องนี้" % c.number
 
@@ -699,7 +699,7 @@ func _explain(p: Vector2i) -> void:
 				row = [["lair", 28], "ถ้ำบอส"]
 				color = UiKit.INK
 		UiKit.picture_row(info_rows, row, 14, color).alignment = BoxContainer.ALIGNMENT_BEGIN
-	var gives := _yield_text(c.building, c.number) if c.building != CellData.Building.NONE else "ผลผลิตช่องนี้ %d เท่า" % game.multiplier(c.number)
+	var gives := _yield_text(c.building, c.rich) if c.building != CellData.Building.NONE else "สร้าง%s %s" % [Shop.name_of(Game.BUILD_ON.find_key(c.terrain)), _yield_text(Game.BUILD_ON.find_key(c.terrain), c.number)]
 	UiKit.picture_row(info_rows, UiKit.parts(gives, 20), 13, Color("7a5a34"))
 	view.plan.assign(game.board.neighbors(p).filter(func(n: Vector2i): return not game.board.at(n).opened))
 	info.show()
@@ -724,7 +724,7 @@ func _yield_text(kind: int, number: int) -> String:
 		return "เก็บเพิ่ม " + Game.icons(Game.HOUSE_STORE if game.stage >= 2 else Game.HOUSE_STORE * Vector3i(1, 1, 0), "+")
 	if kind == CellData.Building.MAGE:
 		return "ล้างคำสาปได้ +1{lantern}"
-	return "%s ทุกวัน" % Game.icons(Game.OUTPUT[kind] * Game.multiplier(number), "+")
+	return "%s ทุกวัน" % Game.icons(Game.output(kind, number), "+")
 
 ## ซื้อจากร้าน: ตึกต้องไปวางบนแมปก่อนถึงจ่าย คนมาทันที
 func _on_bought(id: String) -> void:
@@ -833,11 +833,12 @@ func _show_danger() -> void:
 				story.append(picture)
 		story.append_array([["goblin", 28], "ศัตรู %d" % next.monsters])
 	UiKit.picture_row(danger_rows, story, 15)
-	var short := game.safe_army() - game.army()
+	var short := game.raid_force() - game.army()
+	var lost := game.raid_loss()
 	if not camp:
 		UiKit.picture_row(danger_rows, ["ตีฐานข้างตึกกรอบแดง"], 14, red)
 	elif short <= 0:
-		UiKit.picture_row(danger_rows, ["ทหารพอแล้ว"], 14, Color("2f6b1f"))
+		UiKit.picture_row(danger_rows, ["ต้านไหว แต่จะเสีย %d คน" % lost if lost else "ต้านไหว ไม่เสียใคร"], 14, Color("2f6b1f"))
 	else:
 		UiKit.picture_row(danger_rows, [("จ้างทหารเพิ่มอีก %d คน" if game.room() > 0 else "ขาด %d คน สร้างค่ายทหาร") % short], 14, red)
 	UiKit.picture_row(danger_rows, ["แตะเพื่อดูเหตุผล"], 11, Color("7a5a34"))

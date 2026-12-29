@@ -36,7 +36,7 @@ static func _run(game: Game) -> Dictionary:
 
 ## ตัวเลขรวมของหนึ่งรอบ
 static func sum_up(run: Dictionary) -> Dictionary:
-	var s := {"fog": 0, "raid": 0, "boss": 0, "near": 0, "hits": 0, "careless": 0, "empty": 0, "broken": 0, "bolts": 0, "spilled": 0, "short": 0}
+	var s := {"fog": 0, "raid": 0, "boss": 0, "strike": 0, "near": 0, "hits": 0, "careless": 0, "empty": 0, "broken": 0, "bolts": 0, "spilled": 0, "short": 0}
 	for step in run.steps:
 		var lost: int = step.get("lost", 0)
 		match step.do:
@@ -46,6 +46,7 @@ static func sum_up(run: Dictionary) -> Dictionary:
 				s.careless += int(step.knew in ["nest", "blind"])
 			"raid":
 				s.empty += int(step.got != "clear")
+				s.strike += lost
 			"boss":
 				s.boss += lost
 			"night":
@@ -68,9 +69,9 @@ static func text(game: Game) -> String:
 	var lines := ["Last Lantern log"]
 	for run in all:
 		var s := sum_up(run)
-		lines.append("ด่าน %d %s วันที่ %d ใช้ %d นาที | เสียทหาร ศัตรูบุก %d เปิดเจอศัตรู %d บอส %d | เสี่ยงตาย %d | พลาด: เปิดทั้งที่มีช่องปลอดภัย %d บุกเปล่า %d ของไม่พอ %d | ตึกพัง %d สายฟ้าเหลือ %d ของล้น %d" % [
+		lines.append("ด่าน %d %s วันที่ %d ใช้ %d นาที | เสียทหาร ศัตรูบุก %d เปิดเจอศัตรู %d ตีฐาน %d บอส %d | เสี่ยงตาย %d | พลาด: เปิดทั้งที่มีช่องปลอดภัย %d บุกเปล่า %d ของไม่พอ %d | ตึกพัง %d สายฟ้าเหลือ %d ของล้น %d" % [
 			run.stage, {"won": "ชนะ", "lost": "แพ้", "quit": "เลิกกลางคัน", "playing": "กำลังเล่น"}[run.end], run.day, ceili(run.sec / 60.0),
-			s.raid, s.fog, s.boss, s.near, s.careless, s.empty, s.short, s.broken, s.bolts, s.spilled])
+			s.raid, s.fog, s.strike, s.boss, s.near, s.careless, s.empty, s.short, s.broken, s.bolts, s.spilled])
 	var raw := JSON.stringify(all).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP)
 	lines.append("DATA:" + Marshalls.raw_to_base64(raw))
 	return "\n".join(lines)

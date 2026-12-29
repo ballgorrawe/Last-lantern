@@ -309,15 +309,14 @@ func why_danger() -> void:
 	var when: String = "คืนนี้" if next.nights == 0 else "อีก %d คืน" % next.nights
 	var lines := []
 	if camp:
-		var need := game.safe_army()
+		var need := next.monsters as int
 		var lost := game.raid_loss()
-		var end := "ทหารพอแล้ว ไม่เสียใครเลย"
-		if lost > 0:
+		var end := "ต้านไหว แต่จะเสียทหาร %d คน" % lost if lost else "ต้านไหว ไม่เสียใครเลย"
+		if game.army() < need:
 			end = "ถ้าไม่จ้างเพิ่ม จะเสียทหาร %d คน%s" % [lost, " หมดค่ายแล้วแพ้" if lost >= game.army() else ""]
 		lines = [
 			["goblin", "%s ศัตรู %d ตัวจะมาตีค่าย เรามีทหาร %d คน\n%s" % [when, next.monsters, game.army(), end]],
-			["soldier", "ต้องมีทหาร %d คน ถึงจะไม่เสียใคร\nใช้ %d คนสู้ศัตรูตัวต่อตัว และเผื่ออีก %d คน (ศัตรูทุก %d ตัวล้มเราได้ 1)" % [
-				need, next.monsters, need - next.monsters, Game.KILLS_PER]],
+			["soldier", "ถูกบุกแล้วมีคนล้มเสมอ ศัตรูทุก %d ตัวล้มเรา 1 คน ถ้าทหารน้อยกว่าศัตรูจะเสียเพิ่ม\nเสียมากสุดครึ่งกองทัพ แต่ถ้าศัตรูมากกว่าเรา %d เท่า ค่ายแตก" % [Game.KILLS_PER, Game.ROUT]],
 			["swords", "ศัตรูมาตีค่ายทุก 5 วัน และมากขึ้นทุกครั้ง รีบชนะก่อนจะรับไม่ไหว%s" % (
 				"\nหอสังเกตการณ์ลดได้อีกหลังละ 1 ตัว" if game.stage >= 3 else "")],
 		]
@@ -440,11 +439,10 @@ func settings(from: Callable) -> void:
 ## คืนที่มอนสเตอร์บุก: เทียบกำลังสองฝ่ายแล้วบอกผล
 func raid_night(line: String) -> void:
 	var report := game.report
-	var held: bool = report.lost == 0
 	var through: bool = report.raid > report.soldiers
-	_battle_page("ศัตรูบุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "ศัตรูทุก %d ตัวล้มทหาร 1 คน ทหารที่เกินศัตรูช่วยเพื่อนได้" % Game.KILLS_PER,
-		"ต้านไว้ได้! ไม่เสียใครเลย" if held else "ศัตรูทะลวงเข้าเมือง! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
-		held, finished if game.over() else day_end.bind(line))
+	_battle_page("ศัตรูบุก!  %d ต่อ %d" % [report.raid, report.soldiers], Battle.new(report), "ศัตรูทุก %d ตัวล้มทหาร 1 คน ถ้าทหารน้อยกว่าจะเสียเพิ่ม" % Game.KILLS_PER,
+		"ต้านไว้ได้! ไม่เสียใครเลย" if report.lost == 0 else "ศัตรูทะลวงเข้าเมือง! เสียทหาร %d คน" % report.lost if through else "ต้านไว้ได้ แต่เสียทหาร %d คน" % report.lost,
+		not through, finished if game.over() else day_end.bind(line))
 	Sound.speak("raid", 0.7)
 
 func boss_fight(next: Callable) -> void:
