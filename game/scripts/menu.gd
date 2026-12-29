@@ -6,6 +6,7 @@ signal new_game(stage: int)
 signal replay
 signal seed_chosen(seed: int)
 signal tutorial
+signal play_alone
 signal day_started
 
 const RESOLUTIONS: Array[Vector2i] = [
@@ -23,6 +24,19 @@ const HELP := [
 	[["sawmill", 44], ">", ["logs", 34]], "โรงเลื่อยให้ไม้",
 	[["lantern", 36], ">", ["goblin", 38]], "ตะเกียงส่องหารัง",
 	[["helmet", 36], ">", ["goblin", 38]], "ทหารกันวันบุก",
+]
+
+# แนะนำเกมให้คนที่เพิ่งเล่นครั้งแรก: หัวเรื่อง, ภาพ, คำอธิบาย
+const PRIMER := [
+	["เกมนี้เล่นอะไร", [["tent", 84], "   ", ["fog", 72], ["fog", 72], ["goblin", 60]],
+		"เราคุมค่ายเล็ก ๆ กลางหมอกคำสาป ในหมอกมีรังมอนสเตอร์ซ่อนอยู่\nหน้าที่ของเราคือ เปิดหมอกทีละช่อง หาว่ารังอยู่ตรงไหน แล้วยกทหารไปปราบ\nระหว่างนั้นต้องสร้างเมืองให้มีอาหารและไม้พอเลี้ยงทหาร"],
+	["ตัวเลขบอกที่ซ่อนรัง", [],
+		"เลขบนพื้น คือจำนวนรังใน 8 ช่องรอบตัวมัน\nในภาพเป็นเลข 2 จึงมีรังติดอยู่ 2 รัง\nใช้เลขหลาย ๆ ช่องช่วยกันคิด จะรู้ว่าหมอกช่องไหนปลอดภัย\nถ้าเปิดโดนรัง จะเสียทหาร 1 คน"],
+	["หนึ่งวันทำได้ 3 อย่าง", [["bolt", 40], ["bolt", 40], ["bolt", 40], "  ", ["spyglass", 52], ["farm", 72], ["swords", 52]],
+		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก บุกรัง ใช้ครั้งละ 1\nใช้หมดแล้วจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
+	["ชนะและแพ้ยังไง", [["goblin", 60], ["goblin", 60], "  ", ["swords", 44], "  ", ["soldier", 60], ["tent", 84]],
+		"มอนยกทัพมาตีค่ายทุก %d วัน และมีกล่องเตือนล่วงหน้าเสมอ ต้องจ้างทหารไว้ให้พอ\n" % Game.RAID_EVERY
+		+ "ชนะ เมื่อปราบรังครบ %d รัง\nแพ้ เมื่อทหารหมด" % Board.NEST_COUNT],
 ]
 
 # เปิดด่าน 2 ขึ้นไป: เนื้อเรื่องหนึ่งบรรทัด กับของใหม่สี่อย่าง
@@ -219,6 +233,10 @@ func _briefing() -> void:
 		_cards(v, NEW_THINGS[game.stage], 2, Vector2(230, 100))
 		UiKit.set_gold(UiKit.button(v, "ออกเดินทาง", _set_out, WIDE), true)
 		return
+	if not setting("tutorial", "done", false):
+		v.queue_free()
+		primer(0, Callable())
+		return
 	_heading(v, "แสงสุดท้ายในหมอก", 26, UiKit.GOLD)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
@@ -238,6 +256,60 @@ func _briefing() -> void:
 		UiKit.image(line, "res://assets/%s.png" % goal[0], Vector2(28, 28))
 		UiKit.label(line, 14, goal[1])
 	UiKit.set_gold(UiKit.button(v, "จุดตะเกียง แล้วออกเดินทาง", _set_out, WIDE), true)
+
+## แนะนำเกมทีละหน้า เปิดจากวิธีเล่นแล้วกลับไปที่เดิม (from) เปิดครั้งแรกจบที่ให้เลือกว่าจะเรียนหรือเล่นเอง
+func primer(n: int, from: Callable) -> void:
+	var last := n == PRIMER.size() - 1
+	var before := primer.bind(n - 1, from) if n > 0 else from
+	var v := _open(true, before)
+	_heading(v, PRIMER[n][0], 26, UiKit.GOLD)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(600, 226)
+	frame.add_theme_stylebox_override("panel", UiKit.box("window", 26, 28))
+	v.add_child(frame)
+	var box := _column(frame, 10)
+	if PRIMER[n][1]:
+		UiKit.picture_row(box, PRIMER[n][1], 22)
+	else:
+		_number_example(box)
+	var words := UiKit.label(box, 15, PRIMER[n][2])
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_heading(v, "%d / %d" % [n + 1, PRIMER.size()], 13, Color("d9c9a4"))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	if before.is_valid():
+		UiKit.button(row, "ย้อนกลับ", before, Vector2(130, 44))
+	if not last:
+		UiKit.set_gold(UiKit.button(row, "ถัดไป", primer.bind(n + 1, from), Vector2(200, 44)), true)
+	elif from.is_valid():
+		UiKit.set_gold(UiKit.button(row, "เข้าใจแล้ว", from, Vector2(200, 44)), true)
+	else:
+		UiKit.button(row, "เล่นเองเลย", func():
+			play_alone.emit()
+			_set_out(), Vector2(150, 44))
+		UiKit.set_gold(UiKit.button(row, "สอนเล่นทีละขั้น", _set_out, Vector2(200, 44)), true)
+
+## ตัวอย่าง 3×3: เลข 2 ตรงกลาง มีรังสองช่อง
+func _number_example(parent: Node) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for gap in ["h_separation", "v_separation"]:
+		grid.add_theme_constant_override(gap, 2)
+	parent.add_child(grid)
+	for i in 9:
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(46, 30)
+		var ground := StyleBoxFlat.new()
+		ground.bg_color = Color("6b9440") if i == 4 else Color("7f92aa")
+		ground.set_corner_radius_all(4)
+		cell.add_theme_stylebox_override("panel", ground)
+		grid.add_child(cell)
+		if i == 4:
+			UiKit.picture_row(cell, ["2"], 22, UiKit.GOLD)
+		elif i in [0, 5]:
+			UiKit.picture_row(cell, [["goblin", 28]])
 
 func _stage_name(n: int) -> String:
 	return "ด่าน %d · %s" % [n, Game.STAGES[n].name]
@@ -289,6 +361,7 @@ func help(from: Callable) -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(buttons)
 	UiKit.button(buttons, "กลับ", from, Vector2(160, 40))
+	UiKit.button(buttons, "เกมนี้เล่นอะไร", primer.bind(0, help.bind(from)), Vector2(160, 40))
 	UiKit.set_gold(UiKit.button(buttons, "เล่นบทสอน", _new_run.bind(tutorial.emit), Vector2(160, 40)), true)
 
 func settings(from: Callable) -> void:

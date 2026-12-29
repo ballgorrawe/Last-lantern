@@ -7,6 +7,7 @@ signal skipped
 
 const ARROW := 44.0
 var hole := Rect2()
+var where: Callable      # ถามตำแหน่งใหม่ทุกเฟรม แถบบนขยับเองเมื่อตัวเลขเปลี่ยน
 var look_only := false   # ขั้นที่ให้ดูเฉย ๆ แตะตรงไหนก็ไปต่อ
 var allow: Control       # ปุ่มพักเกม กดได้เสมอ
 var bubble := PanelContainer.new()
@@ -27,11 +28,10 @@ func _ready() -> void:
 	words.mouse_filter = MOUSE_FILTER_IGNORE
 	words.add_theme_constant_override("separation", -4)
 	row.add_child(words)
-	text = UiKit.label(words, 16)
+	text = UiKit.label(words, 15)
 	text.custom_minimum_size.x = 190
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_theme_constant_override("line_spacing", -4)
-	count = UiKit.label(words, 11, "", Color("7a5a34"))
+	count = UiKit.label(words, 12, "", Color("a3301e"))
 	skip = UiKit.button(self, "ข้ามบทสอน", skipped.emit)
 	skip.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	skip.offset_left = 8
@@ -39,8 +39,9 @@ func _ready() -> void:
 	skip.offset_right = 122
 	skip.offset_bottom = -8
 
-func point_at(target: Rect2, words: String, progress: String, look: bool) -> void:
-	hole = target.grow(4)
+func point_at(target: Callable, words: String, progress: String, look: bool) -> void:
+	where = target
+	hole = where.call().grow(4)
 	look_only = look
 	text.text = words
 	count.text = progress + ("  แตะเพื่อไปต่อ" if look else "")
@@ -58,6 +59,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
+		hole = where.call().grow(4)
 		queue_redraw()
 
 ## ทิศจากจุดที่ชี้ไปหากล่องคำพูด เลือกด้านที่มีที่ว่าง
@@ -69,7 +71,15 @@ func _side() -> Vector2:
 		return Vector2.LEFT
 	if c.x < size.x * 0.22:
 		return Vector2.RIGHT
-	return Vector2.DOWN if c.y < size.y * 0.5 else Vector2.UP
+	var best := Vector2.DOWN if c.y < size.y * 0.5 else Vector2.UP
+	# ด้านแรกที่กล่องลงได้พอดีโดยไม่ทับลูกศร
+	for side in [best, -best, Vector2.LEFT, Vector2.RIGHT]:
+		if Rect2(8, 50, size.x - 16, size.y - 58).encloses(Rect2(_bubble_center(side) - bubble.size * 0.5, bubble.size)):
+			return side
+	return best
+
+func _bubble_center(side: Vector2) -> Vector2:
+	return hole.get_center() + side * (hole.size * 0.5 + bubble.size * 0.5 + Vector2.ONE * (ARROW + 14))
 
 func _draw() -> void:
 	var dark := Color(0.04, 0.03, 0.08, 0.66)
@@ -88,6 +98,6 @@ func _draw() -> void:
 	draw_colored_polygon(shape, Color("ffcf4a"))
 	shape.append(tip)
 	draw_polyline(shape, Color("3a1f08"), 3.0, true)
-	var center := hole.get_center() + side * (hole.size * 0.5 + bubble.size * 0.5 + Vector2.ONE * (ARROW + 14))
+	var center := _bubble_center(side)
 	var low := center.y + bubble.size.y * 0.5 > size.y - 48   # หลบปุ่มข้ามบทสอนมุมล่างซ้าย
 	bubble.position = (center - bubble.size * 0.5).clamp(Vector2(130 if low else 8, 50), size - bubble.size - Vector2(8, 8))

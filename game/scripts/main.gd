@@ -190,10 +190,8 @@ func _build_ui() -> void:
 	spotlight.tapped_anywhere.connect(func():
 		_taught()
 		_refresh())
-	spotlight.skipped.connect(func():
-		guide.stop()
-		Menu.save_setting("tutorial", "done", true)
-		_refresh())
+	spotlight.skipped.connect(_skip_lesson)
+	menu.play_alone.connect(_skip_lesson)
 
 ## ถือของที่ซื้อมา: การ์ดของชิ้นนั้น ราคา และปุ่มเปลี่ยนใจ
 func _build_holding() -> void:
@@ -668,6 +666,11 @@ func _taught() -> void:
 		if not guide.teaching():
 			Menu.save_setting("tutorial", "done", true)
 
+func _skip_lesson() -> void:
+	guide.stop()
+	Menu.save_setting("tutorial", "done", true)
+	_refresh()
+
 func _show_lesson() -> void:
 	spotlight.visible = guide.teaching() and not busy and not game.over()
 	if not spotlight.visible:
@@ -680,12 +683,19 @@ func _show_lesson() -> void:
 			_place_board()
 	var words: String = lesson[2]
 	if lesson[1] == "raid_day":
-		words = words % [game.next_attack().nights, game.next_attack().nights, game.next_attack().monsters]
-	spotlight.point_at(_lesson_rect(lesson[1]), words,
+		words = words % [game.next_attack().nights, game.next_attack().monsters]
+	spotlight.point_at(_lesson_rect.bind(lesson[1]), words,
 		"%d/%d" % [guide.at + 1, Guide.LESSON.size()], lesson[0] == "look")
 
 func _lesson_rect(what: String) -> Rect2:
 	match what:
+		"camp":
+			return _cell_rect(Board.CAMP - Vector2i(1, 1)).merge(_cell_rect(Board.CAMP + Vector2i(1, 1))).merge(
+				_cell_rect(Board.CAMP + Vector2i(1, -1))).merge(_cell_rect(Board.CAMP + Vector2i(-1, 1)))
+		"power":
+			return day_label.get_parent().get_parent().get_global_rect()
+		"store":
+			return _box_of(food_label).get_global_rect().merge(_box_of(wood_label).get_global_rect())
 		"shop":
 			return shop_button.get_global_rect()
 		"farm", "sawmill":
