@@ -18,7 +18,6 @@ const MODE_NAMES := {
 	Mode.EXPLORE: "สำรวจ", Mode.FLAG: "ปักธง",
 	Mode.RAID: "ตีฐาน", Mode.LANTERN: "ส่องตะเกียง",
 }
-const MIN_ZOOM := 8.0 / Board.SIZE   # เห็นทั้งแมป
 const MAX_ZOOM := 2.0
 const BASE := Vector2(844, 390)   # ขนาดที่ใช้ออกแบบ จอจริงยืดออกจากนี้
 const GOOD := Color("b8f28a")
@@ -43,6 +42,7 @@ var holding_panel: Control   # ของที่ซื้อมา รอวา
 var holding_card: Button
 var holding_price: Button
 var dragon_button: Button
+var trap_button: Button
 var day_label: Label
 var soldier_label: Label
 var points: Array[TextureRect] = []
@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 		Sound.play("chime")
 		menu.pick_card(func(id: String):
 			game.pick_card(id)
-			view.say(Board.CAMP, "ได้การ์ด " + Game.CARDS[id].name, GOOD)
+			view.say(game.board.camp, "ได้การ์ด " + Game.CARDS[id].name, GOOD)
 			_refresh())
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -186,6 +186,8 @@ func _build_ui() -> void:
 	dragon_button = _button("", Rect2(694, 104, 142, 42), menu.ask_boss.bind(_fight_boss))
 	dragon_button.tooltip_text = "สู้บอส"
 	UiKit.set_gold(dragon_button, true)
+	trap_button = _button("", Rect2(694, 150, 142, 46), _on_bought.bind("trap"))
+	trap_button.tooltip_text = "วางกับดักบนรอยเท้า จับโจร"
 	_mode_button(Mode.EXPLORE, Rect2(694, 250, 69, 42))
 	_mode_button(Mode.FLAG, Rect2(767, 250, 69, 42))
 	_mode_button(Mode.RAID, Rect2(694, 296, 69, 42))
@@ -245,8 +247,8 @@ func _fit_board() -> void:
 func _place_board() -> void:
 	var s := get_viewport_rect().size
 	var k := _board_scale()
-	var middle := BoardView.ORIGIN + Vector2(0, BoardView.HALF_H * Board.SIZE)
-	var room := Vector2(BoardView.HALF_W, BoardView.HALF_H) * Board.SIZE - (s * 0.5 - Vector2(230, 70)) / k   # เผื่อที่ให้ปุ่มขวา ช่องริมแมปต้องเลื่อนพ้นได้
+	var middle := BoardView.ORIGIN + Vector2(0, BoardView.HALF_H * game.board.size)
+	var room := Vector2(BoardView.HALF_W, BoardView.HALF_H) * game.board.size - (s * 0.5 - Vector2(230, 70)) / k   # เผื่อที่ให้ปุ่มขวา ช่องริมแมปต้องเลื่อนพ้นได้
 	room = room.max(Vector2.ZERO)
 	focus = focus.clamp(middle - room, middle + room)
 	view.scale = Vector2(k, k)
@@ -270,7 +272,7 @@ func _zoom_at(factor: float, at: Vector2) -> void:
 	if guide.teaching():
 		return
 	var under := focus + (at - _screen_middle()) / _board_scale()
-	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	zoom = clampf(zoom * factor, 8.0 / game.board.size, MAX_ZOOM)
 	focus = under - (at - _screen_middle()) / _board_scale()
 	_place_board()
 
@@ -412,7 +414,7 @@ func _show_run() -> void:
 	asked = Guide.NOWHERE
 	shop.hide()
 	zoom = 1.0
-	focus = _center_of(Board.CAMP)
+	focus = _center_of(game.board.camp)
 	_place_board()
 	view.clear_effects()
 	view.land = str(game.stage) if game.stage > 1 else ""
@@ -552,7 +554,7 @@ func _meet(delay := 0.0) -> void:
 			focus = _center_of(nest)
 			_place_board()
 		if choice:
-			view.say(nest if nest.x >= 0 else Board.CAMP, Game.choice_text(choice) + (" คลังเต็ม!" if game.spilled else ""), GOOD)
+			view.say(nest if nest.x >= 0 else game.board.camp, Game.choice_text(choice) + (" คลังเต็ม!" if game.spilled else ""), GOOD)
 		_refresh())
 
 ## ของที่เข้าคลังจริง และบอกถ้าล้น
@@ -564,7 +566,7 @@ func _fight_boss(party: Vector2i) -> void:
 		return
 	if not game.slay(party):
 		menu.close()
-		view.say(Board.CAMP, game.message, BAD)
+		view.say(game.board.camp, game.message, BAD)
 		return
 	mode = Mode.EXPLORE
 	busy = true
@@ -643,7 +645,7 @@ func _update_hint() -> void:
 	view.hint = ""
 	view.plan.clear()
 	info.hide()
-	if game.board.cells.is_empty() or not game.board.inside(view.hover) or view.hover == Board.CAMP:
+	if game.board.cells.is_empty() or not game.board.inside(view.hover) or view.hover == game.board.camp:
 		return
 	var c := game.board.at(view.hover)
 	if _explains(view.hover) and not c.damaged and mode != Mode.LANTERN:
@@ -808,8 +810,8 @@ func _show_lesson() -> void:
 func _lesson_rect(what: String) -> Rect2:
 	match what:
 		"camp":
-			return _cell_rect(Board.CAMP - Vector2i(1, 1)).merge(_cell_rect(Board.CAMP + Vector2i(1, 1))).merge(
-				_cell_rect(Board.CAMP + Vector2i(1, -1))).merge(_cell_rect(Board.CAMP + Vector2i(-1, 1)))
+			return _cell_rect(game.board.camp - Vector2i(1, 1)).merge(_cell_rect(game.board.camp + Vector2i(1, 1))).merge(
+				_cell_rect(game.board.camp + Vector2i(1, -1))).merge(_cell_rect(game.board.camp + Vector2i(-1, 1)))
 		"power":
 			return day_label.get_parent().get_parent().get_global_rect()
 		"store":
@@ -932,8 +934,15 @@ func _refresh() -> void:
 	if dragon_button.visible:
 		UiKit.fill(dragon_button, [[Game.BOSSES[game.stage].picture, 36], ["swords", 26]])
 	_bolt(dragon_button)
+	trap_button.visible = not game.trail.is_empty() and not game.over() and not placing and not game.trail.any(
+		func(p: Vector2i): return game.board.at(p).building == CellData.Building.TRAP)
+	if trap_button.visible:
+		UiKit.fill(trap_button, [["trap", 36]] + Shop.price(shop.cost("trap")))
+		_bolt(trap_button)
+		trap_button.disabled = shop.cost("trap").y > game.stock.y or game.points == 0
+		UiKit.set_gold(trap_button, game.days_to_thief() <= 1)
 	view.trail = game.trail if not game.over() else []
-	view.trail_text = "คืนนี้โจรย่องมา!" if game.days_to_thief() == 0 else "โจรย่องมาอีก %d วัน" % game.days_to_thief()
+	view.trail_text = "คืนนี้โจรมาขโมยของ!" if game.days_to_thief() == 0 else "อีก %d วันโจรมาขโมยของ" % game.days_to_thief()
 	view.creep = game.creep.filter(func(p: Vector2i): return not game.blessed(p)) if not game.over() else []
 	view.creep_text = "คืนนี้หมอกกลืน!" if game.days_to_creep() == 0 else "หมอกกลืนอีก %d วัน" % game.days_to_creep()
 	view.fire = game.fire_at if not game.over() else Vector2i(-1, -1)
@@ -992,13 +1001,11 @@ func _refresh() -> void:
 	UiKit.set_gold(end_button, game.points == 0)
 	view.highlight.clear()
 	view.warn.clear()
-	for y in Board.SIZE:
-		for x in Board.SIZE:
-			var p := Vector2i(x, y)
-			if board.at(p).scouted and game.will_sally(p):
-				view.warn.append(p)
-			if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode]) and (mode != Mode.TRAP or p in game.trail or game.trail.is_empty())) or (mode == Mode.RAID and board.at(p).flagged and game.can_raid(p)):
-				view.highlight.append(p)
+	for p in board.land:
+		if board.at(p).scouted and game.will_sally(p):
+			view.warn.append(p)
+		if (BUILD_KIND.has(mode) and game.can_build(p, BUILD_KIND[mode]) and (mode != Mode.TRAP or p in game.trail or game.trail.is_empty())) or (mode == Mode.RAID and board.at(p).flagged and game.can_raid(p)):
+			view.highlight.append(p)
 	_update_hint()
 	_show_lesson()
 	_keep()

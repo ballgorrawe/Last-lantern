@@ -51,7 +51,7 @@ const NEW_THINGS := [[], [], [
 	[["dwarf", 44], ["swords", 28], ["skeleton_general", 52]], "ล้มแม่ทัพคือชนะ ใช้คนแคระ",
 ], [
 	[["footprint", 44], ">", ["thief", 46], ["bread", 28]], "ทุก %d คืน โจรย่องมาตาม\nรอยเท้า ขโมยของในคลัง" % Game.THIEF_EVERY,
-	[["trap", 46], ">", ["tied", 46]], "วางกับดักบนรอยเท้า จับได้\nยึดของ วันบุกน้อยลง 1 ตัว",
+	[["trap", 46], ">", ["tied", 46]], "วางกับดักบนรอยเท้า จับได้\nได้อาหารคืน วันบุกน้อยลง 1 ตัว",
 	[["soldier", 44], ["swords", 28], ["bandit", 44]], "โจรแพ้ทหาร คนแคระช้าไป",
 	[["lair", 48], ["swords", 28], ["bandit_chief", 52]], "ล้มหัวหน้าโจรคือชนะ",
 ], [
@@ -218,7 +218,12 @@ func _new_run(start: Callable) -> void:
 
 ## บทพูดก่อนเริ่มด่าน ทีละคน จบแล้วบอกของใหม่
 func intro() -> void:
-	_story("t%d" % game.stage, _briefing)
+	_story("t%d" % game.stage, _travel)
+
+## แผนที่การเดินทางไปด่านนี้
+func _travel() -> void:
+	_show_scene(Journey.new(game.stage, _stage_name(game.stage)), _briefing)
+	mist(Color.WHITE)
 
 ## เรื่องคั่นกลางบทสอน จบแล้วกลับไปเรียนต่อ
 func interlude(scene: String) -> void:

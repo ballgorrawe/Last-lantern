@@ -107,10 +107,9 @@ func _aim() -> void:
 
 func _cells(f: Callable) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for y in Board.SIZE:
-		for x in Board.SIZE:
-			if f.call(Vector2i(x, y)):
-				out.append(Vector2i(x, y))
+	for p in game.board.land:
+		if f.call(p):
+			out.append(p)
 	return out
 
 ## ช่องเลข 1 ที่เหลือหมอกข้าง ๆ ช่องเดียว รังจึงอยู่ตรงนั้นแน่
@@ -164,7 +163,7 @@ func speech(build_mode: int, flag_mode: bool, raid_mode: bool, lantern_mode: boo
 	if game.board.boss and game.days_to_fire() == 0:
 		return "คืนนี้มังกรพ่นไฟในเขตแดง! ที่ว่างจะมีหมอกกลับมา"
 	if game.trail and game.days_to_thief() <= 1 and not game.trail.any(func(p: Vector2i): return game.board.at(p).building == CellData.Building.TRAP):
-		return "โจรจะย่องมาตามรอยเท้า\nวางกับดักขวางทางไว้"
+		return "โจรจะย่องมาตามรอยเท้า\nกดปุ่มกับดักใต้ร้านค้า แล้ววางบนรอยเท้า"
 	if game.creep and game.days_to_creep() <= 1 and not game.creep.all(game.blessed):
 		return "หมอกคำสาปจะกลืนเขตเขียว\nสร้างหอจอมเวทใกล้ ๆ กันไว้"
 	if game.stage >= 2:

@@ -5,17 +5,22 @@ func _init() -> void:
 	var fails := 0
 	for s in 60:
 		var b := Board.new()
-		b.setup(s)
+		var map := Lands.shape(s % 6 + 1, s)
+		b.setup(s, {}, map)
+		# แผ่นดินต่อกันหมด เท่ากันทุกด่าน และค่ายไม่ตกขอบ
+		if b.land.size() != 144 or b.steps.size() != 144 or b.neighbors(b.camp).size() != 8:
+			print("bad land ", s % 6 + 1)
+			fails += 1
 		var nests := 0
 		for c in b.cells:
 			if c.nest:
 				nests += 1
 			if c.nest and c.opened:
 				fails += 1
-		if nests != Board.NEST_COUNT or not b.at(Board.CAMP).opened or b.lost:
+		if nests != Board.NEST_COUNT or not b.at(b.camp).opened or b.lost:
 			fails += 1
 		# เริ่มแค่แคมป์ 3x3 และคิดออกได้อย่างน้อย 1 ช่อง
-		if b.safe_left() != Board.SIZE * Board.SIZE - 9 - Board.NEST_COUNT or b.deduce().safe.is_empty():
+		if b.safe_left() != 144 - b.neighbors(b.camp).size() - 1 - Board.NEST_COUNT or b.deduce().safe.is_empty():
 			fails += 1
 		# คำใบ้ต้องไม่ผิด ทั้งตอนเริ่มและระหว่างเปิด
 		while true:
@@ -29,28 +34,26 @@ func _init() -> void:
 			if known.safe.is_empty():
 				break
 			b.open(known.safe[0])
-		for y in Board.SIZE:
-			for x in Board.SIZE:
-				var p := Vector2i(x, y)
-				if not b.at(p).nest:
-					b.open(p)
+		for p in b.land:
+			if not b.at(p).nest:
+				b.open(p)
 		if b.safe_left() != 0:
 			fails += 1
-		if b.kinds_near(Vector2i(5, 5)).size() != b.at(Vector2i(5, 5)).number:
+		if b.kinds_near(b.camp).size() != b.at(b.camp).number:
 			fails += 1
 		# ยึดรังทีละรัง ตัวเลขต้องตรงกับรังที่เหลือเสมอ
-		b.setup(s)
+		b.setup(s, {}, map)
 		for i in b.cells.size():
 			if b.cells[i].nest:
-				b.clear_nest(Vector2i(i % Board.SIZE, i / Board.SIZE))
+				b.clear_nest(Vector2i(i % b.size, i / b.size))
 				if s < 10 and not _numbers_match(b):
 					fails += 1
 		if not b.won or b.nests_left() != 0:
 			fails += 1
-		b.setup(s)
+		b.setup(s, {}, map)
 		for i in b.cells.size():
 			if b.cells[i].nest:
-				var nest := Vector2i(i % Board.SIZE, i / Board.SIZE)
+				var nest := Vector2i(i % b.size, i / b.size)
 				if not b.open(nest).is_empty() or b.cells[i].opened or not b.cells[i].scouted:
 					fails += 1
 				b.toggle_flag(nest)
@@ -58,8 +61,8 @@ func _init() -> void:
 					fails += 1
 				break
 	var v := BoardView.new()
-	for y in Board.SIZE:
-		for x in Board.SIZE:
+	for y in 16:
+		for x in 16:
 			var p := Vector2i(x, y)
 			if v.cell_at(v.top_of(p) + Vector2(0, BoardView.HALF_H)) != p:
 				fails += 1
@@ -96,10 +99,8 @@ func _init() -> void:
 	quit(1 if fails else 0)
 
 func _numbers_match(b: Board) -> bool:
-	for y in Board.SIZE:
-		for x in Board.SIZE:
-			var p := Vector2i(x, y)
-			var near := b.neighbors(p).filter(func(n: Vector2i): return b.at(n).nest).size()
-			if near != b.at(p).number or (b.at(p).opened and b.at(p).nest):
-				return false
+	for p in b.land:
+		var near := b.neighbors(p).filter(func(n: Vector2i): return b.at(n).nest).size()
+		if near != b.at(p).number or (b.at(p).opened and b.at(p).nest):
+			return false
 	return true

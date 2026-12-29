@@ -178,13 +178,12 @@ func _draw() -> void:
 		return
 	ice = board.frost()
 	# วาดจากหลังมาหน้า
-	for s in Board.SIZE * 2 - 1:
-		for x in Board.SIZE:
+	for s in board.size * 2 - 1:
+		for x in board.size:
 			var p := Vector2i(x, s - x)
 			if board.inside(p):
 				_draw_cell(p)
-	for p in Board.SIZE * Board.SIZE:
-		var q := Vector2i(p % Board.SIZE, p / Board.SIZE)
+	for q in board.land:
 		if board.at(q).building != CellData.Building.NONE and threats.has(board.at(q).front):
 			_outline(q, Color(1.0, 0.25, 0.15, 0.55 + 0.45 * sin(clock * 5.0)), 4.0)
 	for c in board.cells:
@@ -193,9 +192,8 @@ func _draw() -> void:
 	if holding == CellData.Building.MAGE and not plan.is_empty():
 		_range(plan[-1], Color("8fe8ff"))
 	# ป้ายต้องวาดหลังช่องทั้งหมด ไม่งั้นช่องข้าง ๆ ทับ
-	for y in Board.SIZE:
-		for x in Board.SIZE:
-			_draw_mark(Vector2i(x, y))
+	for p in board.land:
+		_draw_mark(p)
 	if board.inside(fire):
 		_draw_fire()
 	if board.inside(target):
@@ -225,7 +223,7 @@ func _draw() -> void:
 
 func _draw_march(p: Vector2i) -> void:
 	var to := top_of(p)
-	var from := top_of(Board.CAMP)
+	var from := top_of(board.camp)
 	var left: float = clash[p]
 	var foe := DWELLERS[clash_kind] as String
 	if left > CLASH:   # กำลังเดิน
@@ -305,7 +303,7 @@ func _campfire(top: Vector2) -> void:
 ## รอยเท้าสี่ก้าวพิมพ์ลงพื้นช่องนี้ เอียงตามมุมของแมป หันไปทางช่องถัดไป
 func _draw_steps(p: Vector2i) -> void:
 	var i := trail.find(p)
-	var to: Vector2i = trail[i + 1] if i + 1 < trail.size() else Board.CAMP
+	var to: Vector2i = trail[i + 1] if i + 1 < trail.size() else board.camp
 	var ahead := Vector2(to - p).normalized()
 	var ground := func(v: Vector2) -> Vector2: return Vector2((v.x - v.y) * HALF_W, (v.x + v.y) * HALF_H)
 	var side := Vector2(-ahead.y, ahead.x)
@@ -451,7 +449,7 @@ func _draw_cell(p: Vector2i) -> void:
 		else:
 			var v := (p.y * 7 + p.x * 3) % 11
 			var ground := "flower" if v == 2 or v == 7 else "grass"
-			if p == Board.CAMP:
+			if p == board.camp:
 				ground = "path"
 			elif c.terrain == CellData.Terrain.HILL and c.building == CellData.Building.NONE:
 				ground = "hill"
@@ -473,7 +471,7 @@ func _draw_cell(p: Vector2i) -> void:
 				_draw_steps(p)
 			if c.building == CellData.Building.BONFIRE:
 				_campfire(top + Vector2(20, -6))
-			if p == Board.CAMP:
+			if p == board.camp:
 				_campfire(top)
 				_sprite("tent", top, 68, 4)
 				_alive("guard", top + Vector2(28, 0), 42, 3, 0.0)

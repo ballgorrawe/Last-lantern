@@ -2,21 +2,28 @@ class_name Board
 extends RefCounted
 ## กติกากระดาน (ไม่มีภาพในไฟล์นี้)
 
-const SIZE := 12
 const NEST_COUNT := 24
-const CAMP := Vector2i(5, 5)   # x = หลัก, y = แถว
 const CAMP_WARMS := 3          # ค่ายอุ่นรอบตัวกี่ช่อง
 const FIRE_WARMS := 2          # กองไฟอุ่นรอบตัวกี่ช่อง
 
+var size := 12               # ด้านของตาราง
+var camp := Vector2i(5, 5)   # x = หลัก, y = แถว
+var map: Array = []          # แถวตัวอักษรจาก Lands ว่าง = สี่เหลี่ยมเต็ม
+var land: Array[Vector2i] = []   # ช่องที่เป็นพื้นดิน เรียงทีละแถว
+var steps := {}              # ช่อง -> เดินจากค่ายกี่ก้าว (ไม่นับหมอกและฐาน)
+var reach := 0               # ก้าวที่ไกลที่สุดของแผ่นดิน
 var seed_value := 0
 var cells: Array[CellData] = []
+var _solid := {}             # ช่องที่เป็นพื้นดิน ไว้ถามเร็ว ๆ
 var lost := false
 var won := false
 var boss := false      # ด่านมังกร ปราบรังครบยังไม่ชนะ
 var cold := false      # แดนน้ำแข็ง ตัวเลขไกลไฟจับเป็นน้ำแข็ง อ่านไม่ได้
 
-func setup(new_seed: int, kinds := {}) -> void:
+func setup(new_seed: int, kinds := {}, new_map := []) -> void:
 	seed_value = new_seed
+	map = new_map
+	_survey()
 	lost = false
 	won = false
 	var rng := RandomNumberGenerator.new()
@@ -24,10 +31,10 @@ func setup(new_seed: int, kinds := {}) -> void:
 	# สุ่มใหม่จนได้กระดานที่เริ่มแค่แคมป์ 3x3 และมีช่องให้คิดออกโดยไม่ต้องเดา
 	while true:
 		var nests := _pick_nests(rng)
-		if not neighbors(CAMP).all(func(p: Vector2i): return neighbors(p).any(func(n: Vector2i): return nests.has(n))):
+		if not neighbors(camp).filter(_borders_fog).all(func(p: Vector2i): return neighbors(p).any(func(n: Vector2i): return nests.has(n))):
 			continue
 		_place_nests(nests)
-		open(CAMP)
+		open(camp)
 		if not deduce().safe.is_empty():
 			break
 	_place_terrain(rng)
@@ -38,17 +45,45 @@ func setup(new_seed: int, kinds := {}) -> void:
 		_place_kinds(kinds)
 		# มีภูเขาข้างกองไฟเสมอ จะได้สร้างเหมืองได้ทุกกระดาน (ด่านที่มีแค่บอสไม่มีเหมือง)
 		if kinds.keys() != [CellData.Nest.BOSS]:
-			at(neighbors(CAMP).filter(func(p: Vector2i): return at(p).terrain == CellData.Terrain.GRASS)[0]).terrain = CellData.Terrain.HILL
+			at(neighbors(camp).filter(func(p: Vector2i): return at(p).terrain == CellData.Terrain.GRASS)[0]).terrain = CellData.Terrain.HILL
 		if lair() != Vector2i(-1, -1):
 			reveal_nest(lair())
+
+## หาพื้นดินกับระยะเดินจากค่าย
+func _survey() -> void:
+	size = 12 if map.is_empty() else map.size()
+	camp = Vector2i(5, 5)
+	land.clear()
+	for y in size:
+		for x in size:
+			if map.is_empty() or map[y][x] != ".":
+				land.append(Vector2i(x, y))
+			if map and map[y][x] == "C":
+				camp = Vector2i(x, y)
+	_solid = {}
+	for p in land:
+		_solid[p] = true
+	steps = {camp: 0}
+	var next: Array[Vector2i] = [camp]
+	while not next.is_empty():
+		var p: Vector2i = next.pop_front()
+		reach = steps[p]
+		for n in neighbors(p):
+			if not steps.has(n):
+				steps[n] = steps[p] + 1
+				next.append(n)
+
+## ช่องข้างค่ายที่ติดหมอก (ค่ายริมแผ่นดินมีด้านที่ติดเหว)
+func _borders_fog(p: Vector2i) -> bool:
+	return neighbors(p).any(func(n: Vector2i): return steps[n] > 1)
 
 ## รังพิเศษอยู่ไกลแคมป์ที่สุด ผู้เล่นจึงมีเวลาเตรียมตัวก่อนเจอ (kinds: ชนิดรัง -> จำนวน เรียงจากไกลสุด)
 func _place_kinds(kinds: Dictionary) -> void:
 	var far: Array[Vector2i] = []
-	for i in cells.size():
-		if cells[i].nest:
-			far.append(Vector2i(i % SIZE, i / SIZE))
-	far.sort_custom(func(a: Vector2i, b: Vector2i): return (a - CAMP).length_squared() > (b - CAMP).length_squared())
+	for p in land:
+		if at(p).nest:
+			far.append(p)
+	far.sort_custom(func(a: Vector2i, b: Vector2i): return steps[a] > steps[b] or steps[a] == steps[b] and (a - camp).length_squared() > (b - camp).length_squared())
 	for kind in kinds:
 		for i in kinds[kind]:
 			var spot := 0
@@ -61,19 +96,19 @@ func _place_kinds(kinds: Dictionary) -> void:
 func lair() -> Vector2i:
 	for i in cells.size():
 		if cells[i].nest and cells[i].kind == CellData.Nest.BOSS:
-			return Vector2i(i % SIZE, i / SIZE)
+			return Vector2i(i % size, i / size)
 	return Vector2i(-1, -1)
 
 func _fires() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for i in cells.size():
 		if cells[i].building == CellData.Building.BONFIRE:
-			out.append(Vector2i(i % SIZE, i / SIZE))
+			out.append(Vector2i(i % size, i / size))
 	return out
 
 ## ช่องนี้อุ่นพอให้อ่านตัวเลขและสร้างตึกได้ไหม
 func warm(p: Vector2i, fires := _fires()) -> bool:
-	return not cold or maxi(absi(p.x - CAMP.x), absi(p.y - CAMP.y)) <= CAMP_WARMS or fires.any(
+	return not cold or maxi(absi(p.x - camp.x), absi(p.y - camp.y)) <= CAMP_WARMS or fires.any(
 		func(f: Vector2i): return maxi(absi(p.x - f.x), absi(p.y - f.y)) <= FIRE_WARMS)
 
 ## ช่องที่เปิดแล้วแต่ยังเป็นน้ำแข็ง
@@ -82,9 +117,8 @@ func frost() -> Dictionary:
 	if not cold:
 		return out
 	var fires := _fires()
-	for i in cells.size():
-		var p := Vector2i(i % SIZE, i / SIZE)
-		if cells[i].opened and not warm(p, fires):
+	for p in land:
+		if at(p).opened and not warm(p, fires):
 			out[p] = true
 	return out
 
@@ -103,21 +137,21 @@ func seals() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for i in cells.size():
 		if cells[i].nest and cells[i].kind == CellData.Nest.SEAL:
-			out.append(Vector2i(i % SIZE, i / SIZE))
+			out.append(Vector2i(i % size, i / size))
 	return out
 
 func _pick_nests(rng: RandomNumberGenerator) -> Dictionary:
 	var nests := {}
 	while nests.size() < NEST_COUNT:
-		var p := Vector2i(rng.randi_range(0, SIZE - 1), rng.randi_range(0, SIZE - 1))
+		var p := Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
 		# รอบกองไฟ 3x3 ปลอดภัยเสมอ
-		if absi(p.x - CAMP.x) > 1 or absi(p.y - CAMP.y) > 1:
+		if inside(p) and steps[p] > 1:
 			nests[p] = true
 	return nests
 
 func _place_nests(nests: Dictionary) -> void:
 	cells.clear()
-	for i in SIZE * SIZE:
+	for i in size * size:
 		cells.append(CellData.new())
 	for p in nests:
 		at(p).nest = true
@@ -126,23 +160,22 @@ func _place_nests(nests: Dictionary) -> void:
 
 ## สุ่มภูมิประเทศโดยไม่ดูตำแหน่งรัง เงาในหมอกจึงไม่ใบ้ว่ามีรัง
 func _place_terrain(rng: RandomNumberGenerator) -> void:
-	for y in SIZE:
-		for x in SIZE:
-			if absi(x - CAMP.x) > 1 or absi(y - CAMP.y) > 1:
-				var roll := rng.randf()
-				if roll < 0.25:
-					at(Vector2i(x, y)).terrain = CellData.Terrain.FOREST
-				elif roll < 0.37:
-					at(Vector2i(x, y)).terrain = CellData.Terrain.HILL
+	for p in land:
+		if steps[p] > 1:
+			var roll := rng.randf()
+			if roll < 0.25:
+				at(p).terrain = CellData.Terrain.FOREST
+			elif roll < 0.37:
+				at(p).terrain = CellData.Terrain.HILL
 	# มีป่าข้างกองไฟ 1 ช่องเสมอ จะได้สร้างโรงเลื่อยได้ทุกกระดาน
-	var ring := neighbors(CAMP)
+	var ring := neighbors(camp)
 	at(ring[rng.randi_range(0, ring.size() - 1)]).terrain = CellData.Terrain.FOREST
 
 func at(p: Vector2i) -> CellData:
-	return cells[p.y * SIZE + p.x]
+	return cells[p.y * size + p.x]
 
 func inside(p: Vector2i) -> bool:
-	return p.x >= 0 and p.y >= 0 and p.x < SIZE and p.y < SIZE
+	return _solid.has(p)
 
 func neighbors(p: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
@@ -221,13 +254,12 @@ func deduce() -> Dictionary:
 	var known := {}   # ช่อง -> true ถ้ามีรัง
 	var numbers: Array[Vector2i] = []
 	var ice := frost()
-	for i in cells.size():
-		var p := Vector2i(i % SIZE, i / SIZE)
-		if cells[i].opened:
+	for p in land:
+		if at(p).opened:
 			if not ice.has(p) and neighbors(p).any(func(n: Vector2i): return not at(n).opened):
 				numbers.append(p)
-		elif cells[i].scouted:
-			known[p] = cells[i].nest
+		elif at(p).scouted:
+			known[p] = at(p).nest
 	var before := -1
 	while before != known.size():
 		before = known.size()
@@ -279,8 +311,8 @@ func _bits(mask: int) -> int:
 
 func safe_left() -> int:
 	var n := 0
-	for c in cells:
-		if not c.nest and not c.opened:
+	for p in land:
+		if not at(p).nest and not at(p).opened:
 			n += 1
 	return n
 

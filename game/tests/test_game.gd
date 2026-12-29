@@ -24,10 +24,9 @@ func check(ok: bool, what: String) -> void:
 
 func cells_where(g: Game, f: Callable) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for y in Board.SIZE:
-		for x in Board.SIZE:
-			if f.call(g, Vector2i(x, y)):
-				out.append(Vector2i(x, y))
+	for p in g.board.land:
+		if f.call(g, p):
+			out.append(p)
 	return out
 
 func plots(g: Game, kind: int) -> Array[Vector2i]:
@@ -42,12 +41,12 @@ func closed_safe(g: Game) -> Array[Vector2i]:
 
 ## ทำทางจากแคมป์ไปถึงข้างช่องนี้
 func walk(g: Game, p: Vector2i) -> void:
-	var from := {Board.CAMP: Board.CAMP}
-	var next: Array[Vector2i] = [Board.CAMP]
+	var from := {g.board.camp: g.board.camp}
+	var next: Array[Vector2i] = [g.board.camp]
 	while not next.is_empty():
 		var at: Vector2i = next.pop_front()
 		if at in g.board.neighbors(p):
-			while at != Board.CAMP:
+			while at != g.board.camp:
 				g.board.at(at).opened = true
 				at = from[at]
 			return
@@ -69,6 +68,7 @@ func _init() -> void:
 		_events()
 		_cards()
 		_big_cards()
+		_old_save()
 		_journal()
 	elif stage == 2:
 		_barracks()
@@ -164,7 +164,7 @@ func _soldiers() -> void:
 	var nest := nests(g)[0]
 	walk(g, nest)
 	check(g.can_raid(nest) and not g.board.at(nest).flagged, "a flag is not needed to raid")
-	check(not g.can_raid(Board.CAMP), "open land cannot be raided")
+	check(not g.can_raid(g.board.camp), "open land cannot be raided")
 	g.stock.x = 11
 	g.explore(nest)
 	check(g.soldiers == 2 and g.hurt and g.points == 2 and not g.over(), "hitting a nest costs one soldier")
@@ -240,7 +240,7 @@ func _boss() -> void:
 	for s in 20:
 		g.start(s)
 		var lair := g.board.lair()
-		check(g.board.at(lair).flagged and maxi(absi(lair.x - Board.CAMP.x), absi(lair.y - Board.CAMP.y)) >= 4, "the lair is known and far")
+		check(g.board.at(lair).flagged and maxi(absi(lair.x - g.board.camp.x), absi(lair.y - g.board.camp.y)) >= 4, "the lair is known and far")
 		check(not g.can_slay() and not g.slay(), "the boss is out of reach at first")
 	var power: int = Game.BOSSES[1].power / 10
 	check(g.foe() == power * 10 and g.cleared() == 0, "full strength at first")
@@ -308,15 +308,18 @@ func _light_fire(g: Game) -> bool:
 func _ice() -> void:
 	var g := Game.new()
 	g.start(3, 6)
-	var far := Vector2i(10, 10)
-	var spot := Vector2i(9, 9)
+	# ช่องนอกเขตอุ่นของค่ายพอดี กับช่องถัดออกไปอีก
+	var away := func(p: Vector2i): return maxi(absi(p.x - g.board.camp.x), absi(p.y - g.board.camp.y))
+	var spot: Vector2i = g.board.land.filter(func(p: Vector2i): return away.call(p) == 4 and g.board.neighbors(p).any(func(n: Vector2i): return away.call(n) == 5) and g.board.neighbors(p).any(func(n: Vector2i): return away.call(n) == 3))[0]
+	var far: Vector2i = g.board.neighbors(spot).filter(func(n: Vector2i): return away.call(n) == 5)[0]
+	var near: Vector2i = g.board.neighbors(spot).filter(func(n: Vector2i): return away.call(n) == 3)[0]
 	for p in [far, spot]:
 		if g.board.at(p).nest:
 			g.board.clear_nest(p)
 		g.board.at(p).opened = true
 		g.board.at(p).terrain = CellData.Terrain.GRASS
 	g.board.at(far).number = 1
-	check(g.board.warm(Vector2i(8, 8)) and not g.board.warm(spot), "the camp warms three cells around")
+	check(g.board.warm(near) and not g.board.warm(spot), "the camp warms three cells around")
 	check(g.board.frost().has(far) and not g.can_build(spot, FARM) and g.can_build(spot, BONFIRE), "only a bonfire fits on ice")
 	g.stock = Vector3i(9, 9, 9)
 	g.points = 0
@@ -326,7 +329,7 @@ func _ice() -> void:
 	g.report = {"broken": []}
 	g._damage(spot)
 	check(not g.board.warm(far) and g.board.at(spot).building == CellData.Building.NONE and g.report.broken == [BONFIRE], "a dead fire lets the ice back")
-	for p in g.board.neighbors(Board.CAMP).slice(0, 3):
+	for p in g.board.neighbors(g.board.camp).slice(0, 3):
 		g.board.at(p).building = BONFIRE
 		g.board.at(p).cell = p
 		g.board.at(p).front = p
@@ -383,7 +386,7 @@ func _pressure() -> void:
 		for d in [1, 6, 11, 16]:
 			g.day = d
 			waves.append(g.raid_force())
-		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [2, 4, 6, 8], [2, 4, 6, 8], [3, 6, 9, 12], [3, 5, 7, 9]][n], "raids grow with the days in stage %d" % n)
+		check(waves == [[], [2, 3, 4, 5], [2, 4, 6, 8], [2, 3, 4, 5], [2, 3, 4, 5], [2, 4, 6, 8], [2, 4, 6, 8]][n], "raids grow with the days in stage %d" % n)
 	for s in 20:
 		g.start(s)
 		for p in plots(g, FARM).slice(0, 5):
@@ -624,6 +627,25 @@ func _lesson() -> void:
 			return
 		guide.next()
 	check(g.raid_loss() < g.army() and g.days_to_raid() > 0, "lesson ends with an army that survives the raid")
+
+## เซฟเก่าเป็นสี่เหลี่ยมเต็มทุกด่าน ต้องเล่นต่อได้ และแผ่นดินใหม่ต้องกลับมารูปเดิม
+func _old_save() -> void:
+	var g := Game.new()
+	for map in [[], Lands.shape(4, 9)]:
+		g.start(9, 4)
+		g.board.setup(9, Game.STAGES[4].nests, map)
+		g.keep()
+		if map.is_empty():   # เซฟเก่าไม่มีรูปแผ่นดิน
+			var f := FileAccess.open(Game.SAVE, FileAccess.READ)
+			var data: Dictionary = f.get_var()
+			f.close()
+			data.board.resize(2)
+			f = FileAccess.open(Game.SAVE, FileAccess.WRITE)
+			f.store_var(data)
+			f.close()
+		var h := Game.new()
+		check(h.recall() and h.board.map == map and h.board.camp == g.board.camp and h.board.lair() == g.board.lair(), "a save keeps its land")
+	g.forget()
 
 ## ผู้เล่นจำลอง ใช้เฉพาะข้อมูลที่คนเห็น careful = จ้างทหาร ใช้ตะเกียง และไม่พลาด
 func _simulate(careful: bool) -> Dictionary:
@@ -880,7 +902,7 @@ func _barracks() -> void:
 	check(g.build(spot, BARRACKS), "barracks built")
 	var used := cells_where(g, func(h: Game, p: Vector2i): return h.board.at(p).building == BARRACKS)
 	check(free == 0 and used.size() == 4 and used.has(spot) and g.count(BARRACKS) == 1, "barracks take four cells and count once")
-	check(used.all(func(p: Vector2i): return not g.can_build(p, FARM) and p != Board.CAMP), "covered cells are taken")
+	check(used.all(func(p: Vector2i): return not g.can_build(p, FARM) and p != g.board.camp), "covered cells are taken")
 	check(g.points == 2 and g.beds() == Game.CAMP_BEDS + Game.BARRACKS_BEDS, "barracks add beds")
 	check(g.train_dwarf() and g.dwarves == 1, "barracks train dwarves")
 	g.board.at(used[0]).damaged = false
@@ -951,7 +973,7 @@ func _thieves() -> void:
 	var g := Game.new()
 	for s in 30:
 		g.start(s, 3)
-		check(not g.trail.is_empty() and g.board.neighbors(Board.CAMP).has(g.trail[-1]) and g.board.neighbors(g.trail[0]).any(func(n: Vector2i): return not g.board.at(n).opened), "the trail runs from the fog to the camp")
+		check(not g.trail.is_empty() and g.board.neighbors(g.board.camp).has(g.trail[-1]) and g.board.neighbors(g.trail[0]).any(func(n: Vector2i): return not g.board.at(n).opened), "the trail runs from the fog to the camp")
 		check(range(g.trail.size() - 1).all(func(i: int): return g.board.neighbors(g.trail[i]).has(g.trail[i + 1])) and g.trail.any(func(p: Vector2i): return g.can_build(p, TRAP)), "the trail is walkable and can be trapped")
 	g.day = Game.THIEF_EVERY
 	g.stock = Vector3i(9, 8, 2)
@@ -1004,14 +1026,24 @@ func _creeping() -> void:
 
 func _cursed() -> void:
 	var g := Game.new()
-	g.start(2, 4)
-	var p: Vector2i = of_kind(g, CellData.Nest.CURSED)[0]
-	walk(g, p)
+	var p := Game.NOWHERE
+	for s in 40:   # หากระดานที่มีฐานต้องสาปซึ่งเดินถึงโดยไม่มีฐานอื่นขวางทาง
+		g.start(s, 4)
+		for q in of_kind(g, CellData.Nest.CURSED):
+			if p == Game.NOWHERE:
+				walk(g, q)
+				if g.reached(q):
+					p = q
+		if p != Game.NOWHERE:
+			break
 	g.board.reveal_nest(p)
+	for q in g.board.neighbors(p):   # มีที่ว่างข้างฐานให้สร้างหอ
+		if g.board.at(q).opened:
+			g.board.at(q).terrain = CellData.Terrain.GRASS
 	g.stock = Vector3i(30, 30, 30)
 	g.soldiers = 6
 	check(g.might(Vector2i(6, 0), CellData.Nest.CURSED) == 30, "cursed knights halve an army without a mage tower")
-	var far := Vector2i(Board.SIZE - 1 if p.x < 6 else 0, Board.SIZE - 1 if p.y < 6 else 0)
+	var far := p + Vector2i(9, 9)
 	check(not g.blessed(p), "no tower, no blessing")
 	check(_bless(g, p) and g.lanterns == 4 and g.might(Vector2i(6, 0), CellData.Nest.CURSED, p) == 60, "a mage tower gives a lantern and lifts the curse nearby")
 	check(not g.blessed(far) and g.might(Vector2i(6, 0), CellData.Nest.CURSED, far) == 30, "but not far away")
@@ -1028,14 +1060,14 @@ func _dragon() -> void:
 	check(not g.can_slay() and not g.slay(), "seals protect the dragon")
 	for p in closed_safe(g):
 		g.board.open(p)
-	g.fire_at = Vector2i(9, 9)
+	g.fire_at = g.board.land.filter(func(p: Vector2i): return g.board.steps[p] == 5)[0]
 	g.day = Game.FIRE_EVERY
 	var burned := g.board.neighbors(g.fire_at).filter(func(p: Vector2i): return g.board.at(p).opened)
 	g.end_day()
 	check(not burned.is_empty() and burned.all(func(p: Vector2i): return not g.board.at(p).opened and g.board.at(p).scouted), "fire brings the fog back but the land is known safe")
 	for i in 200:
 		var f := g._next_fire()
-		check(maxi(absi(f.x - Board.CAMP.x), absi(f.y - Board.CAMP.y)) > 2, "fire never reaches the camp")
+		check(maxi(absi(f.x - g.board.camp.x), absi(f.y - g.board.camp.y)) > 2, "fire never reaches the camp")
 	for p in nests(g):
 		g.board.clear_nest(p)
 	check(not g.over() and g.can_slay(), "clearing nests does not end the boss stage")

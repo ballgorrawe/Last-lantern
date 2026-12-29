@@ -88,7 +88,7 @@ func problem(id: String) -> String:
 		if game.points == 0 and not game.build_free(GOODS[id].kind):
 			return "แรงหมดแล้ว"
 		var kind: int = GOODS[id].kind
-		if not range(game.board.cells.size()).any(func(i: int): return game.can_build(Vector2i(i % Board.SIZE, i / Board.SIZE), kind)):
+		if not game.board.land.any(func(p: Vector2i): return game.can_build(p, kind)):
 			return GOODS[id].no_room
 	elif id == DWARF and game.working(CellData.Building.BARRACKS) == 0:
 		return "ต้องมีค่ายทหาร"

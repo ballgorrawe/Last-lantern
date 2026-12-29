@@ -18,7 +18,7 @@ const BUILD_COST := {
 	CellData.Building.MAGE: Vector3i(0, 4, 3),
 	CellData.Building.STOREHOUSE: Vector3i(0, 4, 0),
 	CellData.Building.BONFIRE: Vector3i(0, 2, 0),   # ไม่ใช้เทียน
-	CellData.Building.TRAP: Vector3i(0, 1, 0),
+	CellData.Building.TRAP: Vector3i(0, 2, 0),
 }
 const FARM_TOP := 5                   # ฟาร์มแพงขึ้นหลังละ 1 ไม้ แต่ไม่เกินเท่านี้
 const BUILD_ON := {
@@ -53,13 +53,13 @@ const STAGES := [
 	{},
 	{"name": "แสงสุดท้ายในหมอก", "stock": Vector3i(6, 2, 0), "raid": Vector2i(2, 1), "nests": {CellData.Nest.BOSS: 1}},
 	{"name": "ค่ายทหาร", "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2), "nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 8}},
-	{"name": "ดงโจร", "thieves": true, "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2),
+	{"name": "ดงโจร", "thieves": true, "stock": Vector3i(6, 4, 0), "raid": Vector2i(2, 1),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.SKELETON: 6, CellData.Nest.BANDIT: 8}},
-	{"name": "อัศวินต้องสาป", "creep": true, "stock": Vector3i(8, 6, 0), "raid": Vector2i(2, 2),
+	{"name": "อัศวินต้องสาป", "creep": true, "stock": Vector3i(10, 8, 0), "raid": Vector2i(2, 1),
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.CURSED: 6, CellData.Nest.SKELETON: 5, CellData.Nest.BANDIT: 5}},
-	{"name": "รังมังกร", "stock": Vector3i(12, 10, 2), "raid": Vector2i(3, 3),
+	{"name": "รังมังกร", "stock": Vector3i(8, 8, 0), "raid": Vector2i(2, 2),
 		"nests": {CellData.Nest.SEAL: 3, CellData.Nest.CURSED: 4, CellData.Nest.SKELETON: 4, CellData.Nest.BANDIT: 4}},
-	{"name": "ประตูน้ำแข็ง", "stock": Vector3i(12, 12, 2), "raid": Vector2i(3, 2), "cold": true,
+	{"name": "ประตูน้ำแข็ง", "stock": Vector3i(12, 12, 2), "raid": Vector2i(2, 2), "cold": true,
 		"nests": {CellData.Nest.BOSS: 1, CellData.Nest.WITCH: 6, CellData.Nest.TROLL: 7, CellData.Nest.WOLF: 10}},
 ]
 const DRAGON_STAGE := 5
@@ -73,7 +73,7 @@ const BOSSES := {
 	3: {"name": "หัวหน้าโจร", "picture": "bandit_chief", "power": 300, "kind": CellData.Nest.BANDIT},
 	4: {"name": "อัศวินดำ", "picture": "black_knight", "power": 300, "kind": CellData.Nest.CURSED},
 	5: {"name": "มังกร", "picture": "dragon", "power": 250, "kind": CellData.Nest.GOBLIN},
-	6: {"name": "ราชาน้ำแข็ง", "picture": "frost_king", "power": 340, "kind": CellData.Nest.TROLL},
+	6: {"name": "ราชาน้ำแข็ง", "picture": "frost_king", "power": 325, "kind": CellData.Nest.TROLL},
 }
 const MIGHT := 10                     # พลังของคนหนึ่งคนตามปกติ ของหอหนึ่งหลัง และที่บอสเสียต่อรังที่ปราบ
 # แพ้ทาง: พลังของทหาร, คนแคระ ต่อคน เมื่อเจอศัตรูชนิดนี้ (ไม่อยู่ในตาราง = ก็อบลิน)
@@ -101,7 +101,7 @@ const FIRE_EVERY := 2                 # มังกรพ่นไฟทุก�
 const SEALS := 3
 const THIEF_EVERY := 3                # ด่าน 3 โจรย่องมาขโมยของทุกกี่คืน
 const THIEF_SHARE := 4                # ขโมยหนึ่งในกี่ส่วนของที่มี
-const CAUGHT := Vector3i(4, 2, 1)     # ของที่ยึดได้เมื่อโจรติดกับดัก
+const CAUGHT := Vector3i(2, 0, 0)     # ของที่ยึดได้เมื่อโจรติดกับดัก
 const CREEP_EVERY := 3                # ด่าน 4 หมอกคำสาปไหลกลับทุกกี่คืน
 const CREEP_LEAST := 2                # หมอกกลืนกี่ช่อง บวก 1 ต่อฐานต้องสาปที่เหลือ
 const MAGE_RANGE := 3                 # หอจอมเวทล้างคำสาปและกันหมอกได้ไกลกี่ช่อง
@@ -200,7 +200,7 @@ func start(new_seed: int, new_stage := 1) -> void:
 	repelled = false
 	stolen = Vector3i.ZERO
 	board.cold = STAGES[stage].get("cold", false)
-	board.setup(new_seed, STAGES[stage].nests)
+	board.setup(new_seed, STAGES[stage].nests, Lands.shape(stage, new_seed))
 	board.boss = stage == DRAGON_STAGE
 	luck.seed = new_seed   # กระดานเดิมเจอเหตุการณ์ลำดับเดิม
 	duel = {}
@@ -260,7 +260,7 @@ func _knew(p: Vector2i) -> String:
 const SAVE := "user://run.save"
 const SAVE_VERSION := 2   # เพิ่มเมื่อเปลี่ยนกติกาจนเซฟเก่าใช้ไม่ได้
 const KEPT := ["stage", "dwarves", "dragon", "fire_at", "stock", "day", "points", "soldiers", "lanterns", "event_chance", "raids_today", "diary", "seconds", "cards", "offer", "trail", "creep", "jailed"]
-const KEPT_BOARD := ["seed_value", "boss"]
+const KEPT_BOARD := ["seed_value", "boss", "map"]
 const KEPT_CELL := ["terrain", "building", "cell", "front", "kind", "looted", "nest", "opened", "flagged",
 	"scouted", "monsters", "damaged", "number", "rich"]
 
@@ -279,9 +279,13 @@ func recall() -> bool:
 	if f == null or f.get_length() == 0:
 		return false
 	var data: Variant = f.get_var()
-	if not data is Dictionary or not data.get("version") in [1, SAVE_VERSION] or data.cells.size() != Board.SIZE * Board.SIZE:
+	if not data is Dictionary or not data.get("version") in [1, SAVE_VERSION]:
+		return false
+	var map: Array = data.board[2] if data.board.size() > 2 else []   # เซฟเก่าเป็นสี่เหลี่ยมเต็มทุกด่าน
+	if data.cells.size() != (144 if map.is_empty() else map.size() * map.size()):
 		return false
 	start(data.board[0], data.game[0])
+	board.setup(data.board[0], STAGES[stage].nests, map)
 	_unpack(self, KEPT, data.game)
 	_unpack(board, KEPT_BOARD, data.board)
 	cards = cards.filter(func(id: String): return CARDS.has(id))   # เซฟเก่าอาจมีการ์ดที่เลิกใช้แล้ว
@@ -569,10 +573,9 @@ func choose(choice: Dictionary) -> Vector2i:
 ## เผยรังที่ใกล้แคมป์ที่สุดซึ่งผู้เล่นยังไม่รู้
 func _tell_nest() -> Vector2i:
 	var best := Vector2i(-1, -1)
-	for i in board.cells.size():
-		var p := Vector2i(i % Board.SIZE, i / Board.SIZE)
-		if board.cells[i].nest and not board.cells[i].scouted and (best.x < 0
-				or Vector2(p - Board.CAMP).length() < Vector2(best - Board.CAMP).length()):
+	for p in board.land:
+		if board.at(p).nest and not board.at(p).scouted and (best.x < 0
+				or Vector2(p - board.camp).length() < Vector2(best - board.camp).length()):
 			best = p
 	if best.x >= 0:
 		board.reveal_nest(best)
@@ -605,10 +608,9 @@ func might(party: Vector2i, kind: int, at := NOWHERE) -> int:
 	var each := worth(kind, at)
 	return party.x * each.x + party.y * each.y
 
-## พลังของรังที่ช่องนี้ ดูจากระยะอย่างเดียว ธงผิดช่องจึงไม่บอกใบ้
+## พลังของรังที่ช่องนี้ ดูจากระยะเดินเทียบกับทางที่ไกลสุดอย่างเดียว ธงผิดช่องจึงไม่บอกใบ้
 func camp_force(p: Vector2i) -> int:
-	var far := maxi(absi(p.x - Board.CAMP.x), absi(p.y - Board.CAMP.y))
-	return clampi(far * MIGHT, CAMP_FORCE.x, CAMP_FORCE.y)
+	return clampi(roundi(board.steps[p] * 6.0 / board.reach) * MIGHT, CAMP_FORCE.x, CAMP_FORCE.y)
 
 ## ชนิดศัตรูที่เป็นไปได้ในช่องนี้ เท่าที่ตัวเลขรอบ ๆ บอก (ผนึกนับเป็นก็อบลิน) ว่าง = ไม่มีเบาะแส
 func suspects(p: Vector2i) -> Array:
@@ -618,7 +620,7 @@ func suspects(p: Vector2i) -> Array:
 	var out := []
 	var first := true
 	for n in board.neighbors(p):
-		if not board.at(n).opened or n == Board.CAMP or board.at(n).number == 0 or not board.warm(n):
+		if not board.at(n).opened or n == board.camp or board.at(n).number == 0 or not board.warm(n):
 			continue
 		var kinds := board.kinds_near(n).map(plain)
 		if first:
@@ -667,8 +669,8 @@ func _fits(party: Vector2i) -> bool:
 
 ## เดินจากแคมป์ผ่านช่องที่เปิดแล้วไปถึงข้างช่องนี้ได้ไหม
 func reached(p: Vector2i) -> bool:
-	var seen := {Board.CAMP: true}
-	var next: Array[Vector2i] = [Board.CAMP]
+	var seen := {board.camp: true}
+	var next: Array[Vector2i] = [board.camp]
 	while not next.is_empty():
 		for n in board.neighbors(next.pop_back()):
 			if n == p:
@@ -812,7 +814,7 @@ func footprint(p: Vector2i, kind: int) -> Array[Vector2i]:
 	return []
 
 func _is_plot(p: Vector2i, kind: int) -> bool:
-	if not board.inside(p) or p == Board.CAMP:
+	if not board.inside(p) or p == board.camp:
 		return false
 	var c := board.at(p)
 	var ground: bool = c.terrain == BUILD_ON[kind] if BUILD_ON.has(kind) else c.terrain != CellData.Terrain.HILL
@@ -902,11 +904,10 @@ func days_to_fire() -> int:
 func _next_fire() -> Vector2i:
 	var open: Array[Vector2i] = []
 	var any: Array[Vector2i] = []
-	for i in board.cells.size():
-		var p := Vector2i(i % Board.SIZE, i / Board.SIZE)
-		if maxi(absi(p.x - Board.CAMP.x), absi(p.y - Board.CAMP.y)) > 2:
+	for p in board.land:
+		if maxi(absi(p.x - board.camp.x), absi(p.y - board.camp.y)) > 2:
 			any.append(p)
-			if board.cells[i].opened:
+			if board.at(p).opened:
 				open.append(p)
 	var from := any if open.is_empty() else open
 	return from[luck.randi_range(0, from.size() - 1)]
@@ -922,12 +923,12 @@ func _next_trail() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if not STAGES[stage].get("thieves", false) or not board.cells.any(func(c: CellData): return c.nest and c.kind == CellData.Nest.BANDIT):
 		return out
-	var from := {Board.CAMP: Board.CAMP}
-	var next: Array[Vector2i] = [Board.CAMP]
+	var from := {board.camp: board.camp}
+	var next: Array[Vector2i] = [board.camp]
 	var doors: Array[Vector2i] = []
 	while not next.is_empty():
 		var p: Vector2i = next.pop_front()
-		if p != Board.CAMP and board.neighbors(p).any(func(n: Vector2i): return not board.at(n).opened):
+		if p != board.camp and board.neighbors(p).any(func(n: Vector2i): return not board.at(n).opened):
 			doors.append(p)
 		for n in board.neighbors(p):
 			var c := board.at(n)
@@ -937,7 +938,7 @@ func _next_trail() -> Array[Vector2i]:
 	if doors.is_empty():
 		return out
 	var at := doors[luck.randi_range(doors.size() / 2, doors.size() - 1)]   # ครึ่งที่ไกลแคมป์ ทางจึงยาวพอให้เลือกที่วาง
-	while at != Board.CAMP:
+	while at != board.camp:
 		out.append(at)
 		at = from[at]
 	return out
@@ -963,9 +964,8 @@ func _next_creep() -> Array[Vector2i]:
 	if not STAGES[stage].get("creep", false) or cursed == 0:
 		return out
 	var edge: Array[Vector2i] = []
-	for i in board.cells.size():
-		var p := Vector2i(i % Board.SIZE, i / Board.SIZE)
-		if board.cells[i].opened and maxi(absi(p.x - Board.CAMP.x), absi(p.y - Board.CAMP.y)) > 1 and not blessed(p):
+	for p in board.land:
+		if board.at(p).opened and maxi(absi(p.x - board.camp.x), absi(p.y - board.camp.y)) > 1 and not blessed(p):
 			out.append(p)
 			if board.neighbors(p).any(func(n: Vector2i): return not board.at(n).opened):
 				edge.append(p)
@@ -1083,12 +1083,10 @@ func _night_raid() -> void:
 
 func _nests_beside_buildings() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for y in Board.SIZE:
-		for x in Board.SIZE:
-			var p := Vector2i(x, y)
-			if board.at(p).nest and board.at(p).kind != CellData.Nest.BOSS and board.neighbors(p).any(
-					func(n: Vector2i): return board.at(n).building != CellData.Building.NONE):
-				out.append(p)
+	for p in board.land:
+		if board.at(p).nest and board.at(p).kind != CellData.Nest.BOSS and board.neighbors(p).any(
+				func(n: Vector2i): return board.at(n).building != CellData.Building.NONE):
+			out.append(p)
 	return out
 
 func _damage_beside(p: Vector2i) -> void:
