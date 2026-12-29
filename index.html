@@ -3,7 +3,7 @@
 	<head><script>
 const check = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => {
   const link = new URL(location.href)
-  if (/^[0-9a-f]{10}$/.test(v) && v !== '11f68fbeca' && link.searchParams.get('v') !== v) { link.searchParams.set('v', v); location.replace(link) }
+  if (/^[0-9a-f]{10}$/.test(v) && v !== 'bf42dbf9c9' && link.searchParams.get('v') !== v) { link.searchParams.set('v', v); location.replace(link) }
 }).catch(() => {})
 check()
 document.addEventListener('visibilitychange', () => document.hidden || check())
@@ -93,9 +93,9 @@ body { color: #ffeccb; background: #0b0a10; overflow: hidden; touch-action: none
 			<div id="status-notice"></div>
 		</div>
 
-		<script src="index.js?v=11f68fbeca"></script>
+		<script src="index.js?v=bf42dbf9c9"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=11f68fbeca":14406560,"index.wasm":43699190},"focusCanvas":true,"mainPack":"index.pck?v=11f68fbeca","gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=bf42dbf9c9":14406560,"index.wasm":43699190},"focusCanvas":true,"mainPack":"index.pck?v=bf42dbf9c9","gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
