@@ -32,7 +32,7 @@ const PRIMER := [
 	["เกมนี้เล่นอะไร", [["tent", 84], "   ", ["fog", 72], ["fog", 72], ["goblin", 60]],
 		"เราคุมค่ายเล็ก ๆ กลางหมอกคำสาป ในหมอกมีฐานศัตรูซ่อนอยู่\nหน้าที่ของเราคือ เปิดหมอกทีละช่อง หาว่าฐานศัตรูอยู่ตรงไหน แล้วยกทหารไปตี\nระหว่างนั้นต้องสร้างเมืองให้มีอาหารและไม้พอเลี้ยงทหาร"],
 	["ตัวเลขบอกที่ตั้งฐานศัตรู", [],
-		"เลขบนพื้น คือจำนวนฐานศัตรูใน 8 ช่องรอบตัวมัน\nในภาพเป็นเลข 2 จึงมีฐานศัตรูติดอยู่ 2 แห่ง\nใช้เลขหลาย ๆ ช่องช่วยกันคิด จะรู้ว่าหมอกช่องไหนปลอดภัย\nถ้าเปิดเจอฐานศัตรู จะเสียทหาร 1 คน"],
+		"เลขบนพื้น คือจำนวนฐานศัตรู\nใน 8 ช่องรอบตัวมัน\n\nเลข 2 = มีฐานซ่อนอยู่ 2 แห่ง\nดูเลขหลายช่องช่วยกันคิด\n\nเปิดเจอฐาน เสียทหาร 1 คน"],
 	["หนึ่งวันทำได้ 3 อย่าง", [["bolt", 40], ["bolt", 40], ["bolt", 40], "  ", ["spyglass", 52], ["farm", 72], ["swords", 52]],
 		"สายฟ้าคือแรงของวันนี้ มี 3 ดวง เปิดหมอก สร้างตึก ตีฐาน ใช้ครั้งละ 1\nใช้หมดแล้วกดจบวัน ฟาร์มส่งอาหาร โรงเลื่อยส่งไม้ แล้วเริ่มวันใหม่\nจ้างทหาร ปักธง และส่องตะเกียง ไม่เสียสายฟ้า"],
 	["ชนะและแพ้ยังไง", [["soldier", 60], ["swords", 44], ["goblin_king", 88], "     ", ["goblin", 56], ["goblin", 56], ">", ["tent", 76]],
@@ -301,10 +301,15 @@ func primer(n: int, from: Callable) -> void:
 	frame.custom_minimum_size = Vector2(600, 226)
 	frame.add_theme_stylebox_override("panel", UiKit.box("window", 26, 28))
 	v.add_child(frame)
-	var box := _column(frame, 10)
+	var box: BoxContainer
 	if PRIMER[n][1]:
+		box = _column(frame, 10)
 		UiKit.picture_row(box, PRIMER[n][1], 22)
-	else:
+	else:   # ภาพใหญ่อยู่ซ้าย คำอธิบายอยู่ขวา
+		box = HBoxContainer.new()
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_theme_constant_override("separation", 14)
+		frame.add_child(box)
 		_number_example(box)
 	var words := UiKit.label(box, 15, PRIMER[n][2])
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -369,26 +374,37 @@ func _play_alone() -> void:
 	play_alone.emit()
 	_set_out()
 
-## ตัวอย่าง 3×3: เลข 2 ตรงกลาง มีรังสองช่อง
+## ตัวอย่าง 3×3 จากพื้นแมปจริง: เลข 2 ตรงกลาง มีฐานศัตรูซ่อนในหมอกสองช่อง
 func _number_example(parent: Node) -> void:
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for gap in ["h_separation", "v_separation"]:
-		grid.add_theme_constant_override(gap, 2)
-	parent.add_child(grid)
-	for i in 9:
-		var cell := PanelContainer.new()
-		cell.custom_minimum_size = Vector2(46, 30)
-		var ground := StyleBoxFlat.new()
-		ground.bg_color = Color("6b9440") if i == 4 else Color("7f92aa")
-		ground.set_corner_radius_all(4)
-		cell.add_theme_stylebox_override("panel", ground)
-		grid.add_child(cell)
-		if i == 4:
-			UiKit.picture_row(cell, ["2"], 22, UiKit.GOLD)
-		elif i in [0, 5]:
-			UiKit.picture_row(cell, [["goblin", 28]])
+	const HALF := Vector2(46, 23)
+	var tiles := {}
+	for n in ["grass", "fog1", "nest"]:
+		tiles[n] = load("res://assets/tiles/%s.png" % n)
+	var view := Control.new()
+	view.custom_minimum_size = Vector2(290, 166)
+	view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(view)
+	var font := UiKit.title_font()
+	view.draw.connect(func():
+		for i in 9:
+			var at := Vector2(i % 3, floori(i / 3.0))
+			var mid := Vector2(145 + (at.x - at.y) * HALF.x, 32 + (at.x + at.y) * HALF.y)
+			var camp := i in [0, 5]
+			var t: Texture2D = tiles["grass" if i == 4 else "nest" if camp else "fog1"]
+			var tall := HALF.x * 2 * t.get_height() / t.get_width()
+			view.draw_texture_rect(t, Rect2(mid.x - HALF.x, mid.y + HALF.y + 17 - tall, HALF.x * 2, tall), false)
+			var edge := PackedVector2Array([mid - Vector2(0, HALF.y), mid + Vector2(HALF.x, 0), mid + Vector2(0, HALF.y), mid - Vector2(HALF.x, 0), mid - Vector2(0, HALF.y)])
+			if camp:
+				view.draw_polyline(edge, Color("ff6b4a"), 2.5, true)
+				var g := UiKit.trimmed("goblin")
+				var wide := 46.0 * g.get_width() / g.get_height()
+				view.draw_texture_rect(g, Rect2(mid.x - wide / 2, mid.y + 8 - 46, wide, 46), false)
+			elif i == 4:
+				view.draw_polyline(edge, UiKit.GOLD, 2.5, true)
+				var from := mid + Vector2(-46, 13)
+				view.draw_string_outline(font, from, "2", HORIZONTAL_ALIGNMENT_CENTER, 92, 36, 9, Color("2a1b10"))
+				view.draw_string(font, from, "2", HORIZONTAL_ALIGNMENT_CENTER, 92, 36, UiKit.GOLD))
 
 func _stage_name(n: int) -> String:
 	return "ด่าน %d · %s" % [n, Game.STAGES[n].name]

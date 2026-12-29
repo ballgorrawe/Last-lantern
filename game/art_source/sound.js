@@ -75,9 +75,17 @@ save('lose', mix(2.4, [horn(220, 0.5), 0, 1], [horn(196, 0.5), 0.5, 1], [horn(14
   // เสียงบรรยากาศวนต่อกันสนิท: หางเสียงจางทับหัวเสียง
   const loop = (a, over) => { const n = a.length - Math.round(over * RATE); return a.slice(0, n).map((x, i) => { const u = Math.min(1, i / (a.length - n)); return x * Math.sqrt(u) + (i < a.length - n ? a[n + i] * Math.sqrt(1 - u) : 0); }); };
   save('wind', loop(noise(9, t => 0.03 + 0.02 * Math.sin(t * 0.9) + 0.008 * Math.sin(t * 2.3), t => 0.6 + 0.4 * Math.sin(t * 0.8 + 1)), 1), 0.35);
-  let snap = 0;
-  const crack = make(7, () => { if (rand() > 0.9988) snap = 0.4 + 0.6 * Math.abs(rand()); snap *= 0.992; return snap * rand(); });
-  save('fire', loop(mix(7, [noise(7, () => 0.04, () => 1), 0, 0.8], [crack, 0, 0.5]), 1), 0.4);
+  // กองไฟ: เสียงครางต่ำกรองสามชั้นไม่ให้ซ่า กับไม้แตกเปาะทุ้ม ๆ นาน ๆ ที
+  let deep = noise(9, () => 0.05, () => 1);
+  for (let k = 0; k < 2; k++) { let y = 0; deep = deep.map(x => (y += 0.05 * (x - y))); }
+  const low = deep.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+  const pops = [];
+  for (let t = 0.3; t < 7.8; t += 0.25 + 0.75 * Math.abs(rand())) {
+    const hz = 260 + 340 * Math.abs(rand());
+    pops.push([make(0.09, u => sin(hz * (1 - u * 2), u) * Math.min(1, u / 0.002) * Math.exp(-u * 70)), t, 0.15 + 0.4 * Math.abs(rand())]);
+  }
+  save('fire', loop(mix(9, [deep.map((x, i) => x / low * (0.8 + 0.2 * Math.sin(i / RATE * 1.7))), 0, 0.7], ...pops), 1), 0.3);
+  seed = 230695480;   // เสียงที่สร้างต่อจากนี้จะได้เหมือนเดิม
 }
 
 // เพลง: ช่องละครึ่งจังหวะ จุด = ปล่อยเสียงค้าง วนต่อกันสนิทเพราะหางเสียงไหลกลับไปต้นเพลง
