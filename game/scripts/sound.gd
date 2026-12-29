@@ -5,7 +5,7 @@ extends Node
 const NAMES := ["tap", "open", "build", "coin", "hit", "sword", "chime", "horn", "win", "lose", "roar"]
 const MUSIC_DB := -9.0    # ความดังเมื่อเลื่อนแถบสุด
 const SOUND_DB := -1.0
-const VOICE_DB := 1.0
+const VOICE_DB := -1.0
 const DUCK := 9.0         # เพลงเบาลงเท่านี้ตอนมีคนพูด
 const DEFAULT := 0.7
 

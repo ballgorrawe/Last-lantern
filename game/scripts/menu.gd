@@ -563,7 +563,7 @@ func day_end(line: String) -> void:
 		_result(rows, "icons/house", "ยังไม่มีสิ่งก่อสร้าง จึงไม่ได้ผลผลิต", "")
 	_result(rows, "icons/lantern", "ของที่มีตอนนี้", "อาหาร %d · ไม้ %d" % [game.stock.x, game.stock.y] + (" · เหล็ก %d" % game.stock.z if game.stage >= 2 else ""), UiKit.INK)
 	_talk(v, line)
-	Sound.speak("night", 0.5)
+	Sound.speak("night_%d" % randi_range(0, 2), 0.5)
 	UiKit.set_gold(UiKit.button(v, "เริ่มวันที่ %d" % game.day, start_day, WIDE), true)
 
 func _talk(parent: Node, line: String) -> void:

@@ -7,15 +7,15 @@ const OUT = path.join(__dirname, '..', 'assets', 'audio', 'voice')
 // pitch = เสียงสูงต่ำ (Hz), size = ขนาดช่องปาก (มาก = ตัวเล็ก), pace = พยางค์ต่อวินาที, sing = เสียงขึ้นลง
 // words = คลังพยางค์ประจำตัว ทำให้แต่ละคนมีสำเนียงของตัวเอง, end = ท้ายประโยคเสียงขึ้นหรือลง
 const CAST = {
-  knight: { pitch: 84, size: 0.88, pace: 3.7, breath: 0.10, sing: 0.10, rough: 0.12, echo: 0.28, end: -0.14,
+  knight: { pitch: 98, size: 0.92, pace: 4.2, breath: 0.12, sing: 0.14, rough: 0.06, echo: 0.10, end: -0.16,
     words: ['vo', 'lan', 'dor', 'mo', 'ran', 'el', 'dam', 'or', 'va', 'len'] },
-  girl: { pitch: 262, size: 1.3, pace: 4.9, breath: 0.14, sing: 0.20, rough: 0, echo: 0.24, end: 0.16,
+  girl: { pitch: 228, size: 1.18, pace: 4.6, breath: 0.20, sing: 0.16, rough: 0, echo: 0.10, end: 0.10,
     words: ['mi', 'li', 'na', 'e', 'lu', 'ni', 'ya', 'fi', 'le', 'mei'] },
-  dwarf: { pitch: 112, size: 0.96, pace: 6.0, breath: 0.07, sing: 0.26, rough: 0.5, echo: 0.16, end: -0.05,
+  dwarf: { pitch: 122, size: 0.98, pace: 5.0, breath: 0.10, sing: 0.24, rough: 0.2, echo: 0.06, end: -0.08,
     words: ['gor', 'bra', 'dum', 'rok', 'kra', 'bu', 'gun', 'dro', 'ho', 'grum'] },
-  refugee: { pitch: 158, size: 1.06, pace: 6.9, breath: 0.24, sing: 0.22, rough: 0.1, echo: 0.18, end: 0.10, shake: 0.035,
+  refugee: { pitch: 148, size: 1.04, pace: 5.2, breath: 0.12, sing: 0.16, rough: 0.05, echo: 0.08, end: 0.05, shake: 0.018,
     words: ['ta', 'he', 'sa', 'pe', 'ki', 'ha', 'te', 'na', 'shi', 'pa'] },
-  cursed: { pitch: 58, size: 0.78, pace: 2.9, breath: 0.42, sing: 0.05, rough: 0.4, echo: 0.6, end: -0.20,
+  cursed: { pitch: 74, size: 0.82, pace: 3.4, breath: 0.2, sing: 0.06, rough: 0.2, echo: 0.35, end: -0.20,
     words: ['sho', 'zu', 'nor', 'ush', 'mor', 'hu', 'za', 'nul', 'shu', 'o'] },
 }
 // เสียงสั้นนอกฉากเรื่อง: ตัวละคร, บท, เร่งจังหวะ
@@ -23,7 +23,10 @@ const SHOUTS = {
   raid: ['knight', 'มอนสเตอร์บุก! ตั้งแถวรับ!', 1.6],
   won: ['knight', 'เราทำได้แล้ว แสงกลับมาแล้ว!', 1.2],
   lost: ['knight', 'ยังไม่จบหรอก จุดไฟขึ้นใหม่เถอะ', 0.9],
-  night: ['knight', 'คืนนี้หมอกเงียบ เดินหน้าต่อ', 1],
+  // จบวันได้ยินทุกวัน จึงมีหลายแบบและสั้น
+  night_0: ['knight', 'คืนนี้หมอกเงียบ', 1],
+  night_1: ['knight', 'พักเถอะ พรุ่งนี้ไปต่อ', 1],
+  night_2: ['knight', 'ไฟยังไม่ดับ', 1],
 }
 const VOWELS = { a: [760, 1250, 2550], e: [480, 1900, 2600], i: [300, 2280, 3000], o: [480, 880, 2450], u: [330, 780, 2350] }
 const HUM = [270, 1100, 2200], LIQUID = [350, 1250, 1900]
@@ -45,8 +48,8 @@ function speak(text, who, hurry = 1) {
   const p = CAST[who]
   let seed = [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0x7fffffff, 7)
   const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
-  // ความยาวตามบทไทย ราว 3 ตัวอักษรต่อพยางค์
-  const phrases = text.split(/[ .?!\n]+/).filter(Boolean).map(t => Math.max(2, Math.round(t.length / 3.2)))
+  // เปล่งเสียงสั้น ๆ พอรู้ว่าใครพูด ไม่พูดยาวเท่าตัวหนังสือ เพราะฟังไม่รู้เรื่องนาน ๆ แล้วรำคาญ
+  const phrases = [Math.min(6, Math.max(3, Math.round(text.length / 9)))]
   const total = phrases.reduce((a, b) => a + b, 0), scale = f => f.map(x => x * p.size)
   const pitch = [], amp = [], hiss = [], mouth = [[], [], []]
   const push = (f, a, h, hz) => { f.forEach((x, i) => mouth[i].push(x)); amp.push(a); hiss.push(h); pitch.push(hz) }
@@ -70,8 +73,8 @@ function speak(text, who, hurry = 1) {
           if (s.start === 'liquid') { f = scale(LIQUID); a = 0.6 }
           if (s.start === 'roll') { f = scale(LIQUID); a = 0.35 + 0.35 * Math.sin(k * 0.8) }
           if (s.start === 'buzz') { a = 0.4; h = 0.18 * fade }
-          if (s.start === 'hiss') { a *= 0.2; h = 0.42 * fade }
-          if (s.start === 'puff') { a *= 0.2; h = u < 0.07 ? 0 : 0.4 * fade }
+          if (s.start === 'hiss') { a *= 0.2; h = 0.2 * fade }
+          if (s.start === 'puff') { a *= 0.2; h = u < 0.07 ? 0 : 0.2 * fade }
           if (s.start === 'stop') a *= u < 0.1 ? 0.1 : 0.75
         } else if (s.roll && u < 0.42) a *= 0.6 + 0.4 * Math.sin(k * 0.8)
         if (u > 0.72) {
@@ -89,24 +92,26 @@ function speak(text, who, hurry = 1) {
   // ไถลรูปปากและเสียงสูงต่ำต่อกันให้ลื่น
   const hz = smooth(pitch, 10), loud = smooth(amp, 3), air = smooth(hiss, 2), lips = mouth.map(m => smooth(m, 7))
   const length = hz.length * STEP, out = new Float32Array(length + RATE * (0.4 + p.echo))
-  const state = [[0, 0], [0, 0], [0, 0], [0, 0]], width = [90, 110, 170, 260], gain = [1, 0.63, 0.3, 0.14]
-  let phase = 0, jitter = 1, throat = 0, airBefore = 0
+  const state = [[0, 0], [0, 0], [0, 0], [0, 0]], width = [90, 110, 170, 260], gain = [1, 1.4, 1.6, 1.2]
+  let phase = 0, jitter = 1, throat = 0, airBefore = 0, soft = 0
   for (let i = 0; i < length; i++) {
     const at = i / STEP, k = Math.floor(at), t = at - k, mix = list => list[k] + ((list[k + 1] ?? list[k]) - list[k]) * t
     const shake = 1 + (p.shake || 0.012) * Math.sin(i / RATE * 2 * Math.PI * (p.shake ? 7.5 : 5.2))
     phase += mix(hz) * shake * jitter / RATE
     if (phase >= 1) { phase -= 1; jitter = 1 + (random() - 0.5) * (0.015 + p.rough * 0.14) }
-    const pulse = phase < 0.62 ? Math.sin(Math.PI * phase / 0.62) ** 2 * phase / 0.62 : 0, noise = random() * 2 - 1
+    // เส้นเสียงเปิดช้าปิดเร็วแบบคนจริง ถ้าปิดช้าเสียงจะอู้เหมือนหึ่ง
+    const pulse = phase < 0.42 ? 0.5 - 0.5 * Math.cos(Math.PI * phase / 0.42) : phase < 0.6 ? Math.cos(Math.PI / 2 * (phase - 0.42) / 0.18) : 0, noise = random() * 2 - 1
     const source = ((pulse - throat) * 9 + noise * p.breath * 0.2 * (phase < 0.62 ? 1 : 0.3)) * mix(loud), h = mix(air) * noise
     throat = pulse
     let y = 0
     for (let j = 0; j < 4; j++) {
       const f = j < 3 ? mix(lips[j]) : 3500 * p.size, r = Math.exp(-Math.PI * width[j] / RATE), s = state[j]
-      const v = (source + (j > 1 ? h * 0.5 : 0)) * (1 - r) * 2.2 + 2 * r * Math.cos(2 * Math.PI * f / RATE) * s[0] - r * r * s[1]
+      const v = (source + (j > 1 ? h * 0.5 : 0)) * (1 - r) * 14 * Math.sin(2 * Math.PI * f / RATE) + 2 * r * Math.cos(2 * Math.PI * f / RATE) * s[0] - r * r * s[1]
       s[1] = s[0]; s[0] = v
       y += v * gain[j] * (j % 2 ? -1 : 1)
     }
-    out[i] = y + (h - airBefore) * 0.14
+    soft += 0.6 * (y - soft)
+    out[i] = soft + (h - airBefore) * 0.07
     airBefore = h
   }
   // เสียงก้องในโถงหิน

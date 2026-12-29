@@ -50,15 +50,15 @@ const drum = (hz, secs) => make(secs, t => Math.sin(2 * Math.PI * (hz * t + hz *
 const knock = (hz) => make(0.16, t => (sin(hz, t) + 0.5 * sin(hz * 2.7, t) + rand() * 0.5 * Math.exp(-t * 200)) * Math.exp(-t * 38));
 const bell = (hz, secs) => make(secs, t => (sin(hz, t) + 0.5 * sin(hz * 2.76, t) * Math.exp(-t * 4) + 0.25 * sin(hz * 5.4, t) * Math.exp(-t * 9)) * Math.exp(-t * 3.2));
 
-save('tap', knock(620), 0.45);
-save('open', noise(0.5, t => 0.05 + 0.35 * Math.sin(Math.PI * t / 0.5), t => Math.sin(Math.PI * t / 0.5) ** 2), 0.5);
+save('tap', knock(420), 0.35);
+save('open', noise(0.5, t => 0.03 + 0.12 * Math.sin(Math.PI * t / 0.5), t => Math.sin(Math.PI * t / 0.5) ** 2), 0.5);
 save('build', mix(0.5, [knock(260), 0, 1], [knock(300), 0.16, 0.8], [knock(230), 0.3, 1.1]));
-save('coin', mix(0.6, [bell(1320, 0.4), 0, 0.7], [bell(1760, 0.5), 0.08, 1]), 0.5);
+save('coin', mix(0.6, [bell(784, 0.4), 0, 0.7], [bell(1047, 0.5), 0.08, 1]), 0.4);
 save('hit', mix(0.7, [drum(62, 0.7), 0, 1], [noise(0.2, () => 0.3, t => Math.exp(-t * 25)), 0, 0.8]), 0.9);
-save('sword', mix(0.45, [make(0.45, t => (sin(2130, t) + 0.8 * sin(3170, t) + 0.6 * sin(4310, t)) * Math.exp(-t * 13)), 0.03, 0.5],
-  [noise(0.12, () => 0.8, t => Math.exp(-t * 35)), 0, 1.2]), 0.5);
-save('chime', mix(1.4, [bell(880, 1.2), 0, 1], [bell(1108.7, 1.1), 0.1, 0.8], [bell(1318.5, 1.1), 0.2, 0.8]), 0.5);
-save('horn', mix(1.7, [horn(146.8, 0.5), 0, 1], [horn(220, 1.1), 0.5, 1]), 0.7);
+save('sword', mix(0.45, [make(0.45, t => (sin(820, t) + 0.6 * sin(1370, t) + 0.25 * sin(2210, t)) * Math.exp(-t * 16)), 0.03, 0.5],
+  [noise(0.12, () => 0.25, t => Math.exp(-t * 35)), 0, 1.6]), 0.45);
+save('chime', mix(1.4, [bell(587.3, 1.2), 0, 1], [bell(740, 1.1), 0.1, 0.8], [bell(880, 1.1), 0.2, 0.8]), 0.45);
+save('horn', mix(1.7, [horn(146.8, 0.5), 0, 1], [horn(220, 1.1), 0.5, 1]), 0.45);
 save('win', mix(2.2, [horn(293.7, 0.2), 0, 1], [horn(293.7, 0.2), 0.22, 1], [horn(370, 0.2), 0.44, 1],
   [horn(440, 1.4), 0.68, 1], [horn(293.7, 1.4), 0.68, 0.6], [horn(587.3, 1.4), 0.68, 0.4]), 0.7);
 save('lose', mix(2.4, [horn(220, 0.5), 0, 1], [horn(196, 0.5), 0.5, 1], [horn(146.8, 1.3), 1, 1], [drum(55, 0.8), 1, 2]), 0.6);
