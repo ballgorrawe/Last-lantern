@@ -702,6 +702,8 @@ func _lesson_rect(what: String) -> Rect2:
 			return shop_button.get_global_rect()
 		"farm", "sawmill":
 			return shop.cards[what].get_global_rect()
+		"explore":
+			return mode_buttons[Mode.EXPLORE].get_global_rect()
 		"flag":
 			return mode_buttons[Mode.FLAG].get_global_rect()
 		"raid":
